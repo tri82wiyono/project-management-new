@@ -5,6 +5,24 @@
   const REACTION_EMOJIS = ["👍", "❤️", "😄", "🎉", "✅", "👀", "🔥", "🙏"];
   const COMPOSER_EMOJIS = [...REACTION_EMOJIS, "😊", "👏", "💡", "⚠️", "📌", "🚀"];
   const POLL_MS = 12000;
+  const MAX_PENDING_FILES = 5;
+  const ACCEPT_EXTS = new Set([
+    ".pdf",
+    ".doc",
+    ".docx",
+    ".xls",
+    ".xlsx",
+    ".ppt",
+    ".pptx",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".webp",
+    ".txt",
+    ".csv",
+    ".zip",
+  ]);
 
   const state = {
     currentUserId: Number(page.dataset.userId || 0),
@@ -275,6 +293,47 @@
       .slice(0, 8);
   }
 
+  function fileExt(name) {
+    const parts = String(name || "").toLowerCase().split(".");
+    if (parts.length < 2) return "";
+    return `.${parts.pop()}`;
+  }
+
+  function addPendingFiles(fileList) {
+    const files = Array.from(fileList || []).filter(Boolean);
+    if (!files.length || !state.activeProjectId) return;
+
+    const room = MAX_PENDING_FILES - state.pendingFiles.length;
+    if (room <= 0) {
+      showError(`Maksimal ${MAX_PENDING_FILES} lampiran per pesan.`);
+      return;
+    }
+
+    const accepted = [];
+    const rejected = [];
+    for (const file of files) {
+      if (ACCEPT_EXTS.has(fileExt(file.name))) accepted.push(file);
+      else rejected.push(file.name);
+    }
+
+    const take = accepted.slice(0, room);
+    if (take.length) state.pendingFiles.push(...take);
+
+    let message = "";
+    if (rejected.length) {
+      message = `Tipe file tidak diizinkan: ${rejected.slice(0, 3).join(", ")}`;
+    } else if (accepted.length > room) {
+      message = `Hanya ${room} file lagi yang bisa ditambahkan (maks ${MAX_PENDING_FILES}).`;
+    }
+    refreshRoomUi(true);
+    showError(message);
+  }
+
+  function setFileDragActive(active) {
+    els.roomActive?.classList.toggle("is-file-drag", Boolean(active));
+    document.getElementById("chat-drop-hint")?.toggleAttribute("hidden", !active);
+  }
+
   function renderComposer() {
     if (!els.composer) return;
     const reply = state.replyTo;
@@ -290,11 +349,15 @@
           : ""
       }
       <div class="pw-composer-wrap">
-        <div class="pw-composer-box">
+        <div class="pw-composer-box" id="chat-composer-box">
+          <div class="chat-drop-hint" id="chat-drop-hint" hidden>
+            <strong>Lepaskan file di sini</strong>
+            <span>Maks ${MAX_PENDING_FILES} file · PDF, Office, gambar, ZIP</span>
+          </div>
           <textarea
             id="chat-composer-input"
             class="pw-composer-input"
-            placeholder="Tulis pesan, @mention, atau lampirkan file…"
+            placeholder="Tulis pesan, @mention, atau drag & drop file ke sini…"
             maxlength="8000"
           ></textarea>
           ${
@@ -314,7 +377,7 @@
             <div class="pw-composer-tools">
               <button type="button" class="pw-tool-btn" id="chat-btn-emoji" title="Emoji">😊</button>
               <button type="button" class="pw-tool-btn" id="chat-btn-mention" title="Mention">@</button>
-              <button type="button" class="pw-tool-btn" id="chat-btn-attach" title="Lampirkan">📎</button>
+              <button type="button" class="pw-tool-btn" id="chat-btn-attach" title="Lampirkan / drag & drop">📎</button>
               <input type="file" id="chat-file-input" multiple hidden accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.gif,.webp,.txt,.csv,.zip" />
             </div>
             <button type="button" class="pw-send-btn" id="chat-btn-send">Kirim</button>
@@ -717,11 +780,8 @@
       document.getElementById("chat-file-input")?.click();
     });
     document.getElementById("chat-file-input")?.addEventListener("change", (e) => {
-      const files = Array.from(e.target.files || []);
-      const room = 5 - state.pendingFiles.length;
-      state.pendingFiles.push(...files.slice(0, Math.max(0, room)));
+      addPendingFiles(e.target.files);
       e.target.value = "";
-      refreshRoomUi(true);
     });
     document.querySelectorAll("[data-remove-pending]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -808,6 +868,50 @@
     });
   }
 
+  function wireFileDropEvents() {
+    const target = els.roomActive;
+    if (!target || target.dataset.dropBound === "1") return;
+    target.dataset.dropBound = "1";
+
+    let dragDepth = 0;
+    const hasFiles = (e) =>
+      Array.from(e.dataTransfer?.types || []).includes("Files");
+
+    target.addEventListener("dragenter", (e) => {
+      if (!hasFiles(e) || !state.activeProjectId) return;
+      e.preventDefault();
+      dragDepth += 1;
+      setFileDragActive(true);
+    });
+    target.addEventListener("dragover", (e) => {
+      if (!hasFiles(e) || !state.activeProjectId) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+      setFileDragActive(true);
+    });
+    target.addEventListener("dragleave", (e) => {
+      if (!hasFiles(e)) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) setFileDragActive(false);
+    });
+    target.addEventListener("drop", (e) => {
+      if (!hasFiles(e) || !state.activeProjectId) return;
+      e.preventDefault();
+      dragDepth = 0;
+      setFileDragActive(false);
+      addPendingFiles(e.dataTransfer?.files);
+    });
+
+    // Prevent browser from opening the dropped file outside the chat room.
+    ["dragover", "drop"].forEach((evt) => {
+      document.addEventListener(evt, (e) => {
+        if (!hasFiles(e)) return;
+        if (!els.roomActive || els.roomActive.hidden) return;
+        e.preventDefault();
+      });
+    });
+  }
+
   function startPolling() {
     if (state.pollTimer) clearInterval(state.pollTimer);
     state.pollTimer = setInterval(async () => {
@@ -824,6 +928,7 @@
 
   async function boot() {
     wireListEvents();
+    wireFileDropEvents();
     els.refresh?.addEventListener("click", async () => {
       await loadThreads();
       if (state.activeProjectId) await loadMessages(state.activeProjectId);
