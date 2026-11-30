@@ -933,8 +933,27 @@ function closeModal() {
   document.body.classList.remove("modal-open");
 }
 
+function statsQueryParams() {
+  const params = new URLSearchParams();
+  if (state.query) params.set("q", state.query);
+  if (state.status) params.set("status", state.status);
+  if (state.ownerType) params.set("owner_type", state.ownerType);
+  if (state.workCategory) params.set("work_category", state.workCategory);
+  if (state.workspaceKind === "bidang" && state.workspaceId) {
+    params.set("owner_type", "bidang");
+    params.set("owner_bidang_id", String(state.workspaceId));
+  } else if (state.workspaceKind === "division") {
+    params.set("owner_type", "division");
+  } else if (state.workspaceKind === "unassigned") {
+    params.set("owner_type", "unassigned");
+  }
+  return params;
+}
+
 async function loadStats() {
-  const stats = await api("/api/projects/stats");
+  const params = statsQueryParams();
+  const qs = params.toString();
+  const stats = await api(`/api/projects/stats${qs ? `?${qs}` : ""}`);
   renderStats(stats);
 }
 
@@ -1169,7 +1188,7 @@ async function setWorkCategory(category) {
   state.workCategory = next;
   state.page = 1;
   syncClassTabs();
-  await loadProjects();
+  await Promise.all([loadStats(), loadProjects()]);
 }
 
 async function loadProjects() {
@@ -1425,14 +1444,14 @@ function wireEvents() {
     searchTimer = setTimeout(async () => {
       state.query = els.search.value.trim();
       state.page = 1;
-      await loadProjects();
+      await Promise.all([loadStats(), loadProjects()]);
     }, 250);
   });
 
   els.filter.addEventListener("change", async () => {
     state.status = els.filter.value;
     state.page = 1;
-    await loadProjects();
+    await Promise.all([loadStats(), loadProjects()]);
   });
 
   els.classTabs?.addEventListener("click", async (e) => {
@@ -1450,7 +1469,7 @@ function wireEvents() {
   els.ownerFilter?.addEventListener("change", async () => {
     state.ownerType = els.ownerFilter.value;
     state.page = 1;
-    await loadProjects();
+    await Promise.all([loadStats(), loadProjects()]);
   });
 
   els.ownerType?.addEventListener("change", async () => {

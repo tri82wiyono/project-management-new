@@ -409,13 +409,46 @@ def list_unassigned_projects(
 
 @router.get("/stats", response_model=ProjectStats)
 def project_stats(
+    q: str | None = Query(default=None),
+    status_filter: ProjectStatus | None = Query(default=None, alias="status"),
+    owner_type: str | None = Query(default=None),
+    owner_division_id: int | None = Query(default=None),
+    owner_bidang_id: int | None = Query(default=None),
+    work_category: str | None = Query(default=None),
     db: Session = Depends(get_db),
     user: User = Depends(require_permission("projects.view")),
 ) -> ProjectStats:
-    stmt = select(Project.status, func.count()).group_by(Project.status)
+    filters = []
     scope = org_scope.project_visibility_filter(db, user)
     if scope is not None:
-        stmt = stmt.where(scope)
+        filters.append(scope)
+    if status_filter:
+        filters.append(Project.status == status_filter)
+    if owner_type:
+        filters.append(Project.owner_type == owner_type.strip())
+    if owner_division_id is not None:
+        filters.append(Project.owner_division_id == owner_division_id)
+    if owner_bidang_id is not None:
+        filters.append(Project.owner_bidang_id == owner_bidang_id)
+    category = (work_category or "").strip()
+    if category:
+        known = ALLOWED_WORK_CATEGORIES | LEGACY_WORK_CATEGORIES
+        if category not in known:
+            raise HTTPException(status_code=400, detail="Klasifikasi project tidak valid")
+        filters.append(cast(Project.work_categories, JSONB).contains([category]))
+    if q:
+        like = f"%{q.strip()}%"
+        filters.append(
+            or_(
+                Project.name.ilike(like),
+                Project.description.ilike(like),
+                Project.pic.ilike(like),
+            )
+        )
+
+    stmt = select(Project.status, func.count()).group_by(Project.status)
+    if filters:
+        stmt = stmt.where(*filters)
     rows = db.execute(stmt).all()
     by_status = {row[0]: int(row[1]) for row in rows}
     planning = by_status.get(ProjectStatus.backlog, 0)
