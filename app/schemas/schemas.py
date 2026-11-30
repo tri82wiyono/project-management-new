@@ -563,9 +563,14 @@ class DiscussionListResponse(BaseModel):
 
 class MentionNotificationOut(BaseModel):
     id: int
+    kind: str = "mention"
+    kind_label: str = "Mention"
+    title: str = ""
     project_id: int
     project_name: str
-    message_id: int
+    message_id: int = 0
+    entity_type: str = ""
+    entity_id: int = 0
     body_preview: str
     actor_name: str
     actor_avatar_url: str = ""

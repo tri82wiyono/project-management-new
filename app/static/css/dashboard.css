@@ -605,6 +605,29 @@ body.pm-busy-open .app-shell.sidebar-collapsed > .app-main {
   color: #94a3b8;
   font-size: 0.64rem;
 }
+.notif-kind {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  background: #e8eefc;
+  color: #2f4f9c;
+  vertical-align: middle;
+}
+
+.notif-item.is-discussion .notif-kind {
+  background: #e7f6ee;
+  color: #1f6b45;
+}
+
+.notif-item.is-task-note .notif-kind {
+  background: #fff1e6;
+  color: #9a4d12;
+}
+
 .notif-item-meta {
   color: #3558c7;
   font-size: 0.68rem;

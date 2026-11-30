@@ -12,12 +12,14 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.config import get_settings
 from app.models.models import (
+    Project,
     ProjectDiscussionAttachment,
     ProjectDiscussionMention,
     ProjectDiscussionMessage,
     ProjectDiscussionReaction,
     User,
 )
+from app.services import app_notifications as notif_svc
 from app.schemas.schemas import (
     DiscussionAttachmentOut,
     DiscussionAuthorOut,
@@ -239,14 +241,38 @@ async def create_message(
             raise HTTPException(status_code=400, detail="Pesan yang dibalas tidak ditemukan")
 
     mention_ids = {int(x) for x in (mention_ids or []) if int(x) > 0}
-    # Also resolve @Name mentions typed in the body.
+    # Also resolve @Name mentions typed in the body (exact, then unique prefix).
     for match in re.finditer(r"@([A-Za-z0-9][A-Za-z0-9 .'_-]{0,80})", text):
         name = match.group(1).strip()
         if not name:
             continue
+        needle = name.lower()
         matched = db.scalar(
-            select(User).where(User.is_active.is_(True), func.lower(User.name) == name.lower())
+            select(User).where(User.is_active.is_(True), func.lower(User.name) == needle)
         )
+        if not matched:
+            candidates = list(
+                db.scalars(
+                    select(User).where(
+                        User.is_active.is_(True),
+                        func.lower(User.name).like(f"{needle}%"),
+                    ).limit(5)
+                ).all()
+            )
+            if len(candidates) == 1:
+                matched = candidates[0]
+            elif not candidates:
+                # First-name / token match when unique among active users.
+                token_hits = list(
+                    db.scalars(
+                        select(User).where(
+                            User.is_active.is_(True),
+                            func.lower(User.name).like(f"{needle} %"),
+                        ).limit(5)
+                    ).all()
+                )
+                if len(token_hits) == 1:
+                    matched = token_hits[0]
         if matched:
             mention_ids.add(matched.id)
     mention_ids.discard(author.id)
@@ -261,6 +287,10 @@ async def create_message(
         missing = [mid for mid in mention_ids if mid not in found]
         if missing:
             raise HTTPException(status_code=400, detail="Mention berisi user yang tidak valid")
+
+    project = db.get(Project, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project tidak ditemukan")
 
     row = ProjectDiscussionMessage(
         project_id=project_id,
@@ -308,6 +338,15 @@ async def create_message(
                 size_bytes=size,
             )
         )
+
+    notif_svc.notify_discussion_activity(
+        db,
+        project=project,
+        message_id=row.id,
+        author=author,
+        body=text,
+        mention_user_ids=[u.id for u in mention_users],
+    )
 
     db.commit()
     loaded = get_message(db, project_id, row.id)

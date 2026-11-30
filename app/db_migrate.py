@@ -536,3 +536,57 @@ def ensure_schema() -> None:
                 """
             )
         )
+        conn.execute(
+            text(
+                """
+    CREATE TABLE IF NOT EXISTS app_notifications (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind VARCHAR(40) NOT NULL DEFAULT 'mention',
+      project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE,
+      actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      title VARCHAR(220) NOT NULL DEFAULT '',
+      body_preview TEXT NOT NULL DEFAULT '',
+      entity_type VARCHAR(40) NOT NULL DEFAULT '',
+      entity_id INTEGER NOT NULL DEFAULT 0,
+      open_url VARCHAR(500) NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      read_at TIMESTAMPTZ,
+      CONSTRAINT uq_app_notification_target
+        UNIQUE (user_id, kind, entity_type, entity_id)
+    );
+    CREATE INDEX IF NOT EXISTS ix_app_notifications_user_id ON app_notifications(user_id);
+    CREATE INDEX IF NOT EXISTS ix_app_notifications_kind ON app_notifications(kind);
+    CREATE INDEX IF NOT EXISTS ix_app_notifications_project_id ON app_notifications(project_id);
+    CREATE INDEX IF NOT EXISTS ix_app_notifications_actor_id ON app_notifications(actor_id);
+    CREATE INDEX IF NOT EXISTS ix_app_notifications_created_at ON app_notifications(created_at);
+    CREATE INDEX IF NOT EXISTS ix_app_notifications_read_at ON app_notifications(read_at);
+    CREATE INDEX IF NOT EXISTS ix_app_notifications_user_unread
+      ON app_notifications(user_id, read_at);
+
+    -- Backfill mention notifications from existing discussion mentions (once).
+    INSERT INTO app_notifications (
+      user_id, kind, project_id, actor_id, title, body_preview,
+      entity_type, entity_id, open_url, created_at, read_at
+    )
+    SELECT
+      m.user_id,
+      'mention',
+      msg.project_id,
+      msg.author_id,
+      COALESCE('Mention di ' || p.name, 'Mention'),
+      LEFT(COALESCE(msg.body, ''), 140),
+      'discussion_message',
+      m.message_id,
+      '/chat?project_id=' || msg.project_id || '&focus_msg=' || m.message_id
+        || '&notif_kind=mention',
+      COALESCE(m.created_at, msg.created_at, NOW()),
+      m.read_at
+    FROM project_discussion_mentions m
+    JOIN project_discussion_messages msg ON msg.id = m.message_id
+    LEFT JOIN projects p ON p.id = msg.project_id
+    WHERE msg.deleted_at IS NULL
+    ON CONFLICT ON CONSTRAINT uq_app_notification_target DO NOTHING;
+                """
+            )
+        )

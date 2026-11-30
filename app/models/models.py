@@ -722,6 +722,48 @@ class ProjectDiscussionMention(Base):
     user: Mapped[User] = relationship("User")
 
 
+class AppNotification(Base):
+    """In-app bell notifications (mentions, discussion alerts, task notes)."""
+
+    __tablename__ = "app_notifications"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "kind",
+            "entity_type",
+            "entity_id",
+            name="uq_app_notification_target",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(40), default="mention", index=True)
+    # mention | discussion | task_note
+    project_id: Mapped[int | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    actor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    title: Mapped[str] = mapped_column(String(220), default="")
+    body_preview: Mapped[str] = mapped_column(Text, default="")
+    entity_type: Mapped[str] = mapped_column(String(40), default="")
+    # discussion_message | task_note
+    entity_id: Mapped[int] = mapped_column(Integer, default=0)
+    open_url: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+
+    user: Mapped[User] = relationship("User", foreign_keys=[user_id])
+    actor: Mapped[User | None] = relationship("User", foreign_keys=[actor_id])
+    project: Mapped["Project | None"] = relationship("Project")
+
+
 class AuditLog(Base):
     """Login & email password events for admin review."""
 

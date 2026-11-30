@@ -55,6 +55,17 @@
     }
   }
 
+  function kindMeta(item) {
+    const kind = String(item.kind || "mention");
+    if (kind === "task_note") {
+      return { label: item.kind_label || "Catatan task", css: "is-task-note" };
+    }
+    if (kind === "discussion") {
+      return { label: item.kind_label || "Diskusi project", css: "is-discussion" };
+    }
+    return { label: item.kind_label || "Mention", css: "is-mention" };
+  }
+
   function setBadge(count) {
     unreadCount = Number(count) || 0;
     if (!badge) return;
@@ -70,7 +81,7 @@
   function renderList() {
     if (!list) return;
     if (!items.length) {
-      list.innerHTML = `<div class="notif-empty">Belum ada mention untuk Anda.</div>`;
+      list.innerHTML = `<div class="notif-empty">Belum ada notifikasi untuk Anda.</div>`;
       return;
     }
     list.innerHTML = items
@@ -78,9 +89,17 @@
         const avatar = hasRealPhoto(item.actor_avatar_url)
           ? `<img src="${escapeHtml(item.actor_avatar_url)}" alt="" />`
           : `<span class="notif-avatar-fallback">${escapeHtml(initials(item.actor_name))}</span>`;
+        const meta = kindMeta(item);
+        const headline =
+          item.title ||
+          (item.kind === "task_note"
+            ? `Catatan di ${item.project_name}`
+            : item.kind === "discussion"
+              ? `Diskusi di ${item.project_name}`
+              : `Mention di ${item.project_name}`);
         return `
           <a
-            class="notif-item${!item.is_read ? " is-unread" : ""}"
+            class="notif-item ${meta.css}${!item.is_read ? " is-unread" : ""}"
             href="${escapeHtml(item.open_url)}"
             data-notif-id="${item.id}"
             data-notif-link
@@ -92,7 +111,10 @@
                 <strong>${escapeHtml(item.actor_name)}</strong>
                 <time>${escapeHtml(formatTime(item.created_at))}</time>
               </div>
-              <div class="notif-item-meta">Mention di ${escapeHtml(item.project_name)}</div>
+              <div class="notif-item-meta">
+                <span class="notif-kind">${escapeHtml(meta.label)}</span>
+                ${escapeHtml(headline)}
+              </div>
               <p class="notif-item-preview">${escapeHtml(item.body_preview || "(tanpa teks)")}</p>
             </div>
           </a>`;
@@ -123,7 +145,7 @@
     if (loading) return;
     loading = true;
     try {
-      const data = await api("/api/notifications/mentions?limit=30");
+      const data = await api("/api/notifications?limit=30");
       items = Array.isArray(data.items) ? data.items : [];
       setBadge(data.unread_count || 0);
       if (!silent || !panel?.hidden) renderList();
@@ -140,7 +162,7 @@
     const payload = markAll
       ? { mark_all: true }
       : { notification_id: Number(notificationId) };
-    const data = await api("/api/notifications/mentions/read", {
+    const data = await api("/api/notifications/read", {
       method: "POST",
       body: JSON.stringify(payload),
     });

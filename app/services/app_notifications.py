@@ -1,0 +1,357 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from fastapi import HTTPException
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.orm import Session, selectinload
+
+from app.models.models import (
+    AppNotification,
+    Bidang,
+    Division,
+    Project,
+    ProjectDiscussionMention,
+    User,
+)
+from app.schemas.schemas import MentionNotificationListResponse, MentionNotificationOut
+
+KIND_MENTION = "mention"
+KIND_DISCUSSION = "discussion"
+KIND_TASK_NOTE = "task_note"
+
+ENTITY_DISCUSSION = "discussion_message"
+ENTITY_TASK_NOTE = "task_note"
+
+KIND_LABELS = {
+    KIND_MENTION: "Mention",
+    KIND_DISCUSSION: "Diskusi project",
+    KIND_TASK_NOTE: "Catatan task",
+}
+
+
+def _preview(text: str, limit: int = 140) -> str:
+    clean = " ".join(str(text or "").split())
+    if len(clean) <= limit:
+        return clean
+    return clean[: limit - 1].rstrip() + "…"
+
+
+def project_org_leader_ids(db: Session, project: Project | None) -> set[int]:
+    """Resolve pimpinan bidang + divisi for a project's ownership."""
+    if not project:
+        return set()
+    ids: set[int] = set()
+
+    bidang_id = project.owner_bidang_id
+    division_id = project.owner_division_id
+
+    if bidang_id:
+        bidang = db.get(Bidang, bidang_id)
+        if bidang:
+            if bidang.leader_user_id:
+                ids.add(int(bidang.leader_user_id))
+            division_id = division_id or bidang.division_id
+
+    if division_id:
+        division = db.get(Division, division_id)
+        if division and division.leader_user_id:
+            ids.add(int(division.leader_user_id))
+
+    return ids
+
+
+def create_notifications(
+    db: Session,
+    *,
+    recipient_ids: set[int] | list[int],
+    kind: str,
+    project_id: int | None,
+    actor_id: int | None,
+    title: str,
+    body: str,
+    entity_type: str,
+    entity_id: int,
+    open_url: str,
+) -> int:
+    """Insert notifications for recipients; skip duplicates via unique constraint."""
+    recipients = {int(uid) for uid in (recipient_ids or []) if int(uid) > 0}
+    if actor_id:
+        recipients.discard(int(actor_id))
+    if not recipients:
+        return 0
+
+    preview = _preview(body)
+    rows = [
+        {
+            "user_id": uid,
+            "kind": kind,
+            "project_id": project_id,
+            "actor_id": actor_id,
+            "title": (title or KIND_LABELS.get(kind, "Notifikasi"))[:220],
+            "body_preview": preview,
+            "entity_type": entity_type,
+            "entity_id": int(entity_id),
+            "open_url": (open_url or "")[:500],
+        }
+        for uid in sorted(recipients)
+    ]
+    stmt = (
+        pg_insert(AppNotification)
+        .values(rows)
+        .on_conflict_do_nothing(constraint="uq_app_notification_target")
+    )
+    result = db.execute(stmt)
+    return int(result.rowcount or 0)
+
+
+def notify_discussion_activity(
+    db: Session,
+    *,
+    project: Project,
+    message_id: int,
+    author: User,
+    body: str,
+    mention_user_ids: list[int] | set[int],
+) -> None:
+    mentioned = {int(uid) for uid in (mention_user_ids or []) if int(uid) > 0}
+    mentioned.discard(int(author.id))
+    leaders = project_org_leader_ids(db, project)
+    leaders.discard(int(author.id))
+
+    open_url = f"/chat?project_id={project.id}&focus_msg={message_id}"
+
+    if mentioned:
+        create_notifications(
+            db,
+            recipient_ids=mentioned,
+            kind=KIND_MENTION,
+            project_id=project.id,
+            actor_id=author.id,
+            title=f"Mention di {project.name}",
+            body=body,
+            entity_type=ENTITY_DISCUSSION,
+            entity_id=message_id,
+            open_url=f"{open_url}&notif_kind=mention",
+        )
+
+    # Leaders get a discussion alert unless they were already mentioned.
+    leader_only = leaders - mentioned
+    if leader_only:
+        create_notifications(
+            db,
+            recipient_ids=leader_only,
+            kind=KIND_DISCUSSION,
+            project_id=project.id,
+            actor_id=author.id,
+            title=f"Diskusi baru di {project.name}",
+            body=body or "(lampiran)",
+            entity_type=ENTITY_DISCUSSION,
+            entity_id=message_id,
+            open_url=f"{open_url}&notif_kind=discussion",
+        )
+
+
+def notify_task_note(
+    db: Session,
+    *,
+    project: Project,
+    task_id: int,
+    task_title: str,
+    note_id: int,
+    note_kind: str,
+    author: User,
+    body: str,
+) -> None:
+    leaders = project_org_leader_ids(db, project)
+    leaders.discard(int(author.id))
+    if not leaders:
+        return
+
+    kind_label = "Problem" if (note_kind or "problem") == "problem" else "Catatan"
+    create_notifications(
+        db,
+        recipient_ids=leaders,
+        kind=KIND_TASK_NOTE,
+        project_id=project.id,
+        actor_id=author.id,
+        title=f"{kind_label} task · {project.name}",
+        body=f"{task_title}: {body}",
+        entity_type=ENTITY_TASK_NOTE,
+        entity_id=note_id,
+        open_url=f"/tasks?project_id={project.id}&task_id={task_id}&tab=notes",
+    )
+
+
+def _to_out(row: AppNotification) -> MentionNotificationOut:
+    project = row.project
+    actor = row.actor
+    project_id = row.project_id or 0
+    project_name = project.name if project else (f"Project #{project_id}" if project_id else "Project")
+    kind = row.kind or KIND_MENTION
+    return MentionNotificationOut(
+        id=row.id,
+        kind=kind,
+        kind_label=KIND_LABELS.get(kind, "Notifikasi"),
+        project_id=project_id,
+        project_name=project_name,
+        message_id=row.entity_id if row.entity_type == ENTITY_DISCUSSION else 0,
+        entity_type=row.entity_type or "",
+        entity_id=int(row.entity_id or 0),
+        body_preview=row.body_preview or "",
+        actor_name=actor.name if actor else "Pengguna",
+        actor_avatar_url=actor.avatar_url if actor else "",
+        actor_role=actor.role if actor else "",
+        created_at=row.created_at or datetime.now(timezone.utc),
+        is_read=row.read_at is not None,
+        open_url=row.open_url
+        or (
+            f"/chat?project_id={project_id}&focus_msg={row.entity_id}"
+            if row.entity_type == ENTITY_DISCUSSION
+            else "/tasks"
+        ),
+        title=row.title or KIND_LABELS.get(kind, "Notifikasi"),
+    )
+
+
+def _base_query(user_id: int):
+    return (
+        select(AppNotification)
+        .where(AppNotification.user_id == user_id)
+        .options(
+            selectinload(AppNotification.actor),
+            selectinload(AppNotification.project),
+        )
+    )
+
+
+def list_notifications(
+    db: Session,
+    *,
+    user: User,
+    unread_only: bool = False,
+    limit: int = 30,
+) -> MentionNotificationListResponse:
+    limit = max(1, min(int(limit or 30), 100))
+    stmt = _base_query(user.id)
+    if unread_only:
+        stmt = stmt.where(AppNotification.read_at.is_(None))
+    stmt = stmt.order_by(
+        AppNotification.read_at.is_(None).desc(),
+        AppNotification.created_at.desc(),
+        AppNotification.id.desc(),
+    ).limit(limit)
+
+    rows = list(db.scalars(stmt).all())
+    unread_count = (
+        db.scalar(
+            select(func.count())
+            .select_from(AppNotification)
+            .where(AppNotification.user_id == user.id, AppNotification.read_at.is_(None))
+        )
+        or 0
+    )
+    total = (
+        db.scalar(
+            select(func.count())
+            .select_from(AppNotification)
+            .where(AppNotification.user_id == user.id)
+        )
+        or 0
+    )
+    return MentionNotificationListResponse(
+        items=[_to_out(row) for row in rows],
+        unread_count=int(unread_count),
+        total=int(total),
+    )
+
+
+def unread_count(db: Session, *, user_id: int) -> int:
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(AppNotification)
+            .where(AppNotification.user_id == user_id, AppNotification.read_at.is_(None))
+        )
+        or 0
+    )
+
+
+def _sync_discussion_mention_read(
+    db: Session,
+    *,
+    user_id: int,
+    message_id: int | None = None,
+    mark_all: bool = False,
+    now: datetime,
+) -> None:
+    """Keep chat unread_mentions badges in sync with bell read state."""
+    stmt = select(ProjectDiscussionMention).where(
+        ProjectDiscussionMention.user_id == user_id,
+        ProjectDiscussionMention.read_at.is_(None),
+    )
+    if not mark_all:
+        if not message_id:
+            return
+        stmt = stmt.where(ProjectDiscussionMention.message_id == message_id)
+    rows = list(db.scalars(stmt).all())
+    for row in rows:
+        row.read_at = now
+
+
+def mark_read(
+    db: Session,
+    *,
+    user: User,
+    notification_id: int | None = None,
+    message_id: int | None = None,
+    mark_all: bool = False,
+) -> MentionNotificationListResponse:
+    now = datetime.now(timezone.utc)
+    if mark_all:
+        rows = list(
+            db.scalars(
+                select(AppNotification).where(
+                    AppNotification.user_id == user.id,
+                    AppNotification.read_at.is_(None),
+                )
+            ).all()
+        )
+        for row in rows:
+            row.read_at = now
+        _sync_discussion_mention_read(db, user_id=user.id, mark_all=True, now=now)
+        db.commit()
+        return list_notifications(db, user=user)
+
+    if notification_id:
+        row = db.get(AppNotification, notification_id)
+        if not row or row.user_id != user.id:
+            raise HTTPException(status_code=404, detail="Notifikasi tidak ditemukan")
+        if row.read_at is None:
+            row.read_at = now
+            if row.entity_type == ENTITY_DISCUSSION and row.entity_id:
+                _sync_discussion_mention_read(
+                    db, user_id=user.id, message_id=int(row.entity_id), now=now
+                )
+            db.commit()
+        return list_notifications(db, user=user)
+
+    if message_id:
+        rows = list(
+            db.scalars(
+                select(AppNotification).where(
+                    AppNotification.user_id == user.id,
+                    AppNotification.entity_type == ENTITY_DISCUSSION,
+                    AppNotification.entity_id == message_id,
+                    AppNotification.read_at.is_(None),
+                )
+            ).all()
+        )
+        for row in rows:
+            row.read_at = now
+        _sync_discussion_mention_read(db, user_id=user.id, message_id=message_id, now=now)
+        db.commit()
+        return list_notifications(db, user=user)
+
+    raise HTTPException(status_code=400, detail="Parameter mark-read tidak valid")

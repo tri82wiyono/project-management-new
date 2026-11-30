@@ -26,11 +26,6 @@
     return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   }
 
-  function fmtLong(dateValue) {
-    const d = parseDate(dateValue);
-    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  }
-
   function fmtMonth(dateObj) {
     return dateObj.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
   }
@@ -204,25 +199,6 @@
     `;
   }
 
-  function renderDeadlines(items) {
-    const box = $("tl-deadlines");
-    if (!(items || []).length) {
-      box.innerHTML = `<div class="tl-empty">Tidak ada deadline mendatang.</div>`;
-      return;
-    }
-    box.innerHTML = items
-      .map((item) => {
-        const statusClass = String(item.status || "").toLowerCase();
-        return `
-        <article class="tl-deadline">
-          <time datetime="${escapeHtml(item.due_date)}">${fmtLong(item.due_date)}</time>
-          <strong>${escapeHtml(item.title)}</strong>
-          <span class="tl-badge ${statusClass}">${escapeHtml(item.status_label || item.status)}</span>
-        </article>`;
-      })
-      .join("");
-  }
-
   function renderLegend(items) {
     $("tl-legend").innerHTML = (items || [])
       .map(
@@ -259,7 +235,6 @@
     renderFilter(data.project_options || []);
     renderStats(data.summary || {});
     renderGantt(data);
-    renderDeadlines(data.upcoming || []);
     renderLegend(data.legend || []);
   }
 

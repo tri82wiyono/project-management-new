@@ -9,6 +9,7 @@ from app.models.models import Project, Sprint, Task, TaskAssignee, TaskNote, Tas
 from app.schemas.schemas import TaskCreate, TaskNoteCreate, TaskNoteOut, TaskOut, TaskUpdate
 from app.services.auth import require_permission
 from app.services.dashboard import _task_out
+from app.services import app_notifications as notif_svc
 from app.services import org_scope
 from app.services.project_progress import recalculate_project_progress
 from app.services.sprints import sync_sprint_status_from_tasks
@@ -276,8 +277,22 @@ def create_task_note(
         raise HTTPException(status_code=400, detail="Catatan tidak boleh kosong")
     note = TaskNote(task_id=task_id, body=body, kind=payload.kind, author_id=user.id)
     db.add(note)
+    db.flush()
+
+    project = db.get(Project, task.project_id)
+    if project:
+        notif_svc.notify_task_note(
+            db,
+            project=project,
+            task_id=task.id,
+            task_title=task.title or f"Task #{task.id}",
+            note_id=note.id,
+            note_kind=payload.kind,
+            author=user,
+            body=body,
+        )
+
     db.commit()
-    db.refresh(note)
     note = db.scalar(
         select(TaskNote).options(joinedload(TaskNote.author)).where(TaskNote.id == note.id)
     )

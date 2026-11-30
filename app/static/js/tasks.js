@@ -257,6 +257,14 @@ function getProjectIdFromUrl() {
   return raw ? Number(raw) : null;
 }
 
+function getTaskDeepLinkFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const taskId = Number(params.get("task_id") || 0);
+  if (!taskId) return null;
+  const tab = params.get("tab") === "notes" ? "notes" : "detail";
+  return { taskId, tab };
+}
+
 function findTask(taskId) {
   for (const col of state.columns) {
     const task = col.tasks.find((t) => t.id === Number(taskId));
@@ -1232,6 +1240,12 @@ async function boot() {
   wireAssigneeEvents();
   wireBoardEvents();
   await loadBoard();
+
+  const deepLink = getTaskDeepLinkFromUrl();
+  if (deepLink) {
+    const task = findTask(deepLink.taskId);
+    if (task) openModal(task, task.status, { tab: deepLink.tab });
+  }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
