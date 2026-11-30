@@ -145,6 +145,8 @@
 .tl-gantt-wrap {
   overflow-x: auto;
   min-width: 0;
+  padding-bottom: 4px;
+  scrollbar-gutter: stable;
 }
 
 .tl-gantt {
@@ -154,42 +156,81 @@
 .tl-gantt-head,
 .tl-gantt-row {
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 12px;
   align-items: center;
 }
 
 .tl-gantt-head {
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   color: var(--muted);
   font-size: var(--text-xs, 0.75rem);
   font-weight: 650;
+  align-items: end;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: linear-gradient(to bottom, var(--surface) 80%, transparent);
+  padding-bottom: 2px;
 }
 
-.tl-weeks,
+.tl-axis-label {
+  padding-bottom: 6px;
+}
+
+.tl-axis {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.tl-years,
 .tl-months {
   display: grid;
   gap: 0;
   min-width: 0;
-  border-bottom: 1px solid var(--line, #e8edf3);
-  padding-bottom: 4px;
 }
 
-.tl-week,
+.tl-years {
+  border-bottom: 1px solid var(--line, #e8edf3);
+  margin-bottom: 2px;
+}
+
+.tl-year {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 750;
+  color: #334155;
+  padding: 2px 4px 4px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  border-left: 1px solid rgba(122, 134, 153, 0.28);
+}
+
+.tl-year:first-child {
+  border-left: 0;
+}
+
 .tl-month {
   text-align: center;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.68rem;
+  overflow: visible;
+  font-size: 0.7rem;
   font-weight: 650;
   color: var(--muted);
-  padding: 0 2px;
+  padding: 4px 2px 6px;
+  border-left: 1px dashed rgba(122, 134, 153, 0.28);
+  line-height: 1.1;
 }
 
-.tl-month + .tl-month {
-  border-left: 1px dashed rgba(122, 134, 153, 0.35);
+.tl-month:first-child {
+  border-left: 0;
+}
+
+.tl-month.is-quarter {
+  font-weight: 750;
+  color: #475569;
 }
 
 .tl-gantt-row {
@@ -223,6 +264,26 @@
   border-radius: 999px;
   background: #eef2f7;
   overflow: visible;
+}
+
+.tl-guides {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+  z-index: 0;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.tl-guide {
+  height: 100%;
+  border-left: 1px dashed rgba(122, 134, 153, 0.22);
+  box-sizing: border-box;
+}
+
+.tl-guide.is-first {
+  border-left: 0;
 }
 
 .tl-bar {

@@ -1,6 +1,21 @@
 (() => {
   const $ = (id) => document.getElementById(id);
 
+  const MONTH_SHORT = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "Mei",
+    "Jun",
+    "Jul",
+    "Agu",
+    "Sep",
+    "Okt",
+    "Nov",
+    "Des",
+  ];
+
   const state = {
     year: new Date().getFullYear(),
     month: new Date().getMonth() + 1,
@@ -23,11 +38,7 @@
 
   function fmtShort(dateValue) {
     const d = parseDate(dateValue);
-    return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  }
-
-  function fmtMonth(dateObj) {
-    return dateObj.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+    return `${MONTH_SHORT[d.getMonth()]} ${d.getDate()}`;
   }
 
   function daysBetween(a, b) {
@@ -38,23 +49,90 @@
     return Math.max(min, Math.min(max, n));
   }
 
-  function buildMonthSegments(rangeStart, rangeEnd) {
-    const segments = [];
+  function buildTimeAxis(rangeStart, rangeEnd) {
+    const months = [];
     let cursor = new Date(rangeStart.getFullYear(), rangeStart.getMonth(), 1);
     while (cursor <= rangeEnd) {
       const nextMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
       const segStart = cursor < rangeStart ? rangeStart : cursor;
-      const segEndExclusive = nextMonth > rangeEnd ? new Date(rangeEnd.getTime() + 86400000) : nextMonth;
+      const segEndExclusive =
+        nextMonth > rangeEnd ? new Date(rangeEnd.getTime() + 86400000) : nextMonth;
       const days = Math.max(daysBetween(segStart, segEndExclusive), 1);
-      segments.push({
+      months.push({
         key: `${cursor.getFullYear()}-${cursor.getMonth()}`,
-        label: fmtMonth(cursor),
+        year: cursor.getFullYear(),
+        monthIndex: cursor.getMonth(),
+        label: MONTH_SHORT[cursor.getMonth()],
         days,
       });
       cursor = nextMonth;
-      if (segments.length > 36) break;
+      if (months.length > 48) break;
     }
-    return segments.length ? segments : [{ key: "m0", label: fmtMonth(rangeStart), days: 1 }];
+    if (!months.length) {
+      months.push({
+        key: "m0",
+        year: rangeStart.getFullYear(),
+        monthIndex: rangeStart.getMonth(),
+        label: MONTH_SHORT[rangeStart.getMonth()],
+        days: 1,
+      });
+    }
+
+    const years = [];
+    for (const m of months) {
+      const last = years[years.length - 1];
+      if (last && last.year === m.year) {
+        last.days += m.days;
+        last.months += 1;
+      } else {
+        years.push({ year: m.year, days: m.days, months: 1 });
+      }
+    }
+
+    // Long multi-year spans use quarters so labels stay readable.
+    const useQuarters = months.length > 18;
+    let units = months.map((m) => ({
+      key: m.key,
+      label: m.label,
+      title: `${m.label} ${m.year}`,
+      days: m.days,
+      kind: "month",
+    }));
+
+    if (useQuarters) {
+      const quarters = [];
+      for (const m of months) {
+        const q = Math.floor(m.monthIndex / 3) + 1;
+        const key = `${m.year}-Q${q}`;
+        const last = quarters[quarters.length - 1];
+        if (last && last.key === key) {
+          last.days += m.days;
+        } else {
+          quarters.push({
+            key,
+            label: `Q${q}`,
+            title: `Q${q} ${m.year}`,
+            days: m.days,
+            kind: "quarter",
+            year: m.year,
+          });
+        }
+      }
+      units = quarters;
+      // Rebuild year bands from quarters
+      years.length = 0;
+      for (const q of units) {
+        const last = years[years.length - 1];
+        if (last && last.year === q.year) {
+          last.days += q.days;
+          last.months += 1;
+        } else {
+          years.push({ year: q.year, days: q.days, months: 1 });
+        }
+      }
+    }
+
+    return { units, years, useQuarters, monthCount: months.length };
   }
 
   function renderStats(summary) {
@@ -101,7 +179,7 @@
   function renderGantt(data) {
     const wrap = $("tl-gantt");
     const weeks = data.week_starts || [];
-    const rangeStart = parseDate(data.range_start || (weeks[0] || data.today));
+    const rangeStart = parseDate(data.range_start || weeks[0] || data.today);
     const rangeEnd = parseDate(
       data.range_end || (weeks.length ? weeks[weeks.length - 1] : data.today)
     );
@@ -111,8 +189,11 @@
     }
 
     const totalDays = Math.max(daysBetween(rangeStart, rangeEnd), 1);
-    const months = buildMonthSegments(rangeStart, rangeEnd);
-    const monthCols = months.map((m) => `${m.days}fr`).join(" ");
+    const axis = buildTimeAxis(rangeStart, rangeEnd);
+    const unitMin = axis.useQuarters ? 72 : 56;
+    const unitCols = axis.units.map((u) => `minmax(${unitMin}px, ${u.days}fr)`).join(" ");
+    const yearCols = axis.years.map((y) => `minmax(${y.months * unitMin}px, ${y.days}fr)`).join(" ");
+    const chartMinWidth = Math.max(axis.units.length * unitMin, 640);
 
     const pct = (value) => {
       const d = parseDate(value);
@@ -122,14 +203,32 @@
     const today = parseDate(data.today);
     const showToday = today >= rangeStart && today <= rangeEnd;
     const todayLeft = showToday ? pct(data.today) : null;
+    const scaleNote = axis.useQuarters
+      ? "Skala kuartal (rentang panjang)"
+      : "Skala bulan";
 
     const head = `
       <div class="tl-gantt-head">
-        <div>Project / Modul</div>
-        <div class="tl-months" style="grid-template-columns:${monthCols}">
-          ${months
-            .map((m) => `<div class="tl-month" title="${escapeHtml(m.label)}">${escapeHtml(m.label)}</div>`)
-            .join("")}
+        <div class="tl-axis-label">Project / Modul</div>
+        <div class="tl-axis">
+          <div class="tl-years" style="grid-template-columns:${yearCols}">
+            ${axis.years
+              .map(
+                (y) =>
+                  `<div class="tl-year" title="${y.year}">${y.year}</div>`
+              )
+              .join("")}
+          </div>
+          <div class="tl-months" style="grid-template-columns:${unitCols}">
+            ${axis.units
+              .map(
+                (u) =>
+                  `<div class="tl-month ${u.kind === "quarter" ? "is-quarter" : ""}" title="${escapeHtml(
+                    u.title
+                  )}">${escapeHtml(u.label)}</div>`
+              )
+              .join("")}
+          </div>
         </div>
       </div>
     `;
@@ -138,6 +237,13 @@
       wrap.innerHTML = `${head}<div class="tl-empty">Belum ada project. Atur Start & Target Date (mis. 3 bulan) di menu Projects.</div>`;
       return;
     }
+
+    const guideCols = axis.units
+      .map(
+        (u, idx) =>
+          `<span class="tl-guide ${idx === 0 ? "is-first" : ""}" style="flex:${u.days} 0 0"></span>`
+      )
+      .join("");
 
     const rows = data.projects
       .map((project, index) => {
@@ -166,7 +272,7 @@
         const todayMarker = showToday
           ? `<div class="tl-today-line ${index === 0 ? "with-label" : ""}" style="left:${todayLeft}%">${
               index === 0
-                ? `<span class="tl-today-label">Today, ${fmtShort(data.today)}</span>`
+                ? `<span class="tl-today-label">Hari ini, ${fmtShort(data.today)}</span>`
                 : ""
             }</div>`
           : "";
@@ -178,6 +284,7 @@
               <span>${escapeHtml(project.code)} · ${escapeHtml(project.status_label)} · ${Math.round(progress)}%</span>
             </div>
             <div class="tl-track">
+              <div class="tl-guides" aria-hidden="true">${guideCols}</div>
               ${todayMarker}
               <div class="tl-bar" style="left:${left}%;width:${width}%;--bar-color:${barColor}">
                 <div class="tl-bar-fill" style="width:${progress}%;background:${barColor}"></div>
@@ -191,12 +298,19 @@
       .join("");
 
     wrap.innerHTML = `
-      <div class="tl-gantt">
+      <div class="tl-gantt" style="min-width:${chartMinWidth}px">
         ${head}
         ${rows}
-        <p class="tl-hint">Skala bulan · bar = jadwal project (Start → Target) · isi = progress · titik = deadline modul.</p>
+        <p class="tl-hint">${scaleNote} · bar = jadwal project (Start → Target) · isi = progress · titik = deadline modul. Geser horizontal bila rentang panjang.</p>
       </div>
     `;
+
+    // Keep "today" in view for long schedules.
+    if (showToday && todayLeft != null) {
+      const scroller = wrap;
+      const target = (scroller.scrollWidth - scroller.clientWidth) * (todayLeft / 100);
+      scroller.scrollLeft = Math.max(0, target - scroller.clientWidth * 0.25);
+    }
   }
 
   function renderLegend(items) {
