@@ -68,6 +68,8 @@ const state = {
   workspaceKind: null, // bidang | all | division | unassigned
   workspaceIsAdmin: false,
   workspaceSummary: { total: 0, bidang: 0, division: 0, unassigned: 0 },
+  usersLoaded: false,
+  orgOptionsLoaded: false,
 };
 
 const els = {
@@ -877,6 +879,18 @@ async function applyOwnershipToForm(project = null) {
   }
 }
 
+async function ensureUsersLoaded() {
+  if (state.usersLoaded) return;
+  state.users = await api("/api/team?active_only=true");
+  state.usersLoaded = true;
+}
+
+async function ensureOrgOptionsLoaded() {
+  if (state.orgOptionsLoaded) return;
+  await loadOrganizationOptions();
+  state.orgOptionsLoaded = true;
+}
+
 async function openModal(project = null) {
   els.form.reset();
   els.formError.hidden = true;
@@ -887,20 +901,30 @@ async function openModal(project = null) {
   closePicDropdown();
   resetDocs();
 
+  // Defer heavy team/org loads until the create/edit form is opened.
+  await Promise.all([ensureUsersLoaded(), ensureOrgOptionsLoaded()]);
+
   if (project) {
+    // List payload may truncate description — reload full project for edit.
+    let full = project;
+    try {
+      full = await api(`/api/projects/${project.id}`);
+    } catch {
+      full = project;
+    }
     els.modalTitle.textContent = "Edit Project";
     els.modalSubtitle.textContent = "Update the essential details for your project.";
-    document.getElementById("project-id").value = project.id;
-    document.getElementById("field-name").value = project.name || "";
-    document.getElementById("field-description").value = project.description || "";
-    document.getElementById("field-start").value = project.start_date || "";
-    document.getElementById("field-end").value = project.end_date || "";
-    setSelectedPicsFromNames(project.pic || "");
-    await applyOwnershipToForm(project);
+    document.getElementById("project-id").value = full.id;
+    document.getElementById("field-name").value = full.name || "";
+    document.getElementById("field-description").value = full.description || "";
+    document.getElementById("field-start").value = full.start_date || "";
+    document.getElementById("field-end").value = full.end_date || "";
+    setSelectedPicsFromNames(full.pic || "");
+    await applyOwnershipToForm(full);
     try {
-      const docs = project.documents?.length
-        ? project.documents
-        : await api(`/api/projects/${project.id}/documents`);
+      const docs = full.documents?.length
+        ? full.documents
+        : await api(`/api/projects/${full.id}/documents`);
       state.existingDocs = Array.isArray(docs) ? docs : [];
       renderDocList();
     } catch {
@@ -1226,7 +1250,7 @@ async function goToPage(page) {
 }
 
 async function loadUsers() {
-  state.users = await api("/api/team?active_only=true");
+  await ensureUsersLoaded();
 }
 
 async function loadOrganizationOptions() {
@@ -1544,11 +1568,12 @@ async function boot() {
   try {
     await loadCurrentUser();
     await loadWorkspaces();
-    const jobs = [loadUsers(), loadOrganizationOptions(), loadScopeStatus()];
+    const jobs = [];
+    if (state.isAdmin) jobs.push(loadScopeStatus());
     if (!state.workspacesEnabled || state.workspaceKind) {
       jobs.unshift(loadStats(), loadProjects());
     }
-    await Promise.all(jobs);
+    if (jobs.length) await Promise.all(jobs);
   } catch (err) {
     if (els.list) {
       els.list.innerHTML = `<tr><td colspan="10" class="list-empty">Failed to load projects: ${escapeHtml(err.message)}</td></tr>`;

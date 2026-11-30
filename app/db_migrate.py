@@ -519,3 +519,20 @@ def ensure_schema() -> None:
                 """
             )
         )
+        conn.execute(
+            text(
+                """
+    -- Speed up project list / workspace / classification filters
+    CREATE INDEX IF NOT EXISTS ix_projects_status ON projects(status);
+    CREATE INDEX IF NOT EXISTS ix_projects_name ON projects(name);
+    CREATE INDEX IF NOT EXISTS ix_projects_owner_type_bidang
+      ON projects(owner_type, owner_bidang_id);
+    CREATE INDEX IF NOT EXISTS ix_projects_owner_type_division
+      ON projects(owner_type, owner_division_id);
+    CREATE INDEX IF NOT EXISTS ix_projects_work_categories_gin
+      ON projects USING GIN (work_categories);
+    CREATE INDEX IF NOT EXISTS ix_team_members_user_id ON team_members(user_id);
+    CREATE INDEX IF NOT EXISTS ix_team_members_project_id ON team_members(project_id);
+                """
+            )
+        )

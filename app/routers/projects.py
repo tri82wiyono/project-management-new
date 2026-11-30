@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+import re
 from urllib.parse import quote
 
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy import cast, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.database import get_db
 from app.models.models import (
@@ -145,7 +146,26 @@ def _normalize_work_classification(
     return wt, cats, year, ref
 
 
-def _to_out(project: Project, task_count: int = 0, *, with_documents: bool = False) -> ProjectOut:
+def _list_description_preview(raw: str | None, *, limit: int = 180) -> str | None:
+    """Keep list payloads light — UI only shows a short plain-text preview."""
+    if not raw:
+        return None
+    text = re.sub(r"<[^>]+>", " ", str(raw))
+    text = " ".join(text.split())
+    if not text:
+        return None
+    if len(text) <= limit:
+        return text
+    return text[: max(0, limit - 1)].rstrip() + "…"
+
+
+def _to_out(
+    project: Project,
+    task_count: int = 0,
+    *,
+    with_documents: bool = False,
+    list_mode: bool = False,
+) -> ProjectOut:
     documents = (
         [docs_svc.document_to_out(d) for d in (project.documents or [])]
         if with_documents
@@ -155,10 +175,15 @@ def _to_out(project: Project, task_count: int = 0, *, with_documents: bool = Fal
     categories = getattr(project, "work_categories", None) or []
     if not isinstance(categories, list):
         categories = []
+    description = (
+        _list_description_preview(project.description)
+        if list_mode
+        else project.description
+    )
     return ProjectOut(
         id=project.id,
         name=project.name,
-        description=project.description,
+        description=description,
         pic=project.pic or "",
         status=project.status,
         progress=project.progress,
@@ -385,7 +410,7 @@ def list_unassigned_projects(
         db.scalars(
             select(Project)
             .options(
-                joinedload(Project.members).joinedload(TeamMember.user),
+                selectinload(Project.members).selectinload(TeamMember.user),
                 joinedload(Project.owner_division),
                 joinedload(Project.owner_bidang),
             )
@@ -399,7 +424,7 @@ def list_unassigned_projects(
     )
     counts = _task_count_map(db, [p.id for p in projects])
     return ProjectListResponse(
-        items=[_to_out(p, counts.get(p.id, 0)) for p in projects],
+        items=[_to_out(p, counts.get(p.id, 0), list_mode=True) for p in projects],
         total=int(total),
         page=page,
         page_size=page_size,
@@ -523,7 +548,8 @@ def list_projects(
     offset = (page - 1) * page_size
 
     stmt = select(Project).options(
-        joinedload(Project.members).joinedload(TeamMember.user),
+        # selectinload avoids JOIN multiplication that slows paginated lists
+        selectinload(Project.members).selectinload(TeamMember.user),
         joinedload(Project.owner_division),
         joinedload(Project.owner_bidang),
     )
@@ -538,7 +564,7 @@ def list_projects(
     )
     counts = _task_count_map(db, [p.id for p in projects])
     return ProjectListResponse(
-        items=[_to_out(p, counts.get(p.id, 0)) for p in projects],
+        items=[_to_out(p, counts.get(p.id, 0), list_mode=True) for p in projects],
         total=total,
         page=page,
         page_size=page_size,
