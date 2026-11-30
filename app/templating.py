@@ -57,6 +57,13 @@ NAV_ITEMS = [
 MOBILE_NAV_ITEMS = [
     {"key": "dashboard", "label": "Home", "icon": "⌂", "href": "/", "permissions": ["dashboard.view"]},
     {"key": "projects", "label": "Project", "icon": "▣", "href": "/projects", "permissions": ["projects.view"]},
+    {
+        "key": "create_project",
+        "label": "Create",
+        "icon": "✎",
+        "href": "/projects/new",
+        "permissions": ["projects.create", "projects.manage", "projects.update"],
+    },
     {"key": "tasks", "label": "Task", "icon": "☰", "href": "/tasks", "permissions": ["tasks.view"]},
     # Account is available to any authenticated user (no module permission).
     {"key": "account", "label": "Account", "icon": "◎", "href": "/account", "permissions": []},
@@ -111,8 +118,8 @@ def build_page_context(
         "active_page": active_page,
         "page_title": page_title,
         "page_subtitle": page_subtitle,
-        "search_placeholder": "Search projects, tasks, people...",
-        "footer_note": identity.get("footer_note") or "Built with FastAPI · PostgreSQL",
+        "search_placeholder": "Cari project, task, ticket, atau sprint...",
+        "footer_note": identity.get("footer_note") or "Divisi Teknologi Informasi",
         "brand": {
             "mark": identity.get("brand_mark") or "PM",
             "name": identity.get("brand_name") or "PulseDesk",

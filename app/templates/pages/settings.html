@@ -6,18 +6,6 @@
   <link rel="stylesheet" href="/static/css/settings.css?v=8" />
 {% endblock %}
 
-{% block header %}
-  <header class="topbar">
-    <div class="greeting">
-      <h1>Settings</h1>
-      <p>Configure identity, security, notifications, menu, and system preferences.</p>
-    </div>
-    <div class="top-actions">
-      <button class="icon-btn" type="button" aria-label="Notifications">●</button>
-      {% include "partials/user_menu.html" %}
-    </div>
-  </header>
-{% endblock %}
 
 {% block content %}
   <div class="settings-page" id="settings-page">

@@ -81,7 +81,7 @@
   function renderList() {
     if (!list) return;
     if (!items.length) {
-      list.innerHTML = `<div class="notif-empty">Belum ada notifikasi untuk Anda.</div>`;
+      list.innerHTML = `<div class="notif-empty">No notifications yet.</div>`;
       return;
     }
     list.innerHTML = items
@@ -151,7 +151,7 @@
       if (!silent || !panel?.hidden) renderList();
     } catch (_) {
       if (!silent && list) {
-        list.innerHTML = `<div class="notif-empty">Gagal memuat notifikasi.</div>`;
+        list.innerHTML = `<div class="notif-empty">Failed to load notifications.</div>`;
       }
     } finally {
       loading = false;

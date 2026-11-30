@@ -15,6 +15,20 @@
         <span class="mobile-nav-label">{{ item.label }}</span>
         <span class="mobile-nav-indicator" aria-hidden="true"></span>
       </button>
+    {% elif item.key == 'create_project' %}
+      <button
+        type="button"
+        class="mobile-nav-item mobile-nav-create"
+        id="btn-create-menu"
+        data-nav="create"
+        title="Create"
+        aria-haspopup="dialog"
+        aria-expanded="false"
+        aria-controls="create-sheet"
+      >
+        <span class="mobile-nav-ico" aria-hidden="true">{{ nav_icon('create_project') }}</span>
+        <span class="mobile-nav-label">{{ item.label }}</span>
+      </button>
     {% else %}
       <a
         class="mobile-nav-item{% if item.key == active_page %} active{% endif %}"
@@ -28,6 +42,33 @@
     {% endif %}
   {% endfor %}
 </nav>
+
+<div class="create-sheet" id="create-sheet" hidden>
+  <button type="button" class="create-sheet-backdrop" data-create-close aria-label="Close menu"></button>
+  <div class="create-sheet-panel" role="dialog" aria-modal="true" aria-labelledby="create-sheet-title">
+    <div class="create-sheet-handle" aria-hidden="true"></div>
+    <p class="create-sheet-title" id="create-sheet-title">Create</p>
+    <div class="create-sheet-grid">
+      <a class="create-sheet-item" href="/projects/new">
+        <span class="create-sheet-ico create-sheet-ico-project" aria-hidden="true">{{ nav_icon('projects') }}</span>
+        <strong>Project</strong>
+      </a>
+      <a class="create-sheet-item" href="/sprints">
+        <span class="create-sheet-ico create-sheet-ico-sprint" aria-hidden="true">{{ nav_icon('sprints') }}</span>
+        <strong>Sprint</strong>
+      </a>
+      <a class="create-sheet-item" href="/tasks">
+        <span class="create-sheet-ico create-sheet-ico-task" aria-hidden="true">{{ nav_icon('tasks') }}</span>
+        <strong>Task</strong>
+      </a>
+      <a class="create-sheet-item" href="/tickets">
+        <span class="create-sheet-ico create-sheet-ico-ticket" aria-hidden="true">{{ nav_icon('tickets') }}</span>
+        <strong>Ticket</strong>
+      </a>
+    </div>
+    <button type="button" class="create-sheet-cancel" data-create-close>Cancel</button>
+  </div>
+</div>
 
 <div class="account-sheet" id="account-sheet" hidden>
   <button type="button" class="account-sheet-backdrop" data-account-close aria-label="Tutup menu"></button>

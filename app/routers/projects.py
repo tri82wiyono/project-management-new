@@ -264,7 +264,15 @@ def list_project_workspaces(
             "is_admin": bool(ctx.is_admin),
             "division": None,
             "items": [],
-            "summary": {"total": 0, "bidang": 0, "division": 0, "unassigned": 0},
+            "summary": {
+                "total": 0,
+                "bidang": 0,
+                "division": 0,
+                "unassigned": 0,
+                "planning": 0,
+                "in_progress": 0,
+                "completed": 0,
+            },
             "note": "Workspace hanya untuk Pemimpin Divisi (atau Admin).",
         }
 
@@ -282,13 +290,26 @@ def list_project_workspaces(
             .order_by(Bidang.name.asc())
         ).all()
     )
+    bidang_ids = [b.id for b in bidangs] or [-1]
     counts = {
         int(bidang_id): int(count)
         for bidang_id, count in db.execute(
             select(Project.owner_bidang_id, func.count())
             .where(
                 Project.owner_type == ProjectOwnerType.bidang.value,
-                Project.owner_bidang_id.in_([b.id for b in bidangs] or [-1]),
+                Project.owner_bidang_id.in_(bidang_ids),
+            )
+            .group_by(Project.owner_bidang_id)
+        ).all()
+        if bidang_id is not None
+    }
+    progress_avgs = {
+        int(bidang_id): float(avg or 0)
+        for bidang_id, avg in db.execute(
+            select(Project.owner_bidang_id, func.avg(Project.progress))
+            .where(
+                Project.owner_type == ProjectOwnerType.bidang.value,
+                Project.owner_bidang_id.in_(bidang_ids),
             )
             .group_by(Project.owner_bidang_id)
         ).all()
@@ -363,9 +384,30 @@ def list_project_workspaces(
             "leader_user_id": b.leader_user_id,
             "leader_name": leaders.get(b.leader_user_id) if b.leader_user_id else None,
             "project_count": counts.get(b.id, 0),
+            "progress_avg": round(progress_avgs.get(b.id, 0.0), 1),
         }
         for b in bidangs
     ]
+
+    # Status rollup for workspace picker hero KPIs
+    status_q = select(Project.status, func.count()).group_by(Project.status)
+    if not ctx.is_admin:
+        visible = org_scope.project_visibility_filter(db, user)
+        if visible is not None:
+            status_q = status_q.where(visible)
+    status_rows = {row[0]: int(row[1]) for row in db.execute(status_q).all()}
+    planning = int(status_rows.get(ProjectStatus.backlog, 0))
+    in_progress = sum(
+        int(status_rows.get(s, 0))
+        for s in (
+            ProjectStatus.dev,
+            ProjectStatus.sit,
+            ProjectStatus.uat,
+            ProjectStatus.to,
+            ProjectStatus.izin,
+        )
+    )
+    completed = int(status_rows.get(ProjectStatus.release, 0))
 
     primary = divisions[0] if divisions else None
     return {
@@ -381,6 +423,9 @@ def list_project_workspaces(
             "bidang": bidang_owned,
             "division": division_owned,
             "unassigned": unassigned,
+            "planning": planning,
+            "in_progress": in_progress,
+            "completed": completed,
         },
         "items": items,
     }

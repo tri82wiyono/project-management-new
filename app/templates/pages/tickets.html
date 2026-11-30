@@ -1,120 +1,202 @@
 {% extends "base.html" %}
 
-{% block title %}Daftar Tiket & Evaluasi · {{ app_name }}{% endblock %}
+{% block title %}Ticket Management · {{ app_name }}{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="/static/css/projects.css?v=32" />
-  <link rel="stylesheet" href="/static/css/tickets.css?v=10" />
+  <link rel="stylesheet" href="/static/css/projects.css?v=35" />
+  <link rel="stylesheet" href="/static/css/tickets.css?v=14" />
+  <style>
+    .tickets-page { width: min(1200px, 100%); display: grid; gap: 14px; }
+    .tkm-hero {
+      display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 14px; align-items: stretch;
+      padding: 18px 20px; border-radius: 20px; border: 1px solid #e4ecf8;
+      background:
+        radial-gradient(420px 160px at 100% 0%, rgba(91,140,255,.1), transparent 55%),
+        linear-gradient(180deg, rgba(255,255,255,.96), #f5f9ff);
+      box-shadow: 0 12px 30px rgba(23,48,99,.06);
+    }
+    .tkm-title { margin: 0 0 4px; font-size: 1.2rem; font-weight: 750; color: #12263f; letter-spacing: -.02em; }
+    .tkm-subtitle { margin: 0 0 14px; color: #7b879c; font-size: .78rem; line-height: 1.45; max-width: 48ch; }
+    .tkm-stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+    .tkm-kpi {
+      display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px;
+      background: rgba(255,255,255,.94); border: 1px solid #e8eef8; box-shadow: 0 4px 12px rgba(23,48,99,.04);
+      min-width: 0; cursor: pointer; font: inherit; color: inherit; text-align: left;
+    }
+    .tkm-kpi-ico { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: 0 0 auto; }
+    .tkm-kpi-ico svg { width: 17px; height: 17px; }
+    .tkm-kpi-ico.blue { background: #e8f0ff; color: #1f5fd6; }
+    .tkm-kpi-ico.red { background: #fef2f2; color: #dc2626; }
+    .tkm-kpi-ico.amber { background: #fff4e6; color: #ea580c; }
+    .tkm-kpi-ico.green { background: #ecfdf5; color: #059669; }
+    .tkm-kpi span span { display: block; color: #7b879c; font-size: .68rem; font-weight: 650; }
+    .tkm-kpi strong { display: block; margin-top: 2px; font-size: 1.2rem; font-weight: 750; color: #12263f; }
+    .tkm-art { display: grid; place-items: end center; }
+    .tkm-illu { width: 180px !important; max-width: 100% !important; height: auto !important; display: block; }
+    .tkm-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tkm-tab {
+      display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; border-radius: 999px;
+      border: 1.5px solid #e2e8f0; background: #fff; color: #64748b; font: inherit; font-size: .78rem;
+      font-weight: 700; cursor: pointer;
+    }
+    .tkm-tab svg { width: 14px; height: 14px; }
+    .tkm-tab.is-active { border-color: #ff7a00; color: #ff7a00; background: #fff7f0; }
+    .tkm-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .tkm-search {
+      flex: 1 1 220px; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px;
+      border-radius: 12px; border: 1px solid #e2e8f0; background: #fff;
+    }
+    .tkm-search svg { width: 16px; height: 16px; color: #94a3b8; flex: 0 0 auto; }
+    .tkm-search input { flex: 1; border: 0; outline: 0; background: transparent; font: inherit; min-width: 0; }
+    .tkm-filter {
+      min-height: 36px; padding: 0 12px; border-radius: 12px; border: 1px solid #e2e8f0;
+      background: #fff; font: inherit; font-weight: 650; color: #0f172a; max-width: 160px;
+    }
+    .tkm-btn-reset {
+      min-height: 36px; padding: 0 14px; border-radius: 12px; border: 1px solid #e2e8f0;
+      background: #fff; font: inherit; font-weight: 700; color: #64748b; cursor: pointer;
+    }
+    .tkm-btn-create {
+      margin-left: auto; border: 0 !important; background: linear-gradient(180deg,#ff8f2a,#ff7a00) !important;
+      color: #fff !important; border-radius: 12px !important; min-height: 36px; padding: 0 16px !important;
+      font-weight: 750 !important; box-shadow: 0 8px 18px rgba(255,122,0,.28) !important; white-space: nowrap;
+    }
+    .tkm-table-card {
+      background: #fff; border: 1px solid #e8eef8; border-radius: 18px;
+      box-shadow: 0 12px 28px rgba(23,48,99,.05); overflow: hidden;
+    }
+    @media (max-width: 980px) {
+      .tkm-hero { grid-template-columns: 1fr; }
+      .tkm-art { display: none; }
+      .tkm-stats { grid-template-columns: 1fr 1fr; }
+      .tkm-btn-create { margin-left: 0; width: 100%; }
+    }
+  </style>
 {% endblock %}
 
-{% block header %}
-  <header class="topbar">
-    <div class="greeting">
-      <h1>Ticket Management</h1>
-      <p>Kelola daftar tiket kendala/bug dan catatan evaluasi proyek secara terpusat.</p>
-    </div>
-    <div class="top-actions">
-      <label class="search">
-        <span>⌕</span>
-        <input id="search-input" type="search" placeholder="{{ search_placeholder }}" autocomplete="off" />
-      </label>
-      <button class="icon-btn" type="button" aria-label="Notifications">●</button>
-      {% include "partials/user_menu.html" %}
-    </div>
-  </header>
-{% endblock %}
 
 {% block content %}
   <div class="tickets-page" id="tickets-page">
-    <section class="tk-hero">
+    <section class="tkm-hero" aria-label="Ringkasan ticket">
       <div>
-        <h2 class="tk-title">Daftar Tiket &amp; Evaluasi</h2>
-        <p class="tk-subtitle">Kelola daftar tiket kendala/bug dan catatan evaluasi proyek secara terpusat.</p>
+        <h2 class="tkm-title">Ticket Management</h2>
+        <p class="tkm-subtitle">Kelola tiket issue, bug, support, dan permintaan layanan dalam satu dashboard.</p>
+        <div class="tkm-stats" id="tickets-stats" aria-label="Statistik tiket">
+          <button type="button" class="tkm-kpi" data-status-tab="">
+            <span class="tkm-kpi-ico blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M7 4h10a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V6a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.8"/><path d="M9 9h6M9 13h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+            <span><span>Total Ticket</span><strong id="stat-total">0</strong></span>
+          </button>
+          <button type="button" class="tkm-kpi" data-status-tab="open">
+            <span class="tkm-kpi-ico red" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.2" r="1" fill="currentColor"/></svg></span>
+            <span><span>Open</span><strong id="stat-open">0</strong></span>
+          </button>
+          <button type="button" class="tkm-kpi" data-status-tab="in_progress">
+            <span class="tkm-kpi-ico amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M19.2 12a7.2 7.2 0 0 1-12.1 5.2M4.8 12A7.2 7.2 0 0 1 16.9 6.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M16.2 3.8v3.6h3.6M7.8 20.2v-3.6H4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span><span>In Progress</span><strong id="stat-progress">0</strong></span>
+          </button>
+          <button type="button" class="tkm-kpi" data-status-tab="done">
+            <span class="tkm-kpi-ico green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.8"/><path d="m8.4 12.2 2.3 2.3 5-5.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span><span>Resolved</span><strong id="stat-resolved">0</strong></span>
+          </button>
+        </div>
       </div>
-      <button type="button" class="btn btn-primary" id="btn-new-ticket">
-        <span aria-hidden="true">+</span> Tambah Tiket
+      <div class="tkm-art" aria-hidden="true">
+        <svg class="tkm-illu" width="180" height="150" viewBox="0 0 220 180" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+          <ellipse cx="110" cy="166" rx="70" ry="8" fill="#dbe7ff" opacity=".85"/>
+          <path d="M20 148c26-18 52-10 78-22s48-24 84-8" stroke="#f59e0b" stroke-width="10" stroke-linecap="round" opacity=".4"/>
+          <path d="M34 154c22-12 46-8 68-16s40-18 74-6" stroke="#3b82f6" stroke-width="8" stroke-linecap="round" opacity=".32"/>
+          <rect x="70" y="78" width="90" height="58" rx="10" fill="#fff" stroke="#d7e3f7" stroke-width="2"/>
+          <rect x="82" y="92" width="48" height="6" rx="3" fill="#e8f0ff"/>
+          <rect x="82" y="106" width="36" height="6" rx="3" fill="#fff4e6"/>
+          <circle cx="112" cy="52" r="22" fill="#ffd7b5"/>
+          <path d="M90 78c4-18 14-28 34-28s30 10 34 28" fill="#1f5fd6"/>
+          <path d="M78 86c8 22 20 34 34 34s26-12 34-34" fill="#3b78e8"/>
+          <circle cx="168" cy="48" r="18" fill="#fff" stroke="#e2e8f0" stroke-width="2"/>
+          <path d="M160 48h16M168 40v16" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/>
+          <rect x="48" y="40" width="34" height="22" rx="10" fill="#fff" stroke="#d7e3f7" stroke-width="2"/>
+          <circle cx="58" cy="51" r="2.5" fill="#94a3b8"/>
+          <circle cx="66" cy="51" r="2.5" fill="#94a3b8"/>
+          <circle cx="74" cy="51" r="2.5" fill="#94a3b8"/>
+          <path d="M36 120c6-16 4-28 18-28" stroke="#34d399" stroke-width="4" stroke-linecap="round"/>
+          <ellipse cx="54" cy="88" rx="10" ry="14" fill="#86efac" opacity=".85"/>
+        </svg>
+      </div>
+    </section>
+
+    <nav class="tkm-tabs" id="ticket-status-tabs" aria-label="Filter status cepat">
+      <button type="button" class="tkm-tab is-active" data-status-tab="">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 7h11M8 12h11M8 17h8M5 7h.01M5 12h.01M5 17h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        Semua Ticket <em id="tab-total">(0)</em>
       </button>
-    </section>
+      <button type="button" class="tkm-tab" data-status-tab="open">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7.4" stroke="currentColor" stroke-width="1.8"/><path d="M12 8.5v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        Open <em id="tab-open">(0)</em>
+      </button>
+      <button type="button" class="tkm-tab" data-status-tab="in_progress">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="7.4" stroke="currentColor" stroke-width="1.8"/></svg>
+        In Progress <em id="tab-progress">(0)</em>
+      </button>
+      <button type="button" class="tkm-tab" data-status-tab="done">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7.4" stroke="currentColor" stroke-width="1.8"/><path d="m8.4 12.1 2.2 2.2 4.8-4.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Resolved <em id="tab-resolved">(0)</em>
+      </button>
+    </nav>
 
-    <section class="tk-stats" id="tickets-stats" aria-label="Statistik tiket">
-      <article class="tk-stat tk-stat-total">
-        <div>
-          <span>Total Tiket</span>
-          <strong id="stat-total">0</strong>
-        </div>
-        <div class="tk-stat-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none"><path d="M7 4h10a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V6a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.8"/><path d="M9 9h6M9 13h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        </div>
-      </article>
-      <article class="tk-stat tk-stat-open">
-        <div>
-          <span>Open</span>
-          <strong id="stat-open">0</strong>
-        </div>
-        <div class="tk-stat-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16" r="1" fill="currentColor"/></svg>
-        </div>
-      </article>
-      <article class="tk-stat tk-stat-progress">
-        <div>
-          <span>In Progress</span>
-          <strong id="stat-progress">0</strong>
-        </div>
-        <div class="tk-stat-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none"><path d="M20 12a8 8 0 1 1-2.3-5.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M20 5v5h-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </div>
-      </article>
-      <article class="tk-stat tk-stat-resolved">
-        <div>
-          <span>Resolved</span>
-          <strong id="stat-resolved">0</strong>
-        </div>
-        <div class="tk-stat-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="m8.5 12.2 2.4 2.4 4.6-4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </div>
-      </article>
-    </section>
-
-    <section class="tk-toolbar" aria-label="Filter tiket">
-      <label class="tk-search">
+    <section class="tkm-toolbar" aria-label="Filter tiket">
+      <label class="tkm-search">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        <input id="ticket-search" type="search" placeholder="Cari tiket..." autocomplete="off" />
+        <input id="ticket-search" type="search" placeholder="Cari tiket, kode, atau pelapor…" autocomplete="off" />
       </label>
-      <select id="ticket-project-filter" aria-label="Filter project">
-        <option value="">Semua Project</option>
+      <select class="tkm-filter" id="ticket-project-filter" aria-label="Filter project">
+        <option value="">Pilih Project</option>
       </select>
-      <select id="ticket-module-filter" aria-label="Filter modul">
-        <option value="">Semua Modul</option>
+      <select class="tkm-filter" id="ticket-category-filter" aria-label="Filter kategori">
+        <option value="">Pilih Kategori</option>
+        <option value="ticket_kendala">Kendala / Bug</option>
+        <option value="catatan_evaluasi">Catatan Evaluasi</option>
+        <option value="meeting_notes">Meeting Notes</option>
       </select>
-      <select id="ticket-status-filter" aria-label="Filter status">
-        <option value="">Status</option>
+      <select class="tkm-filter" id="ticket-status-filter" aria-label="Filter status">
+        <option value="">Pilih Status</option>
         <option value="open">Open</option>
         <option value="in_progress">In Progress</option>
         <option value="done">Resolved</option>
         <option value="closed">Closed</option>
       </select>
+      <select class="tkm-filter" id="ticket-priority-filter" aria-label="Filter prioritas">
+        <option value="">Pilih Prioritas</option>
+        <option value="critical">Kritikal</option>
+        <option value="high">Tinggi</option>
+        <option value="medium">Sedang</option>
+        <option value="low">Rendah</option>
+      </select>
+      <select class="tkm-filter" id="ticket-module-filter" aria-label="Filter modul" hidden>
+        <option value="">Semua Modul</option>
+      </select>
+      <button type="button" class="tkm-btn-reset" id="btn-reset-filters">Reset</button>
+      <button type="button" class="btn tkm-btn-create" id="btn-new-ticket">+ Buat Ticket</button>
     </section>
 
-    <section class="tk-table-card" aria-label="Daftar tiket">
+    <section class="tkm-table-card tk-table-card" aria-label="Daftar tiket">
       <div class="tk-table-scroll">
-        <table class="tk-table">
+        <table class="tk-table tkm-table">
           <thead>
             <tr>
-              <th>No. Tiket</th>
-              <th>Judul / Kendala</th>
+              <th>Ticket ID / Judul</th>
               <th>Project</th>
-              <th>Modul</th>
+              <th>Category</th>
+              <th>Pelapor</th>
+              <th>Assignee</th>
               <th>Prioritas</th>
               <th>Status</th>
-              <th>PIC</th>
-              <th>Target</th>
+              <th>SLA / Due Date</th>
               <th class="col-actions">Aksi</th>
             </tr>
           </thead>
           <tbody id="tickets-list"></tbody>
         </table>
       </div>
-      <div class="tk-pagination" id="tickets-pagination" aria-label="Pagination"></div>
+      <div class="tk-pagination tkm-pagination" id="tickets-pagination" aria-label="Pagination"></div>
     </section>
   </div>
 
@@ -262,5 +344,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/tickets.js?v=11" defer></script>
+  <script src="/static/js/tickets.js?v=12" defer></script>
 {% endblock %}

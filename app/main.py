@@ -378,8 +378,8 @@ def index(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
         request,
         db,
         active_page="dashboard",
-        page_title="Good day!",
-        page_subtitle="Plan, track, and deliver projects with your team.",
+        page_title="Dashboard",
+        page_subtitle="Ringkasan aktivitas project, sprint, task, dan ticket dalam satu tampilan.",
     )
     return templates.TemplateResponse(request, "pages/dashboard.html", context)
 
@@ -503,8 +503,8 @@ def timeline_page(request: Request, db: Session = Depends(get_db)) -> HTMLRespon
         request,
         db,
         active_page="timeline",
-        page_title="Project Timeline",
-        page_subtitle="Track project schedules and upcoming milestones.",
+        page_title="Timeline",
+        page_subtitle="Pantau roadmap, milestone, dan progres aktivitas project.",
     )
     return templates.TemplateResponse(request, "pages/timeline.html", context)
 
@@ -534,7 +534,7 @@ def calendar_page(request: Request, db: Session = Depends(get_db)) -> HTMLRespon
         db,
         active_page="calendar",
         page_title="Calendar",
-        page_subtitle="Lihat deadline task per tanggal dan jadwal mendatang.",
+        page_subtitle="Kelola agenda, deadline, dan jadwal project dalam satu kalender.",
     )
     return templates.TemplateResponse(request, "pages/calendar.html", context)
 
@@ -578,8 +578,8 @@ def users_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
         request,
         db,
         active_page="users",
-        page_title="User Management",
-        page_subtitle="Kelola akun pengguna dan akses sistem.",
+        page_title="Users Management",
+        page_subtitle="Kelola pengguna, role, dan hak akses aplikasi.",
     )
     return templates.TemplateResponse(request, "pages/users.html", context)
 

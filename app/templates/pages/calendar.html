@@ -3,55 +3,168 @@
 {% block title %}Calendar · {{ app_name }}{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="/static/css/calendar.css?v=2" />
-{% endblock %}
-
-{% block header %}
-  <header class="topbar">
-    <div class="greeting">
-      <h1>Calendar</h1>
-      <p>Lihat deadline task per tanggal dan jadwal mendatang.</p>
-    </div>
-    <div class="top-actions">
-      <div class="cal-month-nav" aria-label="Month navigation">
-        <button type="button" class="cal-nav-btn" id="btn-prev-month" aria-label="Previous month">‹</button>
-        <span id="cal-month-label">—</span>
-        <button type="button" class="cal-nav-btn" id="btn-next-month" aria-label="Next month">›</button>
-      </div>
-      <button type="button" class="btn btn-ghost btn-sm" id="btn-today">Today</button>
-      {% include "partials/user_menu.html" %}
-    </div>
-  </header>
+  <link rel="stylesheet" href="/static/css/calendar.css?v=10" />
+  <style>
+    .cal-page { display: grid; gap: 12px; width: 100%; min-width: 0; font-size: 12px; }
+    .cal-toolbar {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 12px;
+      align-items: center;
+      background: #fff;
+      border: 1px solid #e4ebf5;
+      border-radius: 14px;
+      padding: 10px 12px;
+      box-shadow: 0 6px 18px rgba(23, 48, 99, 0.05);
+    }
+    .cal-views { display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px; background: #f3f6fb; border: 1px solid #e6edf7; }
+    .cal-view-btn {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 36px; height: 36px;
+      padding: 0 12px; border: 0; border-radius: 8px; background: transparent;
+      color: #64748b; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
+    }
+    .cal-view-btn.is-active { background: #1f5fd6; color: #fff; box-shadow: 0 6px 14px rgba(31, 95, 214, 0.22); }
+    .cal-month-nav { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .cal-nav-btn {
+      width: 36px; height: 36px; border: 1px solid #e2e8f3; border-radius: 10px;
+      background: #fff; color: #334155; cursor: pointer; display: inline-grid; place-items: center;
+    }
+    .cal-month-pill {
+      display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px;
+      border-radius: 999px; border: 1px solid #e2e8f3; background: #fff; font-weight: 750; color: #12233f;
+    }
+    .cal-toolbar-actions { display: inline-flex; align-items: center; gap: 8px; }
+    .cal-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 36px; height: 36px; padding: 0 14px; border-radius: 10px;
+      font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; text-decoration: none;
+    }
+    .cal-btn-ghost { border: 1px solid #d7e0ef; background: #fff; color: #334155; }
+    .cal-btn-primary { border: 0; background: #1f5fd6; color: #fff; box-shadow: 0 6px 14px rgba(31, 95, 214, 0.22); }
+    .cal-shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 320px); gap: 12px; align-items: start; }
+    .cal-board, .cal-card {
+      background: #fff; border: 1px solid #e4ebf5; border-radius: 14px;
+      box-shadow: 0 6px 18px rgba(23, 48, 99, 0.05); min-width: 0;
+    }
+    .cal-board { padding: 12px; overflow: hidden; }
+    .cal-card { padding: 12px 14px; }
+    @media (max-width: 1100px) {
+      .cal-toolbar { grid-template-columns: 1fr; }
+      .cal-shell { grid-template-columns: 1fr; }
+      .cal-views { width: 100%; overflow-x: auto; }
+    }
+  </style>
 {% endblock %}
 
 {% block content %}
-  <div class="calendar-page" id="calendar-page">
-    <section class="cal-stats" id="cal-stats" aria-label="Calendar statistics"></section>
+  <div class="cal-page" id="calendar-page">
+    <header class="cal-toolbar" aria-label="Kontrol kalender">
+      <div class="cal-views" role="tablist" aria-label="Mode tampilan">
+        <button type="button" class="cal-view-btn is-active" data-view="month" role="tab" aria-selected="true">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M8 3.5v3M16 3.5v3M3.5 9.5h17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          Bulan
+        </button>
+        <button type="button" class="cal-view-btn" data-view="week" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          Minggu
+        </button>
+        <button type="button" class="cal-view-btn" data-view="day" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><rect x="5" y="4" width="14" height="16" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M9 8h6M9 12h6M9 16h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          Hari
+        </button>
+        <button type="button" class="cal-view-btn" data-view="agenda" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M8 7h11M8 12h11M8 17h7M5 7h.01M5 12h.01M5 17h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          Agenda
+        </button>
+      </div>
 
-    <div class="cal-layout">
-      <section class="panel cal-board" aria-label="Monthly calendar">
-        <div class="cal-board-head">
-          <h2 id="calendar-title">Calendar</h2>
-          <span class="muted" id="cal-month-meta">Deadlines</span>
+      <div class="cal-month-nav">
+        <button type="button" class="cal-nav-btn" id="btn-prev-month" aria-label="Bulan sebelumnya">‹</button>
+        <div class="cal-month-pill" id="cal-month-label">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M8 3.5v3M16 3.5v3M3.5 9.5h17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span id="cal-month-text">—</span>
         </div>
-        <div id="calendar-grid" class="calendar-grid"></div>
+        <button type="button" class="cal-nav-btn" id="btn-next-month" aria-label="Bulan berikutnya">›</button>
+      </div>
+
+      <div class="cal-toolbar-actions">
+        <button type="button" class="cal-btn cal-btn-ghost" id="btn-today">Hari Ini</button>
+        <a class="cal-btn cal-btn-primary" href="/tasks" id="btn-new-agenda">+ Buat Agenda</a>
+      </div>
+    </header>
+
+    <div class="cal-shell">
+      <section class="cal-board" aria-label="Kalender">
+        <div id="calendar-grid" class="cal-grid" data-view="month"></div>
       </section>
 
-      <aside class="cal-side">
-        <section class="panel cal-day-panel">
-          <div class="panel-head">
-            <h2 id="cal-day-title">Selected day</h2>
-            <span class="muted" id="cal-day-count">0 deadline</span>
+      <aside class="cal-side" aria-label="Agenda samping">
+        <section class="cal-card">
+          <div class="cal-card-head">
+            <h2>Agenda Mendatang</h2>
+            <a class="cal-link" href="/tasks">Lihat Semua →</a>
           </div>
-          <div id="cal-day-list" class="cal-deadline-list"></div>
+          <div id="upcoming-list" class="cal-upcoming"></div>
         </section>
 
-        <section class="panel cal-upcoming-panel">
-          <div class="panel-head">
-            <h2>Upcoming</h2>
-            <span class="muted">Next deadlines</span>
+        <section class="cal-card">
+          <div class="cal-card-head">
+            <h2>Jenis Agenda</h2>
           </div>
-          <div id="upcoming-list" class="cal-deadline-list"></div>
+          <ul class="cal-types" id="cal-types">
+            <li>
+              <label class="cal-type">
+                <input type="checkbox" data-type="meeting" checked />
+                <span class="cal-type-ico meeting" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none"><path d="M5 7h10a2 2 0 0 1 2 2v5H7l-2 2V7z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M17 9h2a1.5 1.5 0 0 1 1.5 1.5V15l-2 1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                </span>
+                <span class="cal-type-copy">
+                  <strong>Meeting / Rapat</strong>
+                </span>
+                <span class="cal-swatch meeting"></span>
+              </label>
+            </li>
+            <li>
+              <label class="cal-type">
+                <input type="checkbox" data-type="milestone" checked />
+                <span class="cal-type-ico milestone" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none"><path d="M7 20V5l9 4.5L7 14" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                </span>
+                <span class="cal-type-copy"><strong>Milestone / Go-Live</strong></span>
+                <span class="cal-swatch milestone"></span>
+              </label>
+            </li>
+            <li>
+              <label class="cal-type">
+                <input type="checkbox" data-type="deadline" checked />
+                <span class="cal-type-ico deadline" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none"><circle cx="12" cy="12" r="7.2" stroke="currentColor" stroke-width="1.7"/><path d="M12 8.5V12l2.5 1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                </span>
+                <span class="cal-type-copy"><strong>Deadline / Batas Waktu</strong></span>
+                <span class="cal-swatch deadline"></span>
+              </label>
+            </li>
+            <li>
+              <label class="cal-type">
+                <input type="checkbox" data-type="review" checked />
+                <span class="cal-type-ico review" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none"><path d="M8 7h11v11H8z" stroke="currentColor" stroke-width="1.7"/><path d="m10.5 13 1.6 1.6 3.4-3.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <span class="cal-type-copy"><strong>Review / Evaluasi</strong></span>
+                <span class="cal-swatch review"></span>
+              </label>
+            </li>
+            <li>
+              <label class="cal-type">
+                <input type="checkbox" data-type="sprint" checked />
+                <span class="cal-type-ico sprint" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none"><path d="M5 15a7 7 0 0 1 12.4-4.5L19 12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M19 8v4h-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <span class="cal-type-copy"><strong>Sprint / Iterasi</strong></span>
+                <span class="cal-swatch sprint"></span>
+              </label>
+            </li>
+          </ul>
         </section>
       </aside>
     </div>
@@ -59,5 +172,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/calendar.js?v=2" defer></script>
+  <script src="/static/js/calendar.js?v=10" defer></script>
 {% endblock %}

@@ -34,6 +34,7 @@ services:
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-pm_user}:${POSTGRES_PASSWORD:-pm_secret_2025}@db:5432/${POSTGRES_DB:-project_mgmt}
       APP_URL: ${APP_URL:-http://localhost:8891}
       SEED_DATA: ${SEED_DATA:-true}
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
     ports:
       - "${APP_HOST_PORT:-8891}:8000"
     volumes:

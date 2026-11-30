@@ -3,38 +3,202 @@
 {% block title %}Sprints · {{ app_name }}{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="/static/css/sprints.css?v=16" />
+  <link rel="stylesheet" href="/static/css/sprints.css?v=20" />
+  {# Critical fallback if stale immutable CSS cache still serves an older ?v= #}
+  <style>
+    .sprints-page { width: min(1180px, 100%); display: grid; gap: 14px; }
+    .sp-list-view { display: grid; gap: 14px; }
+    .sp-list-view[hidden], #sprints-workspace[hidden] { display: none !important; }
+    .sp-hero-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 200px;
+      gap: 16px;
+      align-items: center;
+      padding: 18px 20px;
+      border-radius: 18px;
+      border: 1px solid #e4ecf8;
+      background: linear-gradient(180deg, #fff 0%, #f7faff 100%);
+      box-shadow: 0 10px 28px rgba(23, 48, 99, 0.06);
+    }
+    .sp-hero-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .sp-kpi {
+      display: flex; align-items: center; gap: 10px; padding: 12px;
+      border-radius: 14px; background: #fff; border: 1px solid #e8eef8;
+      font: inherit; color: inherit; cursor: pointer; text-align: left;
+    }
+    .sp-kpi-ico {
+      width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center;
+      color: #fff; flex: 0 0 auto; font-weight: 700;
+    }
+    .sp-kpi-ico.blue { background: linear-gradient(180deg, #5b8cff, #1f5fd6); }
+    .sp-kpi-ico.green { background: linear-gradient(180deg, #34d399, #16a34a); }
+    .sp-kpi-ico.amber { background: linear-gradient(180deg, #fbbf24, #f59e0b); }
+    .sp-kpi-ico.purple { background: linear-gradient(180deg, #a78bfa, #7c3aed); }
+    .sp-kpi span span { display: block; color: #64748b; font-size: 0.68rem; font-weight: 650; }
+    .sp-kpi strong { display: block; margin-top: 2px; font-size: 1.2rem; font-weight: 750; }
+    .sp-hero-art { display: grid; place-items: center end; }
+    .sp-cal-illu { width: 180px !important; max-width: 100% !important; height: auto !important; display: block; }
+    .sp-section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .sp-status-tabs { display: inline-flex; gap: 18px; flex-wrap: wrap; }
+    .sp-status-tab {
+      border: 0; background: transparent; padding: 6px 0; color: #7b879c;
+      font: inherit; font-weight: 650; cursor: pointer; border-bottom: 2px solid transparent;
+    }
+    .sp-status-tab.is-active { color: #1f5fd6; border-bottom-color: #1f5fd6; }
+    .sp-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .sp-search {
+      flex: 1 1 240px; display: flex; align-items: center; gap: 8px; min-height: 36px;
+      padding: 0 12px; border-radius: 12px; border: 1px solid #e2e8f0; background: #fff;
+    }
+    .sp-search input { flex: 1; border: 0; outline: 0; background: transparent; font: inherit; min-width: 0; }
+    .sp-filter {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px;
+      border-radius: 12px; border: 1px solid #e2e8f0; background: #fff;
+    }
+    .sp-filter select { border: 0; outline: 0; background: transparent; font: inherit; font-weight: 650; }
+    .sp-btn-create {
+      border: 0 !important; background: linear-gradient(180deg, #ff8a1f, #ff7a00) !important;
+      color: #fff !important; border-radius: 12px !important; min-height: 36px; padding: 0 16px !important;
+      font-weight: 700 !important; box-shadow: 0 8px 18px rgba(255, 122, 0, 0.28) !important;
+    }
+    .sp-table-head, .sp-row {
+      display: grid;
+      grid-template-columns: minmax(180px, 1.5fr) minmax(140px, 1.1fr) minmax(120px, 1fr) 110px 120px 108px;
+      gap: 12px; align-items: center;
+    }
+    .sp-table-head { padding: 4px 16px; color: #94a3b8; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; }
+    .sp-table-body { display: grid; gap: 10px; }
+    .sp-row {
+      padding: 14px 16px; border-radius: 16px; background: #fff; border: 1px solid #e8eef8;
+      box-shadow: 0 8px 20px rgba(23, 48, 99, 0.045);
+    }
+    .sp-table-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    @media (max-width: 980px) {
+      .sp-hero-panel { grid-template-columns: 1fr; }
+      .sp-hero-art { display: none; }
+      .sp-hero-stats { grid-template-columns: 1fr 1fr; }
+      .sp-table-head { display: none; }
+      .sp-row { grid-template-columns: 1fr 1fr; }
+      .sp-row-name { grid-column: 1 / -1; }
+    }
+  </style>
 {% endblock %}
 
-{% block header %}
-  <header class="topbar">
-    <div class="greeting">
-      <h1>Sprints</h1>
-      <p id="sprints-subtitle">Kelola sprint dan modul prioritas project.</p>
-    </div>
-    <div class="top-actions">
-      <a class="btn btn-ghost btn-sm" id="btn-back-project" href="/projects">← Project</a>
-      <a class="btn btn-ghost btn-sm" id="btn-open-tasks" href="/tasks">Tasks</a>
-      {% include "partials/user_menu.html" %}
-    </div>
-  </header>
-{% endblock %}
 
 {% block content %}
   <div class="sprints-page" id="sprints-page">
-    <section class="sprints-need-project" id="sprints-need-project" hidden>
-      <div class="sprints-need-icon" aria-hidden="true">◷</div>
-      <h2>Pilih project untuk Sprint</h2>
-      <p>Sprint berada di dalam project. Pilih project yang Anda akses, lalu kelola modul prioritas.</p>
-      <div class="sprints-project-picker" id="sprints-project-picker" aria-live="polite">
-        <div class="sprints-empty" style="padding:12px;min-height:auto">Memuat project…</div>
+    <section class="sp-list-view" id="sp-list-view">
+      <section class="sp-hero-panel" aria-label="Ringkasan sprint">
+        <div class="sp-hero-copy">
+          <div class="sp-hero-stats" id="sp-hero-stats" aria-label="Statistik sprint">
+            <button type="button" class="sp-kpi" data-kpi-status="" disabled>
+              <span class="sp-kpi-ico blue" aria-hidden="true">⚑</span>
+              <span><span>Total Sprint</span><strong id="kpi-total">0</strong></span>
+            </button>
+            <button type="button" class="sp-kpi" data-kpi-status="active" disabled>
+              <span class="sp-kpi-ico green" aria-hidden="true">▶</span>
+              <span><span>Aktif</span><strong id="kpi-active">0</strong></span>
+            </button>
+            <button type="button" class="sp-kpi" data-kpi-status="planned" disabled>
+              <span class="sp-kpi-ico amber" aria-hidden="true">▦</span>
+              <span><span>Direncanakan</span><strong id="kpi-planned">0</strong></span>
+            </button>
+            <button type="button" class="sp-kpi" data-kpi-status="done" disabled>
+              <span class="sp-kpi-ico purple" aria-hidden="true">✓</span>
+              <span><span>Selesai</span><strong id="kpi-done">0</strong></span>
+            </button>
+          </div>
+        </div>
+        <div class="sp-hero-art" aria-hidden="true">
+          <svg class="sp-cal-illu" width="180" height="131" viewBox="0 0 220 160" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+            <ellipse cx="110" cy="148" rx="72" ry="8" fill="#dbe7ff" opacity="0.85"/>
+            <path d="M18 132c28-22 54-12 78-24s48-26 86-10" stroke="#f59e0b" stroke-width="10" stroke-linecap="round" opacity="0.45"/>
+            <path d="M30 138c24-14 48-8 70-18s42-20 78-6" stroke="#3b82f6" stroke-width="8" stroke-linecap="round" opacity="0.35"/>
+            <rect x="48" y="28" width="108" height="96" rx="14" fill="#fff" stroke="#d7e3f7" stroke-width="2"/>
+            <rect x="48" y="28" width="108" height="28" rx="14" fill="#1f5fd6"/>
+            <rect x="48" y="42" width="108" height="14" fill="#1f5fd6"/>
+            <circle cx="72" cy="36" r="4" fill="#93c5fd"/>
+            <circle cx="132" cy="36" r="4" fill="#93c5fd"/>
+            <rect x="64" y="68" width="16" height="12" rx="3" fill="#e8f0ff"/>
+            <rect x="88" y="68" width="16" height="12" rx="3" fill="#e8f0ff"/>
+            <rect x="112" y="68" width="16" height="12" rx="3" fill="#fbbf24"/>
+            <rect x="64" y="88" width="16" height="12" rx="3" fill="#e8f0ff"/>
+            <rect x="88" y="88" width="16" height="12" rx="3" fill="#86efac"/>
+            <rect x="112" y="88" width="16" height="12" rx="3" fill="#e8f0ff"/>
+            <circle cx="158" cy="54" r="28" fill="#fff" stroke="#f59e0b" stroke-width="4"/>
+            <circle cx="158" cy="54" r="22" fill="#fff7ed"/>
+            <path d="M158 40v16l10 6" stroke="#ea580c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="158" cy="54" r="3" fill="#ea580c"/>
+          </svg>
+        </div>
+      </section>
+
+      <div class="sp-section-head">
+        <nav class="sp-status-tabs" id="sp-status-tabs" aria-label="Filter status sprint">
+          <button type="button" class="sp-status-tab is-active" data-status="">Semua Sprint <em id="tab-count-all">0</em></button>
+          <button type="button" class="sp-status-tab" data-status="active">Aktif <em id="tab-count-active">0</em></button>
+          <button type="button" class="sp-status-tab" data-status="planned">Direncanakan <em id="tab-count-planned">0</em></button>
+          <button type="button" class="sp-status-tab" data-status="done">Selesai <em id="tab-count-done">0</em></button>
+        </nav>
+        <button type="button" class="sp-info-chip" id="sp-info-chip" title="Data dari database, bukan ilustrasi">
+          <span aria-hidden="true">i</span> Data aktual
+        </button>
       </div>
-      <a class="btn btn-ghost" href="/projects">Buka daftar Projects</a>
+
+      <section class="sp-toolbar">
+        <label class="sp-search">
+          <span aria-hidden="true">⌕</span>
+          <input id="sp-search" type="search" placeholder="Cari sprint (nama, project, atau tim)…" autocomplete="off" />
+        </label>
+        <label class="sp-filter">
+          <span class="sp-filter-ico" aria-hidden="true">📁</span>
+          <select id="sp-project-filter" aria-label="Filter project">
+            <option value="">Semua Project</option>
+          </select>
+        </label>
+        <label class="sp-filter">
+          <span class="sp-filter-ico" aria-hidden="true">◎</span>
+          <select id="sp-status-filter" aria-label="Filter status">
+            <option value="">Semua Status</option>
+            <option value="active">Aktif</option>
+            <option value="planned">Direncanakan</option>
+            <option value="done">Selesai</option>
+          </select>
+        </label>
+        <button type="button" class="btn sp-btn-create" id="btn-new-sprint">+ Buat Sprint</button>
+      </section>
+
+      <section class="sp-table-panel" aria-label="Daftar sprint">
+        <div class="sp-table-head" aria-hidden="true">
+          <span>Nama Sprint / Project</span>
+          <span>Periode</span>
+          <span>Progress Task</span>
+          <span>Tim</span>
+          <span>Status</span>
+          <span>Aksi</span>
+        </div>
+        <div id="sp-table-body" class="sp-table-body">
+          <div class="sp-table-empty">
+            <strong>Memuat sprint…</strong>
+            <span>Mengambil data dari server.</span>
+          </div>
+        </div>
+        <div class="sp-table-foot">
+          <p id="sp-page-meta">Menampilkan 0 sprint</p>
+          <nav class="sp-pager" id="sp-pager" aria-label="Pagination"></nav>
+        </div>
+      </section>
     </section>
 
-    <div id="sprints-workspace" hidden>
+    <div id="sprints-workspace" class="sp-detail-view" hidden>
+      <div class="sp-detail-bar">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-back-list">← Daftar Sprint</button>
+        <div class="sp-detail-bar-actions">
+          <a class="btn btn-ghost btn-sm" id="btn-back-project" href="/projects">Project</a>
+          <a class="btn btn-ghost btn-sm" id="btn-open-tasks" href="/tasks">Tasks</a>
+        </div>
+      </div>
       <section class="sp-hero" id="sp-hero"></section>
-
       <div class="sp-shell">
         <aside class="sp-sidebar">
           <div class="sp-sidebar-head">
@@ -42,15 +206,14 @@
               <h2>Daftar Sprint</h2>
               <span class="sp-count-pill" id="sprints-count">0</span>
             </div>
-            <button type="button" class="sprint-add-btn" id="btn-new-sprint" title="Tambah sprint" aria-label="Tambah sprint">+</button>
+            <button type="button" class="sprint-add-btn" id="btn-new-sprint-detail" title="Tambah sprint" aria-label="Tambah sprint">+</button>
           </div>
           <div id="sprints-list" class="sp-sidebar-list"></div>
         </aside>
-
         <section class="sp-main" id="sprint-detail">
           <div class="sprints-empty" id="sprint-detail-empty">
             <strong>Belum ada sprint dipilih</strong>
-            <span>Tekan <b>+</b> untuk membuat sprint, lalu centang modul prioritas.</span>
+            <span>Pilih sprint dari daftar atau buat sprint baru.</span>
           </div>
           <div id="sprint-detail-body" hidden></div>
         </section>
@@ -69,8 +232,13 @@
       </div>
       <form id="sprint-form" class="sprint-form" novalidate>
         <input type="hidden" id="sprint-id" value="" />
-        <input type="hidden" id="field-sprint-project" value="" />
 
+        <label class="field">
+          <span>Project <em>*</em></span>
+          <select id="field-sprint-project" required>
+            <option value="">Pilih project…</option>
+          </select>
+        </label>
         <label class="field">
           <span>Nama Sprint <em>*</em></span>
           <input id="field-sprint-name" type="text" maxlength="160" required placeholder="mis. Sprint Mingguan 1" />
@@ -92,7 +260,7 @@
         <label class="field">
           <span>Status</span>
           <select id="field-sprint-status">
-            <option value="planned">Rencana</option>
+            <option value="planned">Direncanakan</option>
             <option value="active" selected>Aktif</option>
             <option value="done">Selesai</option>
           </select>
@@ -101,7 +269,7 @@
         <div class="field" id="sprint-task-picker-wrap">
           <span>Modul prioritas</span>
           <div class="sprint-task-picker" id="sprint-task-picker">
-            <div class="sprints-empty" style="padding:16px;min-height:auto">Memuat task…</div>
+            <div class="sprints-empty" style="padding:16px;min-height:auto">Pilih project terlebih dahulu.</div>
           </div>
           <small class="field-hint">Centang modul yang dikerjakan di sprint ini.</small>
         </div>
@@ -117,5 +285,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/sprints.js?v=16" defer></script>
+  <script src="/static/js/sprints.js?v=18" defer></script>
 {% endblock %}

@@ -19,10 +19,10 @@ const api = async (path, options = {}) => {
 };
 
 const PRIORITY_LABEL = {
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-  critical: "Critical",
+  low: "Rendah",
+  medium: "Sedang",
+  high: "Tinggi",
+  critical: "Kritikal",
 };
 
 const STATUS_LABEL = {
@@ -32,13 +32,27 @@ const STATUS_LABEL = {
   closed: "Closed",
 };
 
+const CATEGORY_LABEL = {
+  ticket_kendala: "Bug",
+  catatan_evaluasi: "Enhancement",
+  meeting_notes: "Support",
+};
+
+const CATEGORY_TONE = {
+  ticket_kendala: "bug",
+  catatan_evaluasi: "enhancement",
+  meeting_notes: "support",
+};
+
 const state = {
   page: 1,
-  pageSize: 10,
+  pageSize: 6,
   q: "",
   projectId: "",
   moduleName: "",
   status: "",
+  recordType: "",
+  priority: "",
   projects: [],
   users: [],
   filterModules: [],
@@ -52,6 +66,7 @@ const state = {
   editingId: null,
   openMenuId: null,
   suppressBackdropCloseUntil: 0,
+  stats: { total: 0, open: 0, in_progress: 0, resolved: 0 },
 };
 
 const els = {
@@ -61,11 +76,15 @@ const els = {
   statsOpen: document.getElementById("stat-open"),
   statsProgress: document.getElementById("stat-progress"),
   statsResolved: document.getElementById("stat-resolved"),
+  statusTabs: document.getElementById("ticket-status-tabs"),
   search: document.getElementById("ticket-search"),
-  topSearch: document.getElementById("search-input"),
+  topSearch: document.getElementById("global-search") || document.getElementById("search-input"),
   projectFilter: document.getElementById("ticket-project-filter"),
   moduleFilter: document.getElementById("ticket-module-filter"),
+  categoryFilter: document.getElementById("ticket-category-filter"),
   statusFilter: document.getElementById("ticket-status-filter"),
+  priorityFilter: document.getElementById("ticket-priority-filter"),
+  resetFilters: document.getElementById("btn-reset-filters"),
   btnNew: document.getElementById("btn-new-ticket"),
   modal: document.getElementById("ticket-modal"),
   form: document.getElementById("ticket-form"),
@@ -225,7 +244,7 @@ function fillProjectSelects() {
   const options = state.projects
     .map((p) => `<option value="${p.id}">${escapeHtml(p.name)}</option>`)
     .join("");
-  els.projectFilter.innerHTML = `<option value="">Semua Project</option>${options}`;
+  els.projectFilter.innerHTML = `<option value="">Pilih Project</option>${options}`;
   els.project.innerHTML = `<option value="">Pilih project…</option>${options}`;
 }
 
@@ -366,10 +385,10 @@ function showError(message) {
 
 function priorityBadge(priority) {
   const icons = {
-    low: `<svg viewBox="0 0 24 24" fill="none"><path d="m7 10 5 5 5-5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-    medium: `<svg viewBox="0 0 24 24" fill="none"><path d="M7 12h10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
-    high: `<svg viewBox="0 0 24 24" fill="none"><path d="m7 14 5-5 5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-    critical: `<svg viewBox="0 0 24 24" fill="none"><path d="m7 16 5-5 5 5M7 11l5-5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    low: `<svg viewBox="0 0 24 24" fill="none"><path d="M12 5v13M7.8 13.8 12 18l4.2-4.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    medium: `<svg viewBox="0 0 24 24" fill="none"><path d="M7 12h10" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`,
+    high: `<svg viewBox="0 0 24 24" fill="none"><path d="M12 19V6M7.8 10.2 12 6l4.2 4.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    critical: `<svg viewBox="0 0 24 24" fill="none"><path d="M13 3 5 14h6l-1 7 8-11h-6l1-7z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`,
   };
   return `<span class="tk-prio prio-${escapeHtml(priority)}">${icons[priority] || ""}${escapeHtml(
     PRIORITY_LABEL[priority] || priority
@@ -377,9 +396,73 @@ function priorityBadge(priority) {
 }
 
 function statusBadge(status) {
-  return `<span class="tk-status status-${escapeHtml(status)}">${escapeHtml(
+  const icons = {
+    open: `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="1.8"/></svg>`,
+    in_progress: `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M10.3 9v6l5-3-5-3z" fill="currentColor"/></svg>`,
+    done: `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="1.8"/><path d="m8.5 12.1 2.1 2.1 4.6-4.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    closed: `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="1.8"/><path d="M9 9l6 6M15 9l-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+  };
+  return `<span class="tk-status status-${escapeHtml(status)}">${icons[status] || ""}${escapeHtml(
     STATUS_LABEL[status] || status
   )}</span>`;
+}
+
+function categoryPill(recordType) {
+  const tone = CATEGORY_TONE[recordType] || "support";
+  const label = CATEGORY_LABEL[recordType] || recordType || "—";
+  return `<span class="tkm-cat tkm-cat-${tone}">${escapeHtml(label)}</span>`;
+}
+
+function typeIcon(recordType) {
+  if (recordType === "ticket_kendala") {
+    return `<span class="tkm-type-ico is-bug" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="5.5" stroke="currentColor" stroke-width="1.7"/><path d="M12 4v3M8 6l2 2M16 6l-2 2M5 13h2M17 13h2M8.2 18.2 9.8 16.6M15.8 16.6l1.6 1.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>`;
+  }
+  if (recordType === "meeting_notes") {
+    return `<span class="tkm-type-ico is-support" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 11a8 8 0 0 1 16 0v2a3 3 0 0 1-3 3h-1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M8 20h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M12 16v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>`;
+  }
+  return `<span class="tkm-type-ico is-enhance" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>`;
+}
+
+function personCell(name, role = "", avatarUrl = "") {
+  if (!name) return `<span class="tk-muted">—</span>`;
+  const avatar = safeUrl(avatarUrl);
+  const img = hasPhoto(avatar)
+    ? `<img class="tkm-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(name)}" />`
+    : `<span class="tkm-avatar tkm-avatar-fallback">${escapeHtml(nameInitials(name))}</span>`;
+  return `<div class="tkm-person">${img}<div><strong>${escapeHtml(name)}</strong>${
+    role ? `<span>${escapeHtml(role)}</span>` : ""
+  }</div></div>`;
+}
+
+function assigneeCell(item) {
+  const pics = item.pics || [];
+  if (!pics.length) return `<span class="tk-muted">—</span>`;
+  const first = pics[0];
+  const extra = pics.length > 1 ? ` +${pics.length - 1}` : "";
+  return personCell(`${first.name}${extra}`, first.role || "PIC", first.avatar_url);
+}
+
+function slaCell(value) {
+  if (!value) return `<span class="tk-muted">—</span>`;
+  try {
+    const end = new Date(`${value}T00:00:00`);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const diff = Math.round((end - today) / 86400000);
+    let relative = formatTarget(value);
+    let tone = "";
+    if (diff < 0) {
+      relative = `Terlambat ${Math.abs(diff)} hari`;
+      tone = "is-late";
+    } else if (diff === 0) relative = "Hari ini";
+    else if (diff === 1) relative = "Besok";
+    else if (diff <= 7) relative = `${diff} hari lagi`;
+    return `<div class="tkm-sla ${tone}"><strong><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7.4" stroke="currentColor" stroke-width="1.7"/><path d="M12 8.5V12l2.5 1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>${escapeHtml(
+      relative
+    )}</strong><span>${escapeHtml(formatTarget(value))}</span></div>`;
+  } catch {
+    return `<span class="tk-muted">${escapeHtml(value)}</span>`;
+  }
 }
 
 function nameInitials(name) {
@@ -400,29 +483,12 @@ function hasPhoto(url) {
   return true;
 }
 
-function picCell(item) {
-  const pics = item.pics || [];
-  if (!pics.length) return `<span class="tk-pic-more">—</span>`;
-  const first = pics[0];
-  const avatar = safeUrl(first.avatar_url);
-  const extra = pics.length > 1 ? `<span class="tk-pic-more">+${pics.length - 1}</span>` : "";
-  const initial = escapeHtml(nameInitials(first.name));
-  const img = hasPhoto(avatar)
-    ? `<img src="${escapeHtml(avatar)}" alt="${escapeHtml(first.name)}" />`
-    : `<span class="tk-pic-fallback">${initial}</span>`;
-  return `<div class="tk-pic" title="${escapeHtml(pics.map((p) => p.name).join(", "))}">${img}<span>${escapeHtml(
-    first.name
-  )}</span>${extra}</div>`;
-}
-
-function targetCell(value) {
-  const label = formatTarget(value);
-  if (!label) {
-    return `<span class="tk-target is-empty">—</span>`;
-  }
-  return `<span class="tk-target"><svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M8 3.5v3M16 3.5v3M3.5 9.5h17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>${escapeHtml(
-    label
-  )}</span>`;
+function syncStatusTabs() {
+  const active = state.status || "";
+  document.querySelectorAll("[data-status-tab]").forEach((btn) => {
+    btn.classList.toggle("is-active", (btn.dataset.statusTab || "") === active);
+  });
+  if (els.statusFilter) els.statusFilter.value = active;
 }
 
 function closeActionMenus() {
@@ -501,41 +567,69 @@ function closeModal() {
 }
 
 function renderStats(stats) {
-  els.statsTotal.textContent = String(stats?.total ?? 0);
-  els.statsOpen.textContent = String(stats?.open ?? 0);
-  els.statsProgress.textContent = String(stats?.in_progress ?? 0);
-  els.statsResolved.textContent = String(stats?.resolved ?? 0);
+  state.stats = {
+    total: stats?.total ?? 0,
+    open: stats?.open ?? 0,
+    in_progress: stats?.in_progress ?? 0,
+    resolved: stats?.resolved ?? 0,
+  };
+  if (els.statsTotal) els.statsTotal.textContent = String(state.stats.total);
+  if (els.statsOpen) els.statsOpen.textContent = String(state.stats.open);
+  if (els.statsProgress) els.statsProgress.textContent = String(state.stats.in_progress);
+  if (els.statsResolved) els.statsResolved.textContent = String(state.stats.resolved);
+  const setTab = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = `(${value})`;
+  };
+  setTab("tab-total", state.stats.total);
+  setTab("tab-open", state.stats.open);
+  setTab("tab-progress", state.stats.in_progress);
+  setTab("tab-resolved", state.stats.resolved);
+  syncStatusTabs();
 }
 
 function renderRows(items) {
   if (!items.length) {
-    els.list.innerHTML = `<tr><td colspan="9" class="tickets-empty">Belum ada tiket. Klik “Tambah Tiket” untuk menambah.</td></tr>`;
+    els.list.innerHTML = `<tr><td colspan="9" class="tickets-empty">Belum ada tiket. Klik “+ Buat Ticket” untuk menambah.</td></tr>`;
     return;
   }
   els.list.innerHTML = items
-    .map(
-      (item) => `
+    .map((item) => {
+      const desc = String(item.description || item.module_name || "").trim();
+      return `
       <tr data-id="${item.id}">
-        <td>
-          <button type="button" class="ticket-number-link" data-edit="${item.id}">
-            ${escapeHtml(item.ticket_number || "—")}
+        <td class="ticket-title-cell">
+          <button type="button" class="tkm-ticket-main" data-edit="${item.id}">
+            ${typeIcon(item.record_type)}
+            <span>
+              <em>${escapeHtml(item.ticket_number || "—")}</em>
+              <strong>${escapeHtml(item.title)}</strong>
+              ${desc ? `<small>${escapeHtml(desc)}</small>` : ""}
+            </span>
           </button>
         </td>
-        <td class="ticket-title-cell"><strong>${escapeHtml(item.title)}</strong></td>
         <td class="tk-clip" title="${escapeHtml(item.project_name || "")}">${escapeHtml(item.project_name || "—")}</td>
-        <td class="tk-clip" title="${escapeHtml(item.module_name || "")}">${escapeHtml(item.module_name || "—")}</td>
+        <td>${categoryPill(item.record_type)}</td>
+        <td>${personCell(item.created_by_name || "—", "Pelapor")}</td>
+        <td>${assigneeCell(item)}</td>
         <td>${priorityBadge(item.priority)}</td>
         <td>${statusBadge(item.status)}</td>
-        <td>${picCell(item)}</td>
-        <td>${targetCell(item.follow_up_target)}</td>
+        <td>${slaCell(item.follow_up_target)}</td>
         <td class="col-actions">
-          <div class="tk-actions-inline">
-            <button type="button" class="tk-link-btn" data-edit="${item.id}">Edit</button>
-            <button type="button" class="tk-link-btn is-danger" data-delete="${item.id}">Hapus</button>
+          <div class="tkm-row-actions">
+            <button type="button" class="tkm-icon-btn" data-edit="${item.id}" title="Lihat / Edit" aria-label="Edit">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.5" stroke="currentColor" stroke-width="1.7"/></svg>
+            </button>
+            <button type="button" class="tkm-icon-btn" data-edit="${item.id}" title="Edit" aria-label="Edit">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M4 20h4.2L19 9.2 14.8 5 4 15.8V20z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M13.2 6.6l4.2 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            </button>
+            <button type="button" class="tkm-icon-btn is-danger" data-delete="${item.id}" title="Hapus" aria-label="Hapus">
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="6" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="18" r="1.4" fill="currentColor"/></svg>
+            </button>
           </div>
         </td>
-      </tr>`
-    )
+      </tr>`;
+    })
     .join("");
 }
 
@@ -543,7 +637,7 @@ function renderPagination(data) {
   const { page, pages, total, page_size: pageSize } = data;
   const start = total ? (page - 1) * pageSize + 1 : 0;
   const end = Math.min(page * pageSize, total);
-  const info = `Menampilkan ${start} - ${end} dari ${total} tiket`;
+  const info = `Menampilkan ${start} - ${end} dari ${total} ticket`;
 
   const pageButtons = [];
   const windowStart = Math.max(1, page - 2);
@@ -554,9 +648,17 @@ function renderPagination(data) {
     );
   }
 
+  const sizeOpts = [6, 10, 20]
+    .map(
+      (n) =>
+        `<option value="${n}"${Number(pageSize) === n ? " selected" : ""}>${n} per halaman</option>`
+    )
+    .join("");
+
   els.pagination.innerHTML = `
     <span class="tk-page-info">${info}</span>
     <div class="tk-page-controls">
+      <select class="tkm-page-size" id="ticket-page-size" aria-label="Jumlah per halaman">${sizeOpts}</select>
       <button type="button" class="tk-page-btn" data-page="${page - 1}" ${
         page <= 1 ? "disabled" : ""
       } aria-label="Sebelumnya">‹</button>
@@ -586,10 +688,19 @@ async function loadTickets() {
   if (state.projectId) params.set("project_id", state.projectId);
   if (state.moduleName) params.set("module_name", state.moduleName);
   if (state.status) params.set("status", state.status);
+  if (state.recordType) params.set("record_type", state.recordType);
+  if (state.priority) params.set("priority", state.priority);
 
   const data = await api(`/api/tickets?${params.toString()}`);
   renderRows(data.items || []);
   renderPagination(data);
+}
+
+function setStatusTab(status) {
+  state.status = status || "";
+  state.page = 1;
+  syncStatusTabs();
+  loadTickets().catch(console.error);
 }
 
 async function refreshAll() {
@@ -721,10 +832,40 @@ function bindEvents() {
     state.page = 1;
     loadTickets().catch(console.error);
   });
-  els.statusFilter?.addEventListener("change", () => {
-    state.status = els.statusFilter.value;
+  els.categoryFilter?.addEventListener("change", () => {
+    state.recordType = els.categoryFilter.value;
     state.page = 1;
     loadTickets().catch(console.error);
+  });
+  els.statusFilter?.addEventListener("change", () => {
+    setStatusTab(els.statusFilter.value);
+  });
+  els.priorityFilter?.addEventListener("change", () => {
+    state.priority = els.priorityFilter.value;
+    state.page = 1;
+    loadTickets().catch(console.error);
+  });
+  els.resetFilters?.addEventListener("click", () => {
+    state.q = "";
+    state.projectId = "";
+    state.moduleName = "";
+    state.status = "";
+    state.recordType = "";
+    state.priority = "";
+    state.page = 1;
+    if (els.search) els.search.value = "";
+    if (els.topSearch) els.topSearch.value = "";
+    if (els.projectFilter) els.projectFilter.value = "";
+    if (els.moduleFilter) els.moduleFilter.value = "";
+    if (els.categoryFilter) els.categoryFilter.value = "";
+    if (els.statusFilter) els.statusFilter.value = "";
+    if (els.priorityFilter) els.priorityFilter.value = "";
+    syncStatusTabs();
+    loadFilterModules().then(() => loadTickets()).catch(console.error);
+  });
+
+  document.querySelectorAll("[data-status-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => setStatusTab(btn.dataset.statusTab || ""));
   });
 
   els.btnNew?.addEventListener("click", (e) => {
@@ -856,6 +997,13 @@ function bindEvents() {
     const btn = e.target.closest("[data-page]");
     if (!btn || btn.disabled) return;
     state.page = Number(btn.dataset.page);
+    loadTickets().catch(console.error);
+  });
+  els.pagination?.addEventListener("change", (e) => {
+    const select = e.target.closest("#ticket-page-size");
+    if (!select) return;
+    state.pageSize = Number(select.value) || 6;
+    state.page = 1;
     loadTickets().catch(console.error);
   });
 }

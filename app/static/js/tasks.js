@@ -24,7 +24,15 @@ const STATUS_LABELS = {
   done: "Done",
 };
 
+const PRIORITY_LABELS = {
+  high: "Tinggi",
+  medium: "Sedang",
+  low: "Rendah",
+};
+
 const STATUS_ORDER = ["todo", "in_progress", "review", "done"];
+const PAGE_SIZE = 6;
+const PROJECT_TONES = ["blue", "orange", "green", "purple", "sky"];
 
 /** Soft status palettes (inline so CSS cache cannot erase differentiation). */
 const STATUS_COLORS = {
@@ -78,6 +86,12 @@ const state = {
   noteKind: "problem",
   activeTab: "detail",
   notesEditable: false,
+  view: "table",
+  statusFilter: "",
+  priorityFilter: "",
+  sprintFilter: "",
+  assigneeFilter: "",
+  page: 1,
 };
 
 const els = {
@@ -87,7 +101,20 @@ const els = {
   info: document.getElementById("tasks-project-info"),
   subtitle: document.getElementById("tasks-subtitle"),
   filter: document.getElementById("tasks-project-filter"),
+  sprintFilter: document.getElementById("tasks-sprint-filter"),
+  assigneeFilter: document.getElementById("tasks-assignee-filter"),
+  statusFilter: document.getElementById("tasks-status-filter"),
+  priorityFilter: document.getElementById("tasks-priority-filter"),
+  resetFilters: document.getElementById("btn-reset-filters"),
+  tableView: document.getElementById("tasks-table-view"),
+  kanbanView: document.getElementById("tasks-kanban-view"),
+  tableBody: document.getElementById("tasks-table-body"),
+  pageMeta: document.getElementById("tasks-page-meta"),
+  pager: document.getElementById("tasks-pager"),
+  btnViewTable: document.getElementById("btn-view-table"),
+  btnViewKanban: document.getElementById("btn-view-kanban"),
   search: document.getElementById("tasks-search"),
+  topSearch: document.getElementById("global-search") || document.getElementById("top-search"),
   btnNew: document.getElementById("btn-new-task"),
   modal: document.getElementById("task-modal"),
   form: document.getElementById("task-form"),
@@ -397,18 +424,226 @@ function setSelectedAssignees(task = null) {
   closeAssigneeDropdown();
 }
 
-function filteredColumns() {
-  const q = state.query.trim().toLowerCase();
-  if (!q) return state.columns;
+function allTasksFlat() {
+  return state.columns.flatMap((col) =>
+    (col.tasks || []).map((task) => ({ ...task, status: task.status || col.status }))
+  );
+}
 
+function taskMatchesFilters(task) {
+  if (state.statusFilter && task.status !== state.statusFilter) return false;
+  if (state.priorityFilter && (task.priority || "medium") !== state.priorityFilter) return false;
+  if (state.sprintFilter) {
+    if (state.sprintFilter === "__none__") {
+      if (task.sprint_id) return false;
+    } else if (String(task.sprint_id || "") !== String(state.sprintFilter)) {
+      return false;
+    }
+  }
+  if (state.assigneeFilter) {
+    const ids = taskAssignees(task).map((u) => String(u.id));
+    if (!ids.includes(String(state.assigneeFilter))) return false;
+  }
+  const q = state.query.trim().toLowerCase();
+  if (!q) return true;
+  const names = taskAssignees(task).map((u) => u.name).join(" ");
+  const hay = `${task.title || ""} ${task.category || ""} ${task.project_name || ""} ${task.sprint_name || ""} ${names}`.toLowerCase();
+  return hay.includes(q);
+}
+
+function filteredColumns() {
   return state.columns.map((col) => {
-    const tasks = col.tasks.filter((task) => {
-      const names = taskAssignees(task).map((u) => u.name).join(" ");
-      const hay = `${task.title || ""} ${task.category || ""} ${task.project_name || ""} ${names}`.toLowerCase();
-      return hay.includes(q);
-    });
+    const tasks = (col.tasks || []).filter((task) =>
+      taskMatchesFilters({ ...task, status: task.status || col.status })
+    );
     return { ...col, tasks, count: tasks.length };
   });
+}
+
+function filteredTasksFlat() {
+  return allTasksFlat().filter(taskMatchesFilters);
+}
+
+function projectTone(projectId) {
+  const idx = Math.abs(Number(projectId) || 0) % PROJECT_TONES.length;
+  return PROJECT_TONES[idx];
+}
+
+function taskCode(task) {
+  const name = String(task.project_name || "TSK").replace(/[^A-Za-z0-9]/g, "");
+  const prefix = (name.slice(0, 3) || "TSK").toUpperCase();
+  return `${prefix}-${String(task.id).padStart(4, "0")}`;
+}
+
+function formatDueShort(value) {
+  if (!value) return "—";
+  try {
+    return new Date(`${value}T00:00:00`).toLocaleDateString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  } catch {
+    return value;
+  }
+}
+
+const ICO = {
+  prioHigh: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V6M7.8 10.2 12 6l4.2 4.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  prioMed: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`,
+  prioLow: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v13M7.8 13.8 12 18l4.2-4.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  statusTodo: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7.4" stroke="currentColor" stroke-width="1.8"/></svg>`,
+  statusProgress: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7.4" stroke="currentColor" stroke-width="1.8"/><path d="M10.3 8.9v6.2L15.8 12l-5.5-3.1z" fill="currentColor"/></svg>`,
+  statusReview: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18.8 12a6.8 6.8 0 0 1-11.4 4.9M5.2 12A6.8 6.8 0 0 1 16.6 7.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M15.8 4.4v3.2h3.2M8.2 19.6v-3.2H5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  statusDone: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7.4" stroke="currentColor" stroke-width="1.8"/><path d="M8.4 12.1l2.2 2.2 4.8-4.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  cal: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M8 3.5v3M16 3.5v3M3.5 10h17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`,
+  folder: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H11l2 2h4.5A2.5 2.5 0 0 1 20 9.5v7A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`,
+  more: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="6" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="18" r="1.5" fill="currentColor"/></svg>`,
+};
+
+function priorityPill(priority) {
+  const key = priority || "medium";
+  const label = PRIORITY_LABELS[key] || key;
+  const icon = key === "high" ? ICO.prioHigh : key === "low" ? ICO.prioLow : ICO.prioMed;
+  return `<span class="tk-prio ${escapeHtml(key)}">${icon}${escapeHtml(label)}</span>`;
+}
+
+function statusCell(status) {
+  const key = status || "todo";
+  const label = STATUS_LABELS[key] || key;
+  const icon =
+    key === "done"
+      ? ICO.statusDone
+      : key === "review"
+        ? ICO.statusReview
+        : key === "in_progress"
+          ? ICO.statusProgress
+          : ICO.statusTodo;
+  return `<span class="tk-status ${escapeHtml(key)}">${icon}${escapeHtml(label)}</span>`;
+}
+
+function setView(view) {
+  state.view = view === "kanban" ? "kanban" : "table";
+  if (els.tableView) els.tableView.hidden = state.view !== "table";
+  if (els.kanbanView) els.kanbanView.hidden = state.view !== "kanban";
+  els.btnViewTable?.classList.toggle("is-active", state.view === "table");
+  els.btnViewKanban?.classList.toggle("is-active", state.view === "kanban");
+}
+
+function renderPager(total, page, pages) {
+  if (!els.pager) return;
+  if (pages <= 1) {
+    els.pager.innerHTML = "";
+    return;
+  }
+  const btn = (label, target, disabled = false, active = false) =>
+    `<button type="button" class="tk-page-btn${active ? " is-active" : ""}" data-page="${target}" ${disabled ? "disabled" : ""}>${label}</button>`;
+  const bits = [btn("«", 1, page <= 1), btn("‹", Math.max(1, page - 1), page <= 1)];
+  let start = Math.max(1, page - 1);
+  let end = Math.min(pages, start + 2);
+  start = Math.max(1, end - 2);
+  for (let i = start; i <= end; i += 1) bits.push(btn(String(i), i, false, i === page));
+  if (end < pages) {
+    bits.push(`<span class="tk-page-ellipsis">…</span>`);
+    bits.push(btn(String(pages), pages));
+  }
+  bits.push(btn("›", Math.min(pages, page + 1), page >= pages));
+  bits.push(btn("»", pages, page >= pages));
+  els.pager.innerHTML = bits.join("");
+}
+
+function renderTable() {
+  if (!els.tableBody) return;
+  const items = filteredTasksFlat();
+  const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  if (state.page > pages) state.page = pages;
+  const start = (state.page - 1) * PAGE_SIZE;
+  const pageItems = items.slice(start, start + PAGE_SIZE);
+
+  if (els.pageMeta) {
+    if (!items.length) els.pageMeta.textContent = "Tidak ada task";
+    else {
+      const from = start + 1;
+      const to = start + pageItems.length;
+      els.pageMeta.textContent = `Menampilkan ${from} – ${to} dari ${items.length} task`;
+    }
+  }
+  renderPager(items.length, state.page, pages);
+
+  if (!pageItems.length) {
+    els.tableBody.innerHTML = `<tr><td colspan="9" class="tk-empty-cell">Belum ada task. Klik <b>+ Buat Task</b> untuk menambah.</td></tr>`;
+    return;
+  }
+
+  els.tableBody.innerHTML = pageItems
+    .map((task) => {
+      const tone = projectTone(task.project_id);
+      return `
+      <tr class="tk-row" data-task-id="${task.id}">
+        <td><input type="checkbox" class="tk-check" aria-label="Pilih task ${escapeHtml(task.title || "")}" /></td>
+        <td>
+          <button type="button" class="tk-task-name" data-action="edit" data-task-id="${task.id}">
+            <strong>${escapeHtml(task.title || "—")}</strong>
+            <span>${escapeHtml(taskCode(task))}</span>
+          </button>
+        </td>
+        <td>
+          <span class="tk-project-pill ${tone}">
+            ${ICO.folder}${escapeHtml(task.project_name || `Project #${task.project_id}`)}
+          </span>
+        </td>
+        <td>${task.sprint_name ? `<span class="tk-sprint-pill">${escapeHtml(task.sprint_name)}</span>` : `<span class="tk-muted">—</span>`}</td>
+        <td>${renderAssigneeAvatars(task)}</td>
+        <td>${priorityPill(task.priority)}</td>
+        <td>${statusCell(task.status)}</td>
+        <td><span class="tk-due">${task.due_date ? `${ICO.cal}<span>${escapeHtml(formatDueShort(task.due_date))}</span>` : "—"}</span></td>
+        <td>
+          <button type="button" class="tk-more-btn" data-action="more" data-task-id="${task.id}" title="Aksi" aria-label="Aksi">${ICO.more}</button>
+        </td>
+      </tr>`;
+    })
+    .join("");
+}
+
+function fillSprintFilterOptions() {
+  if (!els.sprintFilter) return;
+  const map = new Map();
+  for (const task of allTasksFlat()) {
+    if (task.sprint_id && task.sprint_name) map.set(String(task.sprint_id), task.sprint_name);
+  }
+  const current = state.sprintFilter || "";
+  const options = [
+    `<option value="">Semua Sprint</option>`,
+    `<option value="__none__"${current === "__none__" ? " selected" : ""}>Tanpa Sprint</option>`,
+  ];
+  [...map.entries()]
+    .sort((a, b) => String(a[1]).localeCompare(String(b[1]), "id"))
+    .forEach(([id, name]) => {
+      options.push(
+        `<option value="${escapeHtml(id)}"${current === id ? " selected" : ""}>${escapeHtml(name)}</option>`
+      );
+    });
+  els.sprintFilter.innerHTML = options.join("");
+}
+
+function fillAssigneeFilterOptions() {
+  if (!els.assigneeFilter) return;
+  const map = new Map();
+  for (const task of allTasksFlat()) {
+    for (const u of taskAssignees(task)) {
+      if (u?.id) map.set(String(u.id), u.name || `User #${u.id}`);
+    }
+  }
+  const current = state.assigneeFilter || "";
+  const options = [`<option value="">Semua Anggota</option>`];
+  [...map.entries()]
+    .sort((a, b) => String(a[1]).localeCompare(String(b[1]), "id"))
+    .forEach(([id, name]) => {
+      options.push(
+        `<option value="${escapeHtml(id)}"${current === id ? " selected" : ""}>${escapeHtml(name)}</option>`
+      );
+    });
+  els.assigneeFilter.innerHTML = options.join("");
 }
 
 function fillSelects() {
@@ -486,23 +721,29 @@ function renderAssigneeAvatars(task) {
 }
 
 function renderStats() {
-  const cols = filteredColumns();
-  const total = cols.reduce((sum, col) => sum + col.count, 0);
-  const byStatus = Object.fromEntries(cols.map((col) => [col.status, col.count]));
-
-  els.stats.innerHTML = `
-    <article class="tasks-stat">
-      <span>Total Tasks</span>
-      <strong>${total}</strong>
-    </article>
-    ${STATUS_ORDER.map((status) => `
-      <article class="tasks-stat status-${status}">
-        <span>${STATUS_LABELS[status]}</span>
-        <strong>${byStatus[status] || 0}</strong>
-      </article>
-    `).join("")}
-  `;
-  els.count.textContent = `${total} tasks`;
+  // KPIs reflect unfiltered board totals (status filter via KPI click still works separately).
+  const byStatus = Object.fromEntries(
+    state.columns.map((col) => [col.status, (col.tasks || []).length])
+  );
+  const total = STATUS_ORDER.reduce((sum, status) => sum + (byStatus[status] || 0), 0);
+  const setText = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(value);
+  };
+  setText("kpi-task-total", total);
+  setText("kpi-task-todo", byStatus.todo || 0);
+  setText("kpi-task-progress", byStatus.in_progress || 0);
+  setText("kpi-task-review", byStatus.review || 0);
+  setText("kpi-task-done", byStatus.done || 0);
+  els.stats?.querySelectorAll(".tk-kpi").forEach((btn) => {
+    btn.disabled = false;
+    const key = btn.dataset.kpiStatus || "";
+    btn.classList.toggle("is-active", key === (state.statusFilter || ""));
+  });
+  if (els.count) {
+    const visible = filteredTasksFlat().length;
+    els.count.textContent = `${visible} tasks`;
+  }
 }
 
 function renderBoard() {
@@ -585,19 +826,32 @@ function renderHeader() {
     : null;
 
   if (project) {
-    els.info.innerHTML = `
-      <strong>${escapeHtml(project.name)}</strong>
-      <span>PIC: ${escapeHtml(project.pic || "-")} · ${Math.round(project.progress || 0)}% · status ${escapeHtml(project.status)}</span>
-    `;
-    els.subtitle.textContent = `Kanban untuk project: ${project.name}`;
+    if (els.info) {
+      els.info.innerHTML = `
+        <strong>${escapeHtml(project.name)}</strong>
+        <span>PIC: ${escapeHtml(project.pic || "-")} · ${Math.round(project.progress || 0)}%</span>
+      `;
+    }
+    if (els.subtitle) els.subtitle.textContent = `Task untuk project: ${project.name}`;
   } else {
-    const total = state.columns.reduce((sum, col) => sum + col.count, 0);
-    els.info.innerHTML = `
-      <strong>All Projects</strong>
-      <span>${total} task · pilih project untuk fokus, atau tambah task baru</span>
-    `;
-    els.subtitle.textContent = "Kanban semua project";
+    const total = state.columns.reduce((sum, col) => sum + (col.tasks || []).length, 0);
+    if (els.info) {
+      els.info.innerHTML = `
+        <strong>Semua Project</strong>
+        <span>${total} task</span>
+      `;
+    }
+    if (els.subtitle) els.subtitle.textContent = "Kelola task lintas project dalam satu daftar.";
   }
+}
+
+function renderAllViews() {
+  renderHeader();
+  renderStats();
+  fillSprintFilterOptions();
+  fillAssigneeFilterOptions();
+  renderTable();
+  renderBoard();
 }
 
 function formatNoteTime(value) {
@@ -829,9 +1083,7 @@ async function loadBoard() {
     if (idx >= 0) state.projects[idx] = project;
     else state.projects.push(project);
   }
-  renderHeader();
-  renderStats();
-  renderBoard();
+  renderAllViews();
 }
 
 async function saveTask(event) {
@@ -1029,7 +1281,55 @@ function wireAssigneeEvents() {
   });
 }
 
+function wireTableEvents() {
+  els.tableBody?.addEventListener("click", (e) => {
+    if (e.target.closest("input[type='checkbox']")) return;
+    const more = e.target.closest("[data-action='more']");
+    if (more) {
+      const task = findTask(more.dataset.taskId);
+      if (!task) return;
+      const choice = window.prompt(
+        `Aksi untuk “${task.title}”:\n1 = Edit\n2 = Hapus\n(kosongkan untuk batal)`,
+        "1"
+      );
+      if (choice === "1") openModal(task);
+      else if (choice === "2") deleteTask(task.id);
+      return;
+    }
+    const btn = e.target.closest("[data-task-id]");
+    if (!btn) return;
+    const task = findTask(btn.dataset.taskId);
+    if (task) openModal(task);
+  });
+
+  els.pager?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-page]");
+    if (!btn || btn.disabled) return;
+    state.page = Number(btn.dataset.page) || 1;
+    renderTable();
+  });
+
+  els.stats?.addEventListener("click", (e) => {
+    const kpi = e.target.closest("[data-kpi-status]");
+    if (!kpi || kpi.disabled) return;
+    state.statusFilter = kpi.dataset.kpiStatus || "";
+    if (els.statusFilter) els.statusFilter.value = state.statusFilter;
+    state.page = 1;
+    renderStats();
+    renderTable();
+    renderBoard();
+  });
+
+  els.btnViewTable?.addEventListener("click", () => {
+    setView("table");
+  });
+  els.btnViewKanban?.addEventListener("click", () => {
+    setView("kanban");
+  });
+}
+
 function wireBoardEvents() {
+  if (!els.board) return;
   els.board.addEventListener("click", (e) => {
     const addBtn = e.target.closest("[data-add-status]");
     if (addBtn) {
@@ -1203,8 +1503,87 @@ function wireModalEvents() {
   syncDueDisplay();
 }
 
+function applySearch(value) {
+  state.query = value || "";
+  state.page = 1;
+  renderStats();
+  renderTable();
+  renderBoard();
+}
+
+function wireFilterEvents() {
+  if (els.filter) {
+    els.filter.innerHTML =
+      `<option value="">Semua Project</option>` +
+      state.projects
+        .map(
+          (p) =>
+            `<option value="${p.id}" ${p.id === state.projectId ? "selected" : ""}>${escapeHtml(p.name)}</option>`
+        )
+        .join("");
+
+    els.filter.addEventListener("change", () => {
+      const next = els.filter.value;
+      window.location.href = next ? `/tasks?project_id=${next}` : "/tasks";
+    });
+  }
+
+  els.sprintFilter?.addEventListener("change", () => {
+    state.sprintFilter = els.sprintFilter.value || "";
+    state.page = 1;
+    renderStats();
+    renderTable();
+    renderBoard();
+  });
+  els.assigneeFilter?.addEventListener("change", () => {
+    state.assigneeFilter = els.assigneeFilter.value || "";
+    state.page = 1;
+    renderStats();
+    renderTable();
+    renderBoard();
+  });
+  els.statusFilter?.addEventListener("change", () => {
+    state.statusFilter = els.statusFilter.value || "";
+    state.page = 1;
+    renderStats();
+    renderTable();
+    renderBoard();
+  });
+  els.priorityFilter?.addEventListener("change", () => {
+    state.priorityFilter = els.priorityFilter.value || "";
+    state.page = 1;
+    renderStats();
+    renderTable();
+    renderBoard();
+  });
+  els.resetFilters?.addEventListener("click", () => {
+    state.statusFilter = "";
+    state.priorityFilter = "";
+    state.sprintFilter = "";
+    state.assigneeFilter = "";
+    state.query = "";
+    state.page = 1;
+    if (els.statusFilter) els.statusFilter.value = "";
+    if (els.priorityFilter) els.priorityFilter.value = "";
+    if (els.sprintFilter) els.sprintFilter.value = "";
+    if (els.assigneeFilter) els.assigneeFilter.value = "";
+    if (els.search) els.search.value = "";
+    if (els.topSearch) els.topSearch.value = "";
+    renderAllViews();
+  });
+
+  let searchTimer;
+  const onSearchInput = (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => applySearch(e.target.value || ""), 200);
+  };
+  els.search?.addEventListener("input", onSearchInput);
+  els.topSearch?.addEventListener("input", onSearchInput);
+}
+
 async function boot() {
   state.projectId = getProjectIdFromUrl();
+  setView("table");
   const [projectsRes, users] = await Promise.all([
     api("/api/projects?page=1&page_size=100"),
     api("/api/team?active_only=true"),
@@ -1212,32 +1591,10 @@ async function boot() {
   state.projects = Array.isArray(projectsRes) ? projectsRes : projectsRes.items || [];
   state.users = users;
 
-  els.filter.innerHTML =
-    `<option value="">All Projects</option>` +
-    state.projects
-      .map(
-        (p) =>
-          `<option value="${p.id}" ${p.id === state.projectId ? "selected" : ""}>${escapeHtml(p.name)}</option>`
-      )
-      .join("");
-
-  els.filter.addEventListener("change", () => {
-    const next = els.filter.value;
-    window.location.href = next ? `/tasks?project_id=${next}` : "/tasks";
-  });
-
-  let searchTimer;
-  els.search.addEventListener("input", (e) => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => {
-      state.query = e.target.value || "";
-      renderStats();
-      renderBoard();
-    }, 200);
-  });
-
+  wireFilterEvents();
   wireModalEvents();
   wireAssigneeEvents();
+  wireTableEvents();
   wireBoardEvents();
   await loadBoard();
 
@@ -1250,7 +1607,11 @@ async function boot() {
 
 document.addEventListener("DOMContentLoaded", () => {
   boot().catch((err) => {
-    els.board.innerHTML =
-      `<div class="list-empty">Failed to load tasks: ${escapeHtml(err.message)}</div>`;
+    if (els.tableBody) {
+      els.tableBody.innerHTML = `<tr><td colspan="9" class="tk-empty-cell">Gagal memuat: ${escapeHtml(err.message)}</td></tr>`;
+    }
+    if (els.board) {
+      els.board.innerHTML = `<div class="list-empty">Failed to load tasks: ${escapeHtml(err.message)}</div>`;
+    }
   });
 });

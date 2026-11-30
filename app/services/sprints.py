@@ -43,6 +43,28 @@ def sync_sprint_status_from_tasks(sprint: Sprint) -> None:
         sprint.status = SprintStatus.active
 
 
+def _sprint_team(tasks: list[Task], *, limit: int = 6) -> list:
+    from app.schemas.schemas import UserOut
+
+    seen: dict[int, object] = {}
+    for task in tasks:
+        people = []
+        if getattr(task, "assignees", None):
+            for link in task.assignees:
+                user = getattr(link, "user", None)
+                if user is not None:
+                    people.append(user)
+        if getattr(task, "assignee", None) is not None:
+            people.append(task.assignee)
+        for user in people:
+            uid = getattr(user, "id", None)
+            if uid and uid not in seen:
+                seen[uid] = UserOut.model_validate(user)
+            if len(seen) >= limit:
+                return list(seen.values())
+    return list(seen.values())
+
+
 def sprint_out(sprint: Sprint, *, include_tasks: bool = False) -> SprintOut:
     tasks = list(sprint.tasks or [])
     done_count = sum(1 for t in tasks if t.status == TaskStatus.done)
@@ -67,5 +89,6 @@ def sprint_out(sprint: Sprint, *, include_tasks: bool = False) -> SprintOut:
         progress=progress,
         sla_days_left=days_left,
         sla_overdue=overdue,
+        team=_sprint_team(tasks),
         tasks=task_payload,
     )

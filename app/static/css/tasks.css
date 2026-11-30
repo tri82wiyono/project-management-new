@@ -962,3 +962,215 @@
   .tasks-page .kanban-col { min-height: 180px; }
   .kanban-dropzone { min-height: 120px; }
 }
+
+/* ===== Mockup table list ===== */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+#tasks-kanban-view[hidden],
+#tasks-table-view[hidden] {
+  display: none !important;
+}
+
+.tk-kpi.is-active {
+  border-color: #9db4ff;
+  box-shadow: 0 0 0 3px rgba(31, 95, 214, 0.12);
+}
+
+.tk-task-name {
+  display: grid;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.tk-task-name strong {
+  font-size: 0.86rem;
+  color: #0f172a;
+}
+.tk-task-name span {
+  color: #94a3b8;
+  font-size: 0.68rem;
+  font-weight: 650;
+}
+
+.tk-project-pill,
+.tk-sprint-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 180px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tk-project-pill.blue { background: #e8f0ff; color: #1f5fd6; }
+.tk-project-pill.orange { background: #fff4e6; color: #c2410c; }
+.tk-project-pill.green { background: #e8f8ee; color: #15803d; }
+.tk-project-pill.purple { background: #f3e8ff; color: #7c3aed; }
+.tk-project-pill.sky { background: #e0f2fe; color: #0369a1; }
+.tk-sprint-pill { background: #f1f5f9; color: #475569; }
+
+.tk-prio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.tk-prio svg { width: 13px; height: 13px; flex: 0 0 auto; }
+.tk-prio.high { background: #fef2f2; color: #dc2626; }
+.tk-prio.medium { background: #fff7ed; color: #ea580c; }
+.tk-prio.low { background: #ecfdf5; color: #059669; }
+
+.tk-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tk-status svg { width: 15px; height: 15px; flex: 0 0 auto; }
+.tk-status.todo { color: #64748b; }
+.tk-status.in_progress { color: #1f5fd6; }
+.tk-status.review { color: #7c3aed; }
+.tk-status.done { color: #16a34a; }
+
+.tk-due {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #475569;
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+.tk-due svg { width: 14px; height: 14px; color: #94a3b8; flex: 0 0 auto; }
+.tk-muted { color: #94a3b8; }
+
+.tk-project-pill svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+}
+
+.tk-more-btn {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #64748b;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.tk-more-btn svg { width: 16px; height: 16px; display: block; }
+.tk-more-btn:hover { background: #f1f5f9; color: #1f5fd6; }
+
+.tk-empty-cell {
+  text-align: center;
+  padding: 40px 16px !important;
+  color: #64748b;
+}
+
+.tk-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tk-page-btn {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  color: #64748b;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tk-page-btn.is-active {
+  background: #1f5fd6;
+  color: #fff;
+}
+.tk-page-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.tk-page-ellipsis { color: #94a3b8; padding: 0 4px; }
+
+.tk-table-foot p {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.72rem;
+}
+
+.tasks-page .mini-avatar-stack {
+  display: inline-flex;
+  align-items: center;
+}
+.tasks-page .mini-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  margin-left: -8px;
+  object-fit: cover;
+}
+.tasks-page .mini-avatar:first-child { margin-left: 0; }
+.tasks-page .mini-avatar-initials {
+  display: inline-grid;
+  place-items: center;
+  background: #e8eef8;
+  color: #1f5fd6;
+  font-size: 0.62rem;
+  font-weight: 750;
+}
+.tasks-page .mini-avatar-extra {
+  margin-left: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+
+/* Shared control scale — keep create/filter buttons consistent with shell */
+.btn,
+a.btn,
+.projects-create-btn,
+.tk-btn-create,
+.sp-btn-create,
+button.tk-btn-create,
+#btn-new-project,
+#btn-new-task,
+#btn-new-ticket,
+#btn-new-sprint {
+  min-height: 36px !important;
+  height: 36px !important;
+  font-size: 12px !important;
+  border-radius: 10px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  box-sizing: border-box;
+}

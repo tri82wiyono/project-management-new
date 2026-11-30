@@ -20,7 +20,7 @@
   };
 
   const STATUS_LABEL = {
-    planned: "Rencana",
+    planned: "Direncanakan",
     active: "Aktif",
     done: "Selesai",
   };
@@ -34,10 +34,23 @@
 
   const TASK_STATUS_LABEL = Object.fromEntries(TASK_STATUS.map((s) => [s.value, s.label]));
   const PRIO_LABEL = { high: "Tinggi", medium: "Sedang", low: "Rendah" };
+  const PAGE_SIZE = 8;
+
+  const ICON_PALETTE = [
+    { bg: "#e8f0ff", fg: "#1f5fd6", glyph: "▤" },
+    { bg: "#ecfdf5", fg: "#059669", glyph: "</>" },
+    { bg: "#fff7ed", fg: "#ea580c", glyph: "◎" },
+    { bg: "#f5f3ff", fg: "#7c3aed", glyph: "◈" },
+    { bg: "#fef2f2", fg: "#dc2626", glyph: "◇" },
+    { bg: "#ecfeff", fg: "#0891b2", glyph: "▣" },
+  ];
 
   const state = {
+    view: "list",
     projectId: null,
     project: null,
+    projects: [],
+    allSprints: [],
     sprints: [],
     selectedId: null,
     detail: null,
@@ -46,18 +59,33 @@
     activeTab: "board",
     boardFilter: "all",
     canManage: true,
+    listTab: "",
+    search: "",
+    projectFilter: "",
+    statusFilter: "",
+    page: 1,
   };
 
   const els = {
     subtitle: document.getElementById("sprints-subtitle"),
-    needProject: document.getElementById("sprints-need-project"),
+    listView: document.getElementById("sp-list-view"),
     workspace: document.getElementById("sprints-workspace"),
+    heroStats: document.getElementById("sp-hero-stats"),
+    statusTabs: document.getElementById("sp-status-tabs"),
+    search: document.getElementById("sp-search"),
+    projectFilter: document.getElementById("sp-project-filter"),
+    statusFilter: document.getElementById("sp-status-filter"),
+    tableBody: document.getElementById("sp-table-body"),
+    pageMeta: document.getElementById("sp-page-meta"),
+    pager: document.getElementById("sp-pager"),
+    btnNew: document.getElementById("btn-new-sprint"),
+    btnNewDetail: document.getElementById("btn-new-sprint-detail"),
+    btnBackList: document.getElementById("btn-back-list"),
     hero: document.getElementById("sp-hero"),
     list: document.getElementById("sprints-list"),
     count: document.getElementById("sprints-count"),
     detailEmpty: document.getElementById("sprint-detail-empty"),
     detailBody: document.getElementById("sprint-detail-body"),
-    btnNew: document.getElementById("btn-new-sprint"),
     btnBack: document.getElementById("btn-back-project"),
     btnTasks: document.getElementById("btn-open-tasks"),
     modal: document.getElementById("sprint-modal"),
@@ -122,6 +150,24 @@
     }
   }
 
+  function periodLabel(start, end) {
+    if (!start || !end) return "—";
+    try {
+      const a = new Date(`${start}T00:00:00`);
+      const b = new Date(`${end}T00:00:00`);
+      const days = Math.max(1, Math.round((b - a) / 86400000) + 1);
+      const sameMonth =
+        a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+      const dayA = String(a.getDate()).padStart(2, "0");
+      const dayB = String(b.getDate()).padStart(2, "0");
+      const monthYear = b.toLocaleDateString("id-ID", { month: "short", year: "numeric" });
+      if (sameMonth) return `${dayA} – ${dayB} ${monthYear} (${days} hari)`;
+      return `${formatDateShort(start)} – ${formatDateShort(end)} (${days} hari)`;
+    } catch {
+      return `${formatDateShort(start)} – ${formatDateShort(end)}`;
+    }
+  }
+
   function projectPrefix() {
     const name = String(state.project?.name || "PRJ").replace(/[^A-Za-z0-9]/g, "");
     return (name.slice(0, 3) || "PRJ").toUpperCase();
@@ -156,22 +202,308 @@
     return [...map.values()];
   }
 
-  function activeSprintSummary() {
-    const active =
-      state.sprints.find((s) => s.id === state.selectedId) ||
-      state.sprints.find((s) => s.status === "active") ||
-      state.sprints[0] ||
-      null;
-    return active;
+  function sprintIcon(sprint) {
+    const idx = Math.abs(Number(sprint.id) || 0) % ICON_PALETTE.length;
+    return ICON_PALETTE[idx];
+  }
+
+  function progressTone(pct, status) {
+    if (status === "done" || pct >= 100) return "green";
+    if (pct >= 60) return "blue";
+    return "orange";
   }
 
   function syncHeaderLinks() {
-    const name = state.project?.name || `Project #${state.projectId}`;
+    const name = state.project?.name || (state.projectId ? `Project #${state.projectId}` : "");
     if (els.subtitle) {
-      els.subtitle.textContent = `Kelola sprint & modul prioritas untuk “${name}”.`;
+      els.subtitle.textContent = name
+        ? `Kelola sprint & modul prioritas untuk “${name}”.`
+        : "Kelola sprint lintas project dalam satu daftar.";
     }
-    if (els.btnBack) els.btnBack.href = `/projects/${state.projectId}`;
-    if (els.btnTasks) els.btnTasks.href = `/tasks?project_id=${state.projectId}`;
+    if (els.btnBack) {
+      els.btnBack.href = state.projectId ? `/projects/${state.projectId}` : "/projects";
+    }
+    if (els.btnTasks) {
+      els.btnTasks.href = state.projectId ? `/tasks?project_id=${state.projectId}` : "/tasks";
+    }
+  }
+
+  function setView(view) {
+    state.view = view;
+    if (els.listView) els.listView.hidden = view !== "list";
+    if (els.workspace) els.workspace.hidden = view !== "detail";
+  }
+
+  function countByStatus(items) {
+    const counts = { all: items.length, active: 0, planned: 0, done: 0 };
+    for (const s of items) {
+      if (s.status === "active") counts.active += 1;
+      else if (s.status === "planned") counts.planned += 1;
+      else if (s.status === "done") counts.done += 1;
+    }
+    return counts;
+  }
+
+  function filteredSprints() {
+    const q = state.search.trim().toLowerCase();
+    return state.allSprints.filter((s) => {
+      if (state.listTab && s.status !== state.listTab) return false;
+      if (state.statusFilter && s.status !== state.statusFilter) return false;
+      if (state.projectFilter && String(s.project_id) !== String(state.projectFilter)) return false;
+      if (!q) return true;
+      const teamNames = (s.team || []).map((u) => u.name || "").join(" ");
+      const hay = `${s.name || ""} ${s.project_name || ""} ${teamNames}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  function renderHeroStats() {
+    const counts = countByStatus(state.allSprints);
+    const setText = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(value);
+    };
+    setText("kpi-total", counts.all);
+    setText("kpi-active", counts.active);
+    setText("kpi-planned", counts.planned);
+    setText("kpi-done", counts.done);
+    // Prefer updating skeleton in place so layout never collapses if JS re-renders mid-flight.
+    if (!els.heroStats) return;
+    if (!els.heroStats.querySelector(".sp-kpi")) {
+      const cards = [
+        { key: "all", label: "Total Sprint", value: counts.all, tone: "blue", icon: "⚑", id: "kpi-total" },
+        { key: "active", label: "Aktif", value: counts.active, tone: "green", icon: "▶", id: "kpi-active" },
+        { key: "planned", label: "Direncanakan", value: counts.planned, tone: "amber", icon: "▦", id: "kpi-planned" },
+        { key: "done", label: "Selesai", value: counts.done, tone: "purple", icon: "✓", id: "kpi-done" },
+      ];
+      els.heroStats.innerHTML = cards
+        .map(
+          (c) => `
+      <button type="button" class="sp-kpi" data-kpi-status="${c.key === "all" ? "" : c.key}">
+        <span class="sp-kpi-ico ${c.tone}" aria-hidden="true">${c.icon}</span>
+        <span>
+          <span>${c.label}</span>
+          <strong id="${c.id}">${c.value}</strong>
+        </span>
+      </button>`
+        )
+        .join("");
+    } else {
+      els.heroStats.querySelectorAll(".sp-kpi").forEach((btn) => {
+        btn.disabled = false;
+      });
+    }
+  }
+
+  function renderTabCounts() {
+    const base = state.allSprints.filter((s) => {
+      if (state.projectFilter && String(s.project_id) !== String(state.projectFilter)) return false;
+      return true;
+    });
+    const counts = countByStatus(base);
+    const set = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = `(${value})`;
+    };
+    set("tab-count-all", counts.all);
+    set("tab-count-active", counts.active);
+    set("tab-count-planned", counts.planned);
+    set("tab-count-done", counts.done);
+    els.statusTabs?.querySelectorAll(".sp-status-tab").forEach((btn) => {
+      btn.classList.toggle("is-active", (btn.dataset.status || "") === state.listTab);
+    });
+  }
+
+  function fillProjectFilters() {
+    const map = new Map();
+    for (const p of state.projects) map.set(Number(p.id), p.name || `Project #${p.id}`);
+    for (const s of state.allSprints) {
+      if (!map.has(Number(s.project_id))) {
+        map.set(Number(s.project_id), s.project_name || `Project #${s.project_id}`);
+      }
+    }
+    const options = [`<option value="">Semua Project</option>`];
+    [...map.entries()]
+      .sort((a, b) => String(a[1]).localeCompare(String(b[1]), "id"))
+      .forEach(([id, name]) => {
+        const selected = String(state.projectFilter) === String(id) ? " selected" : "";
+        options.push(`<option value="${id}"${selected}>${escapeHtml(name)}</option>`);
+      });
+    if (els.projectFilter) els.projectFilter.innerHTML = options.join("");
+
+    if (els.fieldProject) {
+      const formOpts = [`<option value="">Pilih project…</option>`];
+      [...map.entries()]
+        .sort((a, b) => String(a[1]).localeCompare(String(b[1]), "id"))
+        .forEach(([id, name]) => {
+          formOpts.push(`<option value="${id}">${escapeHtml(name)}</option>`);
+        });
+      // Prefer full project list if available
+      if (state.projects.length) {
+        const list = [`<option value="">Pilih project…</option>`];
+        state.projects
+          .slice()
+          .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "id"))
+          .forEach((p) => {
+            list.push(`<option value="${p.id}">${escapeHtml(p.name || `Project #${p.id}`)}</option>`);
+          });
+        els.fieldProject.innerHTML = list.join("");
+      } else {
+        els.fieldProject.innerHTML = formOpts.join("");
+      }
+    }
+  }
+
+  function initials(name) {
+    const parts = String(name || "?").trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return "?";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0] || ""}${parts[1][0] || ""}`.toUpperCase();
+  }
+
+  function hasPhoto(url) {
+    const value = String(url || "").trim().toLowerCase();
+    if (!value) return false;
+    if (value.includes("dicebear.com")) return false;
+    if (value.startsWith("data:image/svg")) return false;
+    return true;
+  }
+
+  function avatarChip(user) {
+    const name = user?.name || user?.full_name || user?.username || "?";
+    if (hasPhoto(user?.avatar_url)) {
+      return `<img class="sp-avatar" src="${escapeHtml(user.avatar_url)}" alt="${escapeHtml(name)}" title="${escapeHtml(name)}" />`;
+    }
+    return `<span class="sp-avatar sp-avatar-initials" title="${escapeHtml(name)}">${escapeHtml(initials(name))}</span>`;
+  }
+
+  function renderAvatars(users, limit = 3) {
+    if (!users.length) {
+      return `<span class="sp-team-empty">—</span>`;
+    }
+    const shown = users.slice(0, limit);
+    const extra = users.length - shown.length;
+    return `
+      <div class="sp-avatar-row">
+        ${shown.map(avatarChip).join("")}
+        ${extra > 0 ? `<span class="sp-avatar-more">+${extra}</span>` : ""}
+      </div>`;
+  }
+
+  function statusPill(status) {
+    const label = STATUS_LABEL[status] || status;
+    const icon =
+      status === "done" ? "✓" : status === "planned" ? "▦" : "●";
+    return `<span class="sp-status-pill ${escapeHtml(status)}"><i aria-hidden="true">${icon}</i>${escapeHtml(label)}</span>`;
+  }
+
+  function renderPager(total, page, pages) {
+    if (!els.pager) return;
+    if (pages <= 1) {
+      els.pager.innerHTML = "";
+      return;
+    }
+    const btn = (label, target, disabled = false, active = false) =>
+      `<button type="button" class="sp-page-btn${active ? " is-active" : ""}" data-page="${target}" ${disabled ? "disabled" : ""}>${label}</button>`;
+    const bits = [
+      btn("«", 1, page <= 1),
+      btn("‹", Math.max(1, page - 1), page <= 1),
+    ];
+    const windowSize = 3;
+    let start = Math.max(1, page - 1);
+    let end = Math.min(pages, start + windowSize - 1);
+    start = Math.max(1, end - windowSize + 1);
+    for (let i = start; i <= end; i += 1) bits.push(btn(String(i), i, false, i === page));
+    if (end < pages) {
+      bits.push(`<span class="sp-page-ellipsis">…</span>`);
+      bits.push(btn(String(pages), pages));
+    }
+    bits.push(btn("›", Math.min(pages, page + 1), page >= pages));
+    bits.push(btn("»", pages, page >= pages));
+    els.pager.innerHTML = bits.join("");
+  }
+
+  function renderTable() {
+    const items = filteredSprints();
+    const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+    if (state.page > pages) state.page = pages;
+    const start = (state.page - 1) * PAGE_SIZE;
+    const pageItems = items.slice(start, start + PAGE_SIZE);
+
+    if (els.pageMeta) {
+      if (!items.length) els.pageMeta.textContent = "Tidak ada sprint";
+      else {
+        const from = start + 1;
+        const to = start + pageItems.length;
+        els.pageMeta.textContent = `Menampilkan ${from} – ${to} dari ${items.length} sprint`;
+      }
+    }
+    renderPager(items.length, state.page, pages);
+
+    if (!els.tableBody) return;
+    if (!pageItems.length) {
+      els.tableBody.innerHTML = `
+        <div class="sp-table-empty">
+          <strong>Belum ada sprint</strong>
+          <span>Gunakan tombol <b>+ Buat Sprint</b> untuk memulai.</span>
+        </div>`;
+      return;
+    }
+
+    els.tableBody.innerHTML = pageItems
+      .map((s) => {
+        const pct = Math.min(100, Math.max(0, Math.round(Number(s.progress) || 0)));
+        const tone = progressTone(pct, s.status);
+        const icon = sprintIcon(s);
+        const done = Number(s.done_count || 0);
+        const total = Number(s.task_count || 0);
+        const team = Array.isArray(s.team) ? s.team : [];
+        return `
+        <article class="sp-row" data-sprint-id="${s.id}" data-project-id="${s.project_id}">
+          <div class="sp-row-name">
+            <span class="sp-row-ico" style="background:${icon.bg};color:${icon.fg}" aria-hidden="true">${icon.glyph}</span>
+            <div>
+              <strong>${escapeHtml(s.name)}</strong>
+              <span>${escapeHtml(s.project_name || `Project #${s.project_id}`)}</span>
+            </div>
+          </div>
+          <div class="sp-row-period">
+            <span class="sp-period-ico" aria-hidden="true">📅</span>
+            <span>${escapeHtml(periodLabel(s.start_date, s.end_date))}</span>
+          </div>
+          <div class="sp-row-progress">
+            <div class="sp-row-progress-top">
+              <strong class="is-${tone}">${pct}%</strong>
+            </div>
+            <div class="sp-bar is-${tone}"><span style="width:${pct}%"></span></div>
+            <small>${done} dari ${total} task</small>
+          </div>
+          <div class="sp-row-team">${renderAvatars(team)}</div>
+          <div class="sp-row-status">${statusPill(s.status)}</div>
+          <div class="sp-row-actions">
+            <button type="button" class="sp-icon-btn" data-action="view" title="Lihat" aria-label="Lihat">${eyeIcon()}</button>
+            <button type="button" class="sp-icon-btn" data-action="edit" title="Edit" aria-label="Edit">${editIcon()}</button>
+            <button type="button" class="sp-icon-btn" data-action="more" title="Lainnya" aria-label="Lainnya">${moreIcon()}</button>
+          </div>
+        </article>`;
+      })
+      .join("");
+  }
+
+  function eyeIcon() {
+    return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.7"/></svg>`;
+  }
+  function editIcon() {
+    return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20h4.2L19 9.2 14.8 5 4 15.8V20z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M13.2 6.6l4.2 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`;
+  }
+  function moreIcon() {
+    return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="6" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="18" r="1.5" fill="currentColor"/></svg>`;
+  }
+
+  function renderListView() {
+    renderHeroStats();
+    renderTabCounts();
+    renderTable();
   }
 
   const HERO_ICONS = {
@@ -197,12 +529,19 @@
     }
   }
 
+  function activeSprintSummary() {
+    return (
+      state.sprints.find((s) => s.id === state.selectedId) ||
+      state.sprints.find((s) => s.status === "active") ||
+      state.sprints[0] ||
+      null
+    );
+  }
+
   function renderHero() {
     if (!els.hero) return;
     const projectName = state.project?.name || `Project #${state.projectId}`;
-    const projectDesc =
-      state.project?.description ||
-      "Sprint & modul prioritas project ini";
+    const projectDesc = state.project?.description || "Sprint & modul prioritas project ini";
     const active = activeSprintSummary();
     const stats = taskStats(state.detail?.tasks || []);
     const pct = state.detail ? stats.pct : Math.round(Number(active?.progress) || 0);
@@ -223,7 +562,7 @@
         <span class="sp-sprint-name-pill">${escapeHtml(active?.name || "—")}</span>
         <span class="sp-hero-dates">📅 ${escapeHtml(dates)}</span>
       </div>
-      <div class="sp-hero-stats">
+      <div class="sp-hero-stats-mini">
         <div class="sp-stat-mini">
           <span class="sp-stat-mini-ico total">${HERO_ICONS.total}</span>
           <div><span>Total Task</span><strong>${stats.total}</strong></div>
@@ -251,7 +590,7 @@
     `;
   }
 
-  function renderList() {
+  function renderSidebarList() {
     if (!els.list) return;
     if (els.count) els.count.textContent = String(state.sprints.length);
     if (!state.sprints.length) {
@@ -279,40 +618,6 @@
         </button>`;
       })
       .join("");
-  }
-
-  function initials(name) {
-    const parts = String(name || "?").trim().split(/\s+/).filter(Boolean);
-    if (!parts.length) return "?";
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return `${parts[0][0] || ""}${parts[1][0] || ""}`.toUpperCase();
-  }
-
-  function hasPhoto(url) {
-    const value = String(url || "").trim().toLowerCase();
-    if (!value) return false;
-    if (value.includes("dicebear.com")) return false;
-    if (value.startsWith("data:image/svg")) return false;
-    return true;
-  }
-
-  function avatarChip(user) {
-    const name = user?.name || user?.full_name || user?.username || "?";
-    if (hasPhoto(user?.avatar_url)) {
-      return `<img class="sp-avatar" src="${escapeHtml(user.avatar_url)}" alt="${escapeHtml(name)}" title="${escapeHtml(name)}" />`;
-    }
-    return `<span class="sp-avatar sp-avatar-initials" title="${escapeHtml(name)}">${escapeHtml(initials(name))}</span>`;
-  }
-
-  function renderAvatars(users) {
-    if (!users.length) return `<span style="font-size:0.76rem;color:var(--sp-muted)">Belum ada assignee</span>`;
-    const shown = users.slice(0, 4);
-    const extra = users.length - shown.length;
-    return `
-      <div class="sp-avatar-row">
-        ${shown.map(avatarChip).join("")}
-        ${extra > 0 ? `<span class="sp-avatar-more">+${extra}</span>` : ""}
-      </div>`;
   }
 
   function renderAssigneeChip(user) {
@@ -360,7 +665,7 @@
   function renderBoard(tasks) {
     const filter = state.boardFilter || "all";
     return `
-      <div class="sp-alert"><strong>Informasi:</strong> Task tetap ada di Tasks project dan juga muncul di Sprint. Seret kartu antar kolom untuk ubah status (ikut berubah di Tasks).</div>
+      <div class="sp-alert"><strong>Informasi:</strong> Task tetap ada di Tasks project dan juga muncul di Sprint. Seret kartu antar kolom untuk ubah status.</div>
       <div class="sp-board">
         ${TASK_STATUS.map((col) => {
           const items = (tasks || []).filter((t) => t.status === col.value);
@@ -520,7 +825,7 @@
       <div class="sp-meta-row">
         <div class="sp-team-block">
           <h4>Tim Sprint</h4>
-          ${renderAvatars(team)}
+          ${renderAvatars(team, 4)}
         </div>
         <div class="sp-stats-row">
           <div class="sp-stat-card"><div class="sp-stat-ico total">${HERO_ICONS.total}</div><div><span>Total Task</span><strong>${stats.total}</strong></div></div>
@@ -555,9 +860,9 @@
     `;
   }
 
-  function renderAll() {
+  function renderDetailAll() {
     renderHero();
-    renderList();
+    renderSidebarList();
     renderDetail();
   }
 
@@ -565,6 +870,10 @@
     if (!els.taskPicker) return;
     const selected = new Set(selectedIds.map(String));
     const tasks = state.projectTasks || [];
+    if (!state.projectId) {
+      els.taskPicker.innerHTML = `<div class="sprints-empty" style="padding:16px;min-height:auto">Pilih project terlebih dahulu.</div>`;
+      return;
+    }
     if (!tasks.length) {
       els.taskPicker.innerHTML = `<div class="sprints-empty" style="padding:16px;min-height:auto">Belum ada task di project ini.</div>`;
       return;
@@ -591,51 +900,99 @@
     ).map((el) => Number(el.value));
   }
 
+  async function loadProjects() {
+    const data = await api("/api/projects?page=1&page_size=100").catch(() => ({ items: [] }));
+    state.projects = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+  }
+
+  async function loadAllSprints() {
+    state.allSprints = await api("/api/sprints");
+    fillProjectFilters();
+    renderListView();
+  }
+
   async function loadProject() {
+    if (!state.projectId) {
+      state.project = null;
+      return;
+    }
     state.project = await api(`/api/projects/${state.projectId}`);
     syncHeaderLinks();
   }
 
   async function loadProjectTasks() {
+    if (!state.projectId) {
+      state.projectTasks = [];
+      return;
+    }
     state.projectTasks = await api(`/api/tasks?project_id=${state.projectId}`);
   }
 
-  async function loadSprints() {
+  async function loadProjectSprints() {
+    if (!state.projectId) {
+      state.sprints = [];
+      return;
+    }
     state.sprints = await api(`/api/sprints?project_id=${state.projectId}`);
     if (state.selectedId && !state.sprints.some((s) => s.id === state.selectedId)) {
       state.selectedId = state.sprints[0]?.id || null;
       state.detail = null;
     } else if (!state.selectedId && state.sprints.length) {
-      const preferred =
-        state.sprints.find((s) => s.status === "active") || state.sprints[0];
+      const preferred = state.sprints.find((s) => s.status === "active") || state.sprints[0];
       state.selectedId = preferred.id;
     }
     if (state.selectedId) await selectSprint(state.selectedId, false);
     else {
       state.detail = null;
-      renderAll();
+      renderDetailAll();
     }
   }
 
   async function selectSprint(id, rerenderList = true) {
     state.selectedId = Number(id);
-    if (rerenderList) renderList();
+    if (rerenderList) renderSidebarList();
     state.detail = await api(`/api/sprints/${id}`);
+    state.projectId = state.detail.project_id;
     state.backlog = await api(
       `/api/tasks?project_id=${state.projectId}&unassigned_sprint=true`
     );
-    renderAll();
+    renderDetailAll();
   }
 
-  async function openForm(sprint = null) {
+  async function openDetail(sprintId, projectId) {
+    state.projectId = Number(projectId);
+    state.selectedId = Number(sprintId);
+    setView("detail");
+    await loadProject();
+    await loadProjectSprints();
+    const url = new URL(window.location.href);
+    url.searchParams.set("project_id", String(state.projectId));
+    url.searchParams.set("sprint_id", String(sprintId));
+    window.history.replaceState({}, "", url);
+  }
+
+  function backToList() {
+    setView("list");
+    state.selectedId = null;
+    state.detail = null;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("sprint_id");
+    if (!state.projectFilter) url.searchParams.delete("project_id");
+    window.history.replaceState({}, "", url);
+    syncHeaderLinks();
+    loadAllSprints().catch((err) => alert(err.message || "Gagal memuat sprint"));
+  }
+
+  async function openForm(sprint = null, presetProjectId = null) {
     els.formError.hidden = true;
-    els.fieldProject.value = String(state.projectId);
-    await loadProjectTasks();
+    fillProjectFilters();
 
     if (sprint) {
       els.modalTitle.textContent = "Edit sprint";
       els.modalSubtitle.textContent = "Ubah periode SLA dan status sprint.";
       els.fieldId.value = String(sprint.id);
+      els.fieldProject.value = String(sprint.project_id);
+      els.fieldProject.disabled = true;
       els.fieldName.value = sprint.name || "";
       els.fieldGoal.value = sprint.goal || "";
       els.fieldStart.value = sprint.start_date || "";
@@ -644,15 +1001,30 @@
       if (els.taskPickerWrap) els.taskPickerWrap.hidden = true;
     } else {
       els.modalTitle.textContent = "Sprint baru";
-      els.modalSubtitle.textContent = "Isi periode SLA dan centang modul prioritas.";
+      els.modalSubtitle.textContent = "Pilih project, isi periode SLA, lalu centang modul prioritas.";
       els.fieldId.value = "";
+      els.fieldProject.disabled = false;
+      const pid =
+        presetProjectId ||
+        state.projectId ||
+        state.projectFilter ||
+        state.projects[0]?.id ||
+        "";
+      els.fieldProject.value = pid ? String(pid) : "";
       els.fieldName.value = "";
       els.fieldGoal.value = "";
       els.fieldStart.value = todayISO();
-      els.fieldEnd.value = plusDaysISO(7);
-      els.fieldStatus.value = "active";
+      els.fieldEnd.value = plusDaysISO(14);
+      els.fieldStatus.value = "planned";
       if (els.taskPickerWrap) els.taskPickerWrap.hidden = false;
-      renderTaskPicker([]);
+      state.projectId = pid ? Number(pid) : null;
+      if (state.projectId) {
+        await loadProjectTasks();
+        renderTaskPicker([]);
+      } else {
+        state.projectTasks = [];
+        renderTaskPicker([]);
+      }
     }
 
     if (els.modal && els.modal.parentElement !== document.body) {
@@ -666,14 +1038,16 @@
   function closeForm() {
     if (els.modal) els.modal.hidden = true;
     document.body.classList.remove("modal-open");
+    if (els.fieldProject) els.fieldProject.disabled = false;
   }
 
   async function saveSprint(event) {
     event.preventDefault();
     els.formError.hidden = true;
     const id = els.fieldId.value;
+    const projectId = Number(els.fieldProject.value || 0);
     const payload = {
-      project_id: Number(state.projectId),
+      project_id: projectId,
       name: els.fieldName.value.trim(),
       goal: els.fieldGoal.value.trim() || null,
       start_date: els.fieldStart.value,
@@ -701,8 +1075,12 @@
         saved = await api("/api/sprints", { method: "POST", body: JSON.stringify(payload) });
       }
       closeForm();
-      state.selectedId = saved.id;
-      await loadSprints();
+      if (state.view === "detail") {
+        state.projectId = saved.project_id;
+        state.selectedId = saved.id;
+        await loadProjectSprints();
+      }
+      await loadAllSprints();
     } catch (err) {
       els.formError.hidden = false;
       els.formError.textContent = err.message || "Gagal menyimpan sprint.";
@@ -727,7 +1105,8 @@
         method: "PATCH",
         body: JSON.stringify({ status: "done" }),
       });
-      await loadSprints();
+      await loadProjectSprints();
+      await loadAllSprints();
       return;
     }
     if (event.target.closest("#btn-delete-sprint") && state.detail) {
@@ -736,7 +1115,8 @@
       await api(`/api/sprints/${state.detail.id}`, { method: "DELETE" });
       state.selectedId = null;
       state.detail = null;
-      await loadSprints();
+      await loadProjectSprints();
+      await loadAllSprints();
       return;
     }
     const addBtn = event.target.closest("[data-add-task]");
@@ -842,70 +1222,111 @@
     await moveTaskStatus(taskId, nextStatus);
   }
 
-  async function renderProjectPicker() {
-    const box = document.getElementById("sprints-project-picker");
-    if (!box) return;
-    box.innerHTML = `<div class="sprints-empty" style="padding:12px;min-height:auto">Memuat project…</div>`;
-    try {
-      const [data, sprints] = await Promise.all([
-        api("/api/projects?page=1&page_size=100"),
-        api("/api/sprints").catch(() => []),
-      ]);
-      const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
-      if (!items.length) {
-        box.innerHTML = `<div class="sprints-empty" style="padding:12px;min-height:auto">Belum ada project yang bisa Anda akses. Minta admin menambahkan Anda ke project, atau buka Projects.</div>`;
-        return;
+  async function onRowAction(event) {
+    const btn = event.target.closest("[data-action]");
+    const row = event.target.closest(".sp-row");
+    if (!row) return;
+    const sprintId = Number(row.dataset.sprintId);
+    const projectId = Number(row.dataset.projectId);
+    const sprint = state.allSprints.find((s) => Number(s.id) === sprintId);
+    const action = btn?.dataset.action;
+
+    if (!action || action === "view") {
+      await openDetail(sprintId, projectId);
+      return;
+    }
+    if (action === "edit" && sprint) {
+      await openForm(sprint);
+      return;
+    }
+    if (action === "more" && sprint) {
+      const choice = window.prompt(
+        `Aksi untuk “${sprint.name}”:\n1 = Selesaikan\n2 = Hapus\n(kosongkan untuk batal)`,
+        ""
+      );
+      if (choice === "1") {
+        await api(`/api/sprints/${sprint.id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: "done" }),
+        });
+        await loadAllSprints();
+      } else if (choice === "2") {
+        const ok = window.confirm(`Hapus sprint “${sprint.name}”?`);
+        if (!ok) return;
+        await api(`/api/sprints/${sprint.id}`, { method: "DELETE" });
+        await loadAllSprints();
       }
-      const sprintCountByProject = {};
-      (Array.isArray(sprints) ? sprints : []).forEach((s) => {
-        const pid = Number(s.project_id || 0);
-        if (!pid) return;
-        sprintCountByProject[pid] = (sprintCountByProject[pid] || 0) + 1;
-      });
-      box.innerHTML = items
-        .map((p) => {
-          const status = escapeHtml(p.status || "");
-          const name = escapeHtml(p.name || `Project #${p.id}`);
-          const sprintCount = Number(sprintCountByProject[Number(p.id)] || 0);
-          const sprintLabel =
-            sprintCount > 0 ? `${sprintCount} sprint` : "Belum ada sprint";
-          return `<a class="sprints-project-pick" href="/sprints?project_id=${Number(p.id)}">
-            <div>
-              <strong>${name}</strong>
-              <span>${status ? `Status: ${status}` : "Project"} · ${sprintLabel}</span>
-            </div>
-            <em>${sprintCount > 0 ? "Buka Sprint →" : "Buat Sprint →"}</em>
-          </a>`;
-        })
-        .join("");
-    } catch (err) {
-      box.innerHTML = `<div class="sprints-empty" style="padding:12px;min-height:auto">${escapeHtml(err.message || "Gagal memuat project")}</div>`;
     }
   }
 
-  async function boot() {
-    const params = new URLSearchParams(window.location.search);
-    const projectFromUrl = Number(params.get("project_id") || 0);
-    if (!projectFromUrl) {
-      if (els.needProject) els.needProject.hidden = false;
-      if (els.workspace) els.workspace.hidden = true;
-      await renderProjectPicker();
-      return;
-    }
+  function bindListEvents() {
+    els.statusTabs?.addEventListener("click", (e) => {
+      const tab = e.target.closest(".sp-status-tab");
+      if (!tab) return;
+      state.listTab = tab.dataset.status || "";
+      state.statusFilter = "";
+      if (els.statusFilter) els.statusFilter.value = "";
+      state.page = 1;
+      renderListView();
+    });
 
-    state.projectId = projectFromUrl;
-    if (els.needProject) els.needProject.hidden = true;
-    if (els.workspace) els.workspace.hidden = false;
+    els.heroStats?.addEventListener("click", (e) => {
+      const kpi = e.target.closest("[data-kpi-status]");
+      if (!kpi) return;
+      state.listTab = kpi.dataset.kpiStatus || "";
+      state.statusFilter = "";
+      if (els.statusFilter) els.statusFilter.value = "";
+      state.page = 1;
+      renderListView();
+    });
 
-    await loadProject();
-    await loadSprints();
+    els.search?.addEventListener("input", () => {
+      state.search = els.search.value || "";
+      state.page = 1;
+      renderTable();
+    });
+
+    els.projectFilter?.addEventListener("change", () => {
+      state.projectFilter = els.projectFilter.value || "";
+      state.page = 1;
+      const url = new URL(window.location.href);
+      if (state.projectFilter) url.searchParams.set("project_id", state.projectFilter);
+      else url.searchParams.delete("project_id");
+      window.history.replaceState({}, "", url);
+      renderListView();
+    });
+
+    els.statusFilter?.addEventListener("change", () => {
+      state.statusFilter = els.statusFilter.value || "";
+      if (state.statusFilter) state.listTab = state.statusFilter;
+      else if (!state.listTab) state.listTab = "";
+      state.page = 1;
+      renderListView();
+    });
+
+    els.tableBody?.addEventListener("click", (e) => {
+      onRowAction(e).catch((err) => alert(err.message || "Gagal"));
+    });
+
+    els.pager?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-page]");
+      if (!btn || btn.disabled) return;
+      state.page = Number(btn.dataset.page) || 1;
+      renderTable();
+    });
 
     els.btnNew?.addEventListener("click", () => {
-      openForm().catch((err) => alert(err.message || "Gagal membuka form"));
+      openForm(null, state.projectFilter || null).catch((err) =>
+        alert(err.message || "Gagal membuka form")
+      );
     });
-    els.btnClose?.addEventListener("click", closeForm);
-    els.btnCancel?.addEventListener("click", closeForm);
-    els.form?.addEventListener("submit", saveSprint);
+  }
+
+  function bindDetailEvents() {
+    els.btnBackList?.addEventListener("click", backToList);
+    els.btnNewDetail?.addEventListener("click", () => {
+      openForm(null, state.projectId).catch((err) => alert(err.message || "Gagal membuka form"));
+    });
     els.list?.addEventListener("click", (e) => {
       const card = e.target.closest("[data-sprint-id]");
       if (card) selectSprint(card.dataset.sprintId);
@@ -923,6 +1344,19 @@
     els.detailBody?.addEventListener("drop", (e) => {
       onBoardDrop(e).catch((err) => alert(err.message || "Gagal memindahkan task"));
     });
+  }
+
+  function bindFormEvents() {
+    els.btnClose?.addEventListener("click", closeForm);
+    els.btnCancel?.addEventListener("click", closeForm);
+    els.form?.addEventListener("submit", saveSprint);
+    els.fieldProject?.addEventListener("change", async () => {
+      state.projectId = Number(els.fieldProject.value || 0) || null;
+      if (!els.fieldId.value) {
+        await loadProjectTasks();
+        renderTaskPicker([]);
+      }
+    });
     els.modal?.addEventListener("click", (e) => {
       if (e.target === els.modal) closeForm();
     });
@@ -931,10 +1365,43 @@
     });
   }
 
+  async function boot() {
+    const params = new URLSearchParams(window.location.search);
+    const projectFromUrl = Number(params.get("project_id") || 0);
+    const sprintFromUrl = Number(params.get("sprint_id") || 0);
+
+    setView("list");
+    bindListEvents();
+    bindDetailEvents();
+    bindFormEvents();
+    renderListView();
+
+    if (projectFromUrl) {
+      state.projectFilter = String(projectFromUrl);
+      if (els.projectFilter) els.projectFilter.value = String(projectFromUrl);
+    }
+
+    try {
+      await loadProjects();
+    } catch (err) {
+      console.warn("loadProjects", err);
+    }
+
+    await loadAllSprints();
+
+    if (sprintFromUrl && projectFromUrl) {
+      await openDetail(sprintFromUrl, projectFromUrl);
+    } else {
+      setView("list");
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     boot().catch((err) => {
-      if (els.list) {
-        els.list.innerHTML = `<div class="sprints-empty">${escapeHtml(err.message || "Gagal memuat sprint")}</div>`;
+      setView("list");
+      renderListView();
+      if (els.tableBody) {
+        els.tableBody.innerHTML = `<div class="sp-table-empty"><strong>Gagal memuat</strong><span>${escapeHtml(err.message || "Error")}</span></div>`;
       }
     });
   });

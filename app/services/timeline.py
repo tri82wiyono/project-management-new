@@ -203,16 +203,37 @@ def get_timeline_page(
                 }
             )
 
+        progress = float(p.progress or 0)
+        overdue = p.end_date < today and progress < 100
+        due_soon = 0 <= (p.end_date - today).days <= 14 and progress < 85
+        if p.status == ProjectStatus.release or progress >= 100:
+            health = "done"
+            health_label = "Done"
+        elif overdue:
+            health = "delayed"
+            health_label = "Delayed"
+        elif p.status == ProjectStatus.uat or due_soon or (40 <= progress < 70):
+            health = "review"
+            health_label = "Review"
+        else:
+            health = "on_track"
+            health_label = "On Track"
+
+        pic_name = (p.pic or "").strip() or "—"
         schedule.append(
             {
                 "id": p.id,
                 "name": p.name,
                 "code": _initials(p.name),
+                "pic": pic_name,
+                "team": "IT Division",
                 "status": p.status.value,
                 "status_label": STATUS_LABEL.get(p.status, p.status.value),
+                "health": health,
+                "health_label": health_label,
                 "color": p.color or STATUS_BAR_COLOR.get(p.status, "#4f7cff"),
                 "status_color": STATUS_BAR_COLOR.get(p.status, "#94a3b8"),
-                "progress": float(p.progress or 0),
+                "progress": progress,
                 "start_date": p.start_date.isoformat(),
                 "end_date": p.end_date.isoformat(),
                 "modules": modules,
@@ -230,6 +251,22 @@ def get_timeline_page(
         for p in db.scalars(options_q).all()
     ]
 
+    health_counts = {"on_track": 0, "review": 0, "delayed": 0, "done": 0}
+    for row in schedule:
+        health_counts[row.get("health") or "on_track"] = (
+            health_counts.get(row.get("health") or "on_track", 0) + 1
+        )
+
+    done_milestones = 0
+    for row in schedule:
+        for m in row.get("modules") or []:
+            if m.get("status") == TaskStatus.done.value:
+                done_milestones += 1
+
+    pic_options = sorted(
+        {row["pic"] for row in schedule if row.get("pic") and row["pic"] != "—"}
+    )
+
     return {
         "year": year,
         "month": month,
@@ -244,10 +281,15 @@ def get_timeline_page(
             "active_projects": active_count,
             "upcoming_deadlines": upcoming_count,
             "overdue_tasks": int(overdue_count),
+            "total_timeline": len(schedule),
+            "milestones_done": done_milestones,
+            "on_track": health_counts.get("on_track", 0),
+            "need_review": health_counts.get("review", 0) + health_counts.get("delayed", 0),
         },
         "projects": schedule,
         "upcoming": upcoming_deadlines[:6],
         "project_options": project_options,
+        "pic_options": pic_options,
         "legend": [
             {
                 "color": STATUS_BAR_COLOR[status],

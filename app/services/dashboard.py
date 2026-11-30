@@ -8,7 +8,20 @@ from sqlalchemy import and_, cast, func, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.models import Project, ProjectStatus, Sprint, SprintStatus, Task, TaskAssignee, TaskStatus, User
+from app.models.models import (
+    AppNotification,
+    Project,
+    ProjectStatus,
+    Sprint,
+    SprintStatus,
+    Task,
+    TaskAssignee,
+    TaskStatus,
+    Ticket,
+    TicketPriority,
+    TicketStatus,
+    User,
+)
 from app.schemas.schemas import (
     AnalyticsPoint,
     AnalyticsResponse,
@@ -645,9 +658,401 @@ def get_classification_overview(
     return ClassificationOverview(items=items)
 
 
+def _project_category(project: Project) -> str:
+    cats = list(project.work_categories or [])
+    if cats:
+        key = str(cats[0])
+        for k, label, _ in PROJECT_CLASSIFICATIONS:
+            if k == key:
+                return label
+        return key.replace("_", " ").title()
+    if project.work_type:
+        return str(project.work_type).replace("_", " ").title()
+    if project.developed_by:
+        return str(project.developed_by)
+    return "General"
+
+
+def _project_health(project: Project, *, today: date) -> dict:
+    progress = float(project.progress or 0)
+    overdue = project.end_date < today and progress < 100
+    due_soon = 0 <= (project.end_date - today).days <= 7 and progress < 85
+    if overdue:
+        return {"key": "delayed", "label": "Delayed"}
+    if due_soon or progress < 40:
+        return {"key": "at_risk", "label": "At Risk"}
+    if progress >= 70 or project.status in {ProjectStatus.uat, ProjectStatus.to, ProjectStatus.izin}:
+        return {"key": "on_track", "label": "On Track"}
+    return {"key": "in_progress", "label": "In Progress"}
+
+
+def _pic_avatar(name: str) -> str:
+    seed = (name or "PIC").strip() or "PIC"
+    from urllib.parse import quote
+
+    return f"https://api.dicebear.com/7.x/initials/svg?seed={quote(seed)}&backgroundColor=1f5fd6"
+
+
+def get_home_overview(db: Session, user: User | None = None) -> dict:
+    """Payload ringkas untuk dashboard home (KPI, chart, tabel, aktivitas)."""
+    prev_start, curr_start, now = _period_bounds(30)
+    today = date.today()
+    p_scope = _project_scope(db, user)
+    t_scope = _task_scope(db, user)
+
+    p_count_stmt = select(func.count()).select_from(Project)
+    if p_scope is not None:
+        p_count_stmt = p_count_stmt.where(p_scope)
+    total_projects = int(db.scalar(p_count_stmt) or 0)
+
+    projects_curr = int(
+        db.scalar(
+            select(func.count())
+            .select_from(Project)
+            .where(_and_scope(and_(Project.created_at >= curr_start, Project.created_at <= now), p_scope))
+        )
+        or 0
+    )
+    projects_prev = int(
+        db.scalar(
+            select(func.count())
+            .select_from(Project)
+            .where(_and_scope(and_(Project.created_at >= prev_start, Project.created_at < curr_start), p_scope))
+        )
+        or 0
+    )
+
+    active_sprint_stmt = (
+        select(func.count())
+        .select_from(Sprint)
+        .join(Project, Project.id == Sprint.project_id)
+        .where(Sprint.status == SprintStatus.active)
+    )
+    if p_scope is not None:
+        active_sprint_stmt = active_sprint_stmt.where(p_scope)
+    active_sprints = int(db.scalar(active_sprint_stmt) or 0)
+
+    sprints_curr = int(
+        db.scalar(
+            select(func.count())
+            .select_from(Sprint)
+            .join(Project, Project.id == Sprint.project_id)
+            .where(
+                _and_scope(
+                    and_(Sprint.status == SprintStatus.active, Sprint.start_date >= curr_start.date()),
+                    p_scope,
+                )
+            )
+        )
+        or 0
+    )
+    sprints_prev = int(
+        db.scalar(
+            select(func.count())
+            .select_from(Sprint)
+            .join(Project, Project.id == Sprint.project_id)
+            .where(
+                _and_scope(
+                    and_(
+                        Sprint.status == SprintStatus.active,
+                        Sprint.start_date >= prev_start.date(),
+                        Sprint.start_date < curr_start.date(),
+                    ),
+                    p_scope,
+                )
+            )
+        )
+        or 0
+    )
+
+    status_stmt = select(Task.status, func.count()).group_by(Task.status)
+    if t_scope is not None:
+        status_stmt = status_stmt.where(t_scope)
+    status_map = {row[0]: int(row[1]) for row in db.execute(status_stmt).all()}
+    task_status = {
+        "todo": status_map.get(TaskStatus.todo, 0),
+        "in_progress": status_map.get(TaskStatus.in_progress, 0),
+        "review": status_map.get(TaskStatus.review, 0),
+        "done": status_map.get(TaskStatus.done, 0),
+    }
+    total_tasks = sum(task_status.values())
+
+    tasks_curr = int(
+        db.scalar(
+            select(func.count())
+            .select_from(Task)
+            .where(_and_scope(and_(Task.created_at >= curr_start, Task.created_at <= now), t_scope))
+        )
+        or 0
+    )
+    tasks_prev = int(
+        db.scalar(
+            select(func.count())
+            .select_from(Task)
+            .where(_and_scope(and_(Task.created_at >= prev_start, Task.created_at < curr_start), t_scope))
+        )
+        or 0
+    )
+
+    open_ticket_stmt = (
+        select(func.count())
+        .select_from(Ticket)
+        .join(Project, Project.id == Ticket.project_id)
+        .where(Ticket.status.in_([TicketStatus.open, TicketStatus.in_progress]))
+    )
+    if p_scope is not None:
+        open_ticket_stmt = open_ticket_stmt.where(p_scope)
+    open_tickets = int(db.scalar(open_ticket_stmt) or 0)
+
+    tickets_curr = int(
+        db.scalar(
+            select(func.count())
+            .select_from(Ticket)
+            .join(Project, Project.id == Ticket.project_id)
+            .where(
+                _and_scope(
+                    and_(
+                        Ticket.status.in_([TicketStatus.open, TicketStatus.in_progress]),
+                        Ticket.created_at >= curr_start,
+                    ),
+                    p_scope,
+                )
+            )
+        )
+        or 0
+    )
+    tickets_prev = int(
+        db.scalar(
+            select(func.count())
+            .select_from(Ticket)
+            .join(Project, Project.id == Ticket.project_id)
+            .where(
+                _and_scope(
+                    and_(
+                        Ticket.status.in_([TicketStatus.open, TicketStatus.in_progress]),
+                        Ticket.created_at >= prev_start,
+                        Ticket.created_at < curr_start,
+                    ),
+                    p_scope,
+                )
+            )
+        )
+        or 0
+    )
+
+    avg_progress_stmt = select(func.avg(Project.progress)).select_from(Project).where(
+        Project.status != ProjectStatus.release
+    )
+    if p_scope is not None:
+        avg_progress_stmt = avg_progress_stmt.where(p_scope)
+    avg_progress = round(float(db.scalar(avg_progress_stmt) or 0.0), 0)
+
+    team_total = int(
+        db.scalar(select(func.count()).select_from(User).where(User.is_active.is_(True))) or 0
+    )
+
+    priority_stmt = (
+        select(Ticket.priority, func.count())
+        .select_from(Ticket)
+        .join(Project, Project.id == Ticket.project_id)
+        .where(Ticket.status.in_([TicketStatus.open, TicketStatus.in_progress]))
+        .group_by(Ticket.priority)
+    )
+    if p_scope is not None:
+        priority_stmt = priority_stmt.where(p_scope)
+    priority_rows = {row[0]: int(row[1]) for row in db.execute(priority_stmt).all()}
+    ticket_priority = {
+        "critical": priority_rows.get(TicketPriority.critical, 0),
+        "high": priority_rows.get(TicketPriority.high, 0),
+        "medium": priority_rows.get(TicketPriority.medium, 0),
+        "low": priority_rows.get(TicketPriority.low, 0),
+    }
+
+    # Progress bulanan: rasio kumulatif task selesai vs task yang sudah ada.
+    month_labels = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+    progress_monthly: list[dict] = []
+    for offset in range(5, -1, -1):
+        year = today.year
+        month = today.month - offset
+        while month <= 0:
+            month += 12
+            year -= 1
+        last_day = monthrange(year, month)[1]
+        month_end = datetime(year, month, last_day, 23, 59, 59, tzinfo=timezone.utc)
+        created_q = select(func.count()).select_from(Task).where(
+            _and_scope(Task.created_at <= month_end, t_scope)
+        )
+        done_q = select(func.count()).select_from(Task).where(
+            _and_scope(
+                and_(
+                    Task.status == TaskStatus.done,
+                    Task.created_at <= month_end,
+                ),
+                t_scope,
+            )
+        )
+        created_n = int(db.scalar(created_q) or 0)
+        done_n = int(db.scalar(done_q) or 0)
+        pct = round((done_n / created_n) * 100, 0) if created_n else 0.0
+        progress_monthly.append({"label": month_labels[month - 1], "value": pct})
+
+    proj_stmt = select(Project).where(Project.status != ProjectStatus.release)
+    if p_scope is not None:
+        proj_stmt = proj_stmt.where(p_scope)
+    projects = db.scalars(
+        proj_stmt.order_by(Project.progress.desc(), Project.end_date.asc(), Project.name.asc()).limit(6)
+    ).all()
+    project_rows = []
+    for p in projects:
+        health = _project_health(p, today=today)
+        pic_name = (p.pic or "").strip() or "—"
+        project_rows.append(
+            {
+                "id": p.id,
+                "name": p.name,
+                "category": _project_category(p),
+                "progress": round(float(p.progress or 0), 0),
+                "pic": pic_name,
+                "pic_avatar": _pic_avatar(pic_name if pic_name != "—" else p.name),
+                "due_date": p.end_date.isoformat(),
+                "health": health["key"],
+                "health_label": health["label"],
+            }
+        )
+
+    activity: list[dict] = []
+    if user is not None and getattr(user, "id", None):
+        notif_rows = db.scalars(
+            select(AppNotification)
+            .options(joinedload(AppNotification.actor))
+            .where(AppNotification.user_id == user.id)
+            .order_by(AppNotification.created_at.desc())
+            .limit(8)
+        ).all()
+        kind_verbs = {
+            "mention": "mention Anda",
+            "discussion": "mengirim pesan diskusi",
+            "task_note": "memperbarui catatan task",
+        }
+        for n in notif_rows:
+            actor = n.actor
+            activity.append(
+                {
+                    "actor_name": actor.name if actor else (n.title or "Sistem"),
+                    "actor_avatar": actor.avatar_url
+                    if actor and getattr(actor, "avatar_url", None)
+                    else _pic_avatar(actor.name if actor else "Sistem"),
+                    "action": kind_verbs.get(n.kind, n.title or "memperbarui item"),
+                    "target": n.body_preview or n.title or "",
+                    "created_at": n.created_at.isoformat() if n.created_at else None,
+                    "open_url": n.open_url or "/",
+                }
+            )
+
+    if not activity:
+        recent_stmt = select(Task).options(joinedload(Task.assignee), joinedload(Task.project))
+        if t_scope is not None:
+            recent_stmt = recent_stmt.where(t_scope)
+        recent_tasks = db.scalars(recent_stmt.order_by(Task.created_at.desc()).limit(8)).unique().all()
+        for t in recent_tasks:
+            actor = t.assignee
+            activity.append(
+                {
+                    "actor_name": actor.name if actor else "Sistem",
+                    "actor_avatar": actor.avatar_url
+                    if actor and getattr(actor, "avatar_url", None)
+                    else _pic_avatar(actor.name if actor else "Sistem"),
+                    "action": "memperbarui task",
+                    "target": t.title,
+                    "created_at": t.created_at.isoformat() if t.created_at else None,
+                    "open_url": f"/tasks?task={t.id}",
+                }
+            )
+
+    active_sprint_rows = db.scalars(
+        select(Sprint)
+        .options(joinedload(Sprint.project), joinedload(Sprint.tasks))
+        .join(Project, Project.id == Sprint.project_id)
+        .where(_and_scope(Sprint.status == SprintStatus.active, p_scope))
+        .order_by(Sprint.end_date.asc(), Sprint.id.asc())
+        .limit(5)
+    ).unique().all()
+    sprint_rows = []
+    for s in active_sprint_rows:
+        tasks = list(s.tasks or [])
+        done = sum(1 for t in tasks if t.status == TaskStatus.done)
+        pct = round((done / len(tasks)) * 100, 0) if tasks else 0.0
+        project_name = s.project.name if s.project else f"Project #{s.project_id}"
+        sprint_rows.append(
+            {
+                "id": s.id,
+                "name": s.name,
+                "project_name": project_name,
+                "start_date": s.start_date.isoformat(),
+                "end_date": s.end_date.isoformat(),
+                "progress": pct,
+                "task_count": len(tasks),
+                "done_count": done,
+            }
+        )
+
+    deadline_stmt = (
+        select(Task)
+        .options(joinedload(Task.project))
+        .where(
+            _and_scope(
+                and_(
+                    Task.due_date.is_not(None),
+                    Task.due_date >= today,
+                    Task.status != TaskStatus.done,
+                ),
+                t_scope,
+            )
+        )
+        .order_by(Task.due_date.asc())
+        .limit(5)
+    )
+    deadlines = []
+    for t in db.scalars(deadline_stmt).unique().all():
+        deadlines.append(
+            {
+                "id": t.id,
+                "title": t.title,
+                "due_date": t.due_date.isoformat() if t.due_date else None,
+                "project_name": t.project.name if t.project else "",
+                "progress": round(float(t.project.progress), 0) if t.project else 0,
+            }
+        )
+
+    return {
+        "stats": {
+            "total_projects": total_projects,
+            "total_projects_growth": _growth(projects_curr, projects_prev),
+            "active_sprints": active_sprints,
+            "active_sprints_growth": _growth(sprints_curr, sprints_prev),
+            "total_tasks": total_tasks,
+            "total_tasks_growth": _growth(tasks_curr, tasks_prev),
+            "open_tickets": open_tickets,
+            "open_tickets_growth": _growth(tickets_curr, tickets_prev),
+            "avg_progress": avg_progress,
+            "avg_progress_growth": 0.0,
+            "active_team": team_total,
+            "active_team_growth": 0.0,
+        },
+        "task_status": {**task_status, "total": total_tasks},
+        "ticket_priority": ticket_priority,
+        "progress_monthly": progress_monthly,
+        "projects": project_rows,
+        "activity": activity[:8],
+        "sprints": sprint_rows,
+        "deadlines": deadlines,
+    }
+
+
 def get_dashboard_summary(db: Session, user: User | None = None) -> dict:
     """Satu payload untuk bootstrap dashboard (hindari 7 round-trip HTTP)."""
     return {
+        "home": get_home_overview(db, user=user),
         "kpi": get_kpi(db, user=user),
         "progress": get_project_progress(db, user=user),
         "kanban": get_kanban(db, limit_per_column=4, user=user),

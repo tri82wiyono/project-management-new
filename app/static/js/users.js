@@ -125,18 +125,46 @@
 
   function renderStats(stats) {
     const items = [
-      ["Total", stats.total || 0],
-      ["Active", stats.active || 0],
-      ["Inactive", stats.inactive || 0],
-      ["Admin", stats.admins || 0],
-      ["Belum ditempatkan", stats.unassigned || 0],
+      {
+        label: "Total",
+        value: stats.total || 0,
+        tone: "blue",
+        icon: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 18a5.5 5.5 0 0 1 11 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="17" cy="9" r="2.2" stroke="currentColor" stroke-width="1.8"/><path d="M15 18a4.2 4.2 0 0 1 5.5-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+      },
+      {
+        label: "Active",
+        value: stats.active || 0,
+        tone: "green",
+        icon: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.8"/><path d="m9.2 12.2 1.9 1.9 3.7-3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+      },
+      {
+        label: "Inactive",
+        value: stats.inactive || 0,
+        tone: "red",
+        icon: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+      },
+      {
+        label: "Admin",
+        value: stats.admins || 0,
+        tone: "purple",
+        icon: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><path d="M12 3.8 4.8 7v4.8c0 4.2 3 7.7 7.2 8.6 4.2-.9 7.2-4.4 7.2-8.6V7L12 3.8z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
+      },
+      {
+        label: "Belum ditempatkan",
+        value: stats.unassigned || 0,
+        tone: "amber",
+        icon: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none"><path d="M12 21s7-4.5 7-11a7 7 0 1 0-14 0c0 6.5 7 11 7 11z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.4" stroke="currentColor" stroke-width="1.8"/></svg>`,
+      },
     ];
     statsEl.innerHTML = items
       .map(
-        ([label, value]) => `
+        (item) => `
       <article class="stat-card">
-        <span>${label}</span>
-        <strong>${value}</strong>
+        <div class="stat-card-copy">
+          <span>${item.label}</span>
+          <strong>${item.value}</strong>
+        </div>
+        <div class="stat-card-ico ${item.tone}" aria-hidden="true">${item.icon}</div>
       </article>`
       )
       .join("");
@@ -849,6 +877,25 @@
 
   searchEl.addEventListener("input", scheduleReload);
   roleFilterEl.addEventListener("change", scheduleReload);
+
+  $("btn-reset-user-filters")?.addEventListener("click", () => {
+    if (searchEl) searchEl.value = "";
+    if (roleFilterEl) roleFilterEl.value = "";
+    if (activeFilterEl) activeFilterEl.value = "";
+    if (divisionFilterEl) divisionFilterEl.value = "";
+    if (bidangFilterEl) bidangFilterEl.value = "";
+    if (placementFilterEl) placementFilterEl.value = "";
+    fillBidangFilter();
+    loadUsers({ resetPage: true }).catch((err) => {
+      tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted)">${escapeHtml(err.message)}</td></tr>`;
+    });
+  });
+
+  $("btn-apply-user-filters")?.addEventListener("click", () => {
+    loadUsers({ resetPage: true }).catch((err) => {
+      tbody.innerHTML = `<tr><td colspan="7" style="color:var(--muted)">${escapeHtml(err.message)}</td></tr>`;
+    });
+  });
   activeFilterEl.addEventListener("change", scheduleReload);
   placementFilterEl?.addEventListener("change", scheduleReload);
   divisionFilterEl?.addEventListener("change", () => {

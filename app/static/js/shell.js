@@ -95,20 +95,89 @@
     }
     setCollapsed(preferred);
 
+    function isMobileNav() {
+      return window.matchMedia("(max-width: 768px)").matches;
+    }
+
+    function isDrawerOpen() {
+      return document.documentElement.classList.contains("sidebar-drawer-open");
+    }
+
+    function setDrawerOpen(open) {
+      const next = Boolean(open);
+      document.documentElement.classList.toggle("sidebar-drawer-open", next);
+      document.body.classList.toggle("sidebar-drawer-open", next);
+      const backdrop = document.getElementById("sidebar-backdrop");
+      if (backdrop) {
+        if (next) backdrop.removeAttribute("hidden");
+        else backdrop.setAttribute("hidden", "");
+        backdrop.setAttribute("aria-hidden", next ? "false" : "true");
+      }
+      if (sidebar) {
+        sidebar.setAttribute("aria-hidden", next ? "false" : "true");
+      }
+      document.querySelectorAll("[data-sidebar-drawer-toggle]").forEach((btn) => {
+        btn.setAttribute("aria-expanded", next ? "true" : "false");
+        btn.setAttribute("aria-label", next ? "Tutup menu sidebar" : "Buka menu sidebar");
+      });
+    }
+
+    function toggleDrawer() {
+      setDrawerOpen(!isDrawerOpen());
+    }
+
+    document.querySelectorAll("[data-sidebar-drawer-toggle]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleDrawer();
+      });
+    });
+
+    const backdrop = document.getElementById("sidebar-backdrop");
+    if (backdrop) {
+      backdrop.addEventListener("click", (e) => {
+        e.preventDefault();
+        setDrawerOpen(false);
+      });
+    }
+
     document.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-sidebar-toggle]");
       if (!btn) return;
       e.preventDefault();
       e.stopPropagation();
+      if (isMobileNav()) {
+        setDrawerOpen(false);
+        return;
+      }
       toggle();
     });
 
+    sidebar.addEventListener("click", (e) => {
+      if (!isMobileNav()) return;
+      const link = e.target.closest("a.nav-item");
+      if (link) setDrawerOpen(false);
+    });
+
     document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && isDrawerOpen()) {
+        setDrawerOpen(false);
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
         e.preventDefault();
-        toggle();
+        if (isMobileNav()) toggleDrawer();
+        else toggle();
       }
     });
+
+    window.addEventListener("resize", () => {
+      if (!isMobileNav()) setDrawerOpen(false);
+    });
+
+    // Mobile drawer starts closed
+    if (isMobileNav()) setDrawerOpen(false);
   }
 
   // Mobile bottom nav press + pulse animation
@@ -137,42 +206,84 @@
     });
   }
 
-  // Account sheet (Profil / Ubah Password / Logout)
+  // Create sheet (Project / Sprint / Task / Ticket)
+  const createBtn = document.getElementById("btn-create-menu");
+  const createSheet = document.getElementById("create-sheet");
   const accountBtn = document.getElementById("btn-account-menu");
   const accountSheet = document.getElementById("account-sheet");
+
+  function closeCreateSheet() {
+    if (!createSheet || !createBtn) return;
+    createSheet.hidden = true;
+    createBtn.setAttribute("aria-expanded", "false");
+    createBtn.classList.remove("active");
+    document.body.classList.remove("create-sheet-open");
+  }
+
+  function closeAccountSheet() {
+    if (!accountSheet || !accountBtn) return;
+    accountSheet.hidden = true;
+    accountBtn.setAttribute("aria-expanded", "false");
+    document.body.classList.remove("account-sheet-open");
+    if (!window.location.pathname.startsWith("/account")) {
+      accountBtn.classList.remove("active");
+    }
+  }
+
+  if (createBtn && createSheet) {
+    const openCreateSheet = () => {
+      closeAccountSheet();
+      createSheet.hidden = false;
+      createBtn.setAttribute("aria-expanded", "true");
+      createBtn.classList.add("active", "pulse");
+      document.body.classList.add("create-sheet-open");
+    };
+
+    createBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (createSheet.hidden) openCreateSheet();
+      else closeCreateSheet();
+    });
+
+    createSheet.addEventListener("click", (e) => {
+      if (e.target.closest("[data-create-close]")) {
+        e.preventDefault();
+        closeCreateSheet();
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !createSheet.hidden) closeCreateSheet();
+    });
+  }
+
+  // Account sheet (Profil / Ubah Password / Logout)
   if (accountBtn && accountSheet) {
     const openSheet = () => {
+      closeCreateSheet();
       accountSheet.hidden = false;
       accountBtn.setAttribute("aria-expanded", "true");
       accountBtn.classList.add("active", "pulse");
       document.body.classList.add("account-sheet-open");
     };
 
-    const closeSheet = () => {
-      accountSheet.hidden = true;
-      accountBtn.setAttribute("aria-expanded", "false");
-      document.body.classList.remove("account-sheet-open");
-      if (!window.location.pathname.startsWith("/account")) {
-        accountBtn.classList.remove("active");
-      }
-    };
-
     accountBtn.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (accountSheet.hidden) openSheet();
-      else closeSheet();
+      else closeAccountSheet();
     });
 
     accountSheet.addEventListener("click", (e) => {
       if (e.target.closest("[data-account-close]")) {
         e.preventDefault();
-        closeSheet();
+        closeAccountSheet();
       }
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !accountSheet.hidden) closeSheet();
+      if (e.key === "Escape" && !accountSheet.hidden) closeAccountSheet();
     });
   }
 
@@ -225,5 +336,15 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") closeMenu();
     });
+  });
+
+  document.addEventListener("keydown", (e) => {
+    const key = String(e.key || "").toLowerCase();
+    if (!(e.ctrlKey || e.metaKey) || key !== "k") return;
+    const input = document.getElementById("global-search");
+    if (!input) return;
+    e.preventDefault();
+    input.focus();
+    input.select?.();
   });
 })();

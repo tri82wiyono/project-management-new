@@ -36,10 +36,8 @@
         if (!input) return;
         const show = input.type === "password";
         input.type = show ? "text" : "password";
-        const eye = btn.querySelector(".ico-eye");
-        const eyeOff = btn.querySelector(".ico-eye-off");
-        if (eye) eye.hidden = show;
-        if (eyeOff) eyeOff.hidden = !show;
+        btn.classList.toggle("is-showing", show);
+        btn.setAttribute("aria-pressed", show ? "true" : "false");
         btn.setAttribute(
           "aria-label",
           show ? "Sembunyikan password" : "Tampilkan password"

@@ -11,7 +11,7 @@
   <noscript>
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet" />
   </noscript>
-  <link rel="stylesheet" href="/static/css/dashboard.css?v=49" />
+  <link rel="stylesheet" href="/static/css/dashboard.css?v=63" />
   {# Critical layout fallback — ensures no right-side clipping even if CSS cache is stale #}
   <style>
     html, body { margin: 0; width: 100%; }
@@ -56,6 +56,8 @@
       box-shadow: 0 4px 18px rgba(23, 48, 99, 0.05);
     }
     .mobile-nav { display: none; }
+    .sidebar-drawer-btn { display: none !important; }
+    .sidebar-backdrop { display: none; }
     @media (max-width: 1100px) {
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .dash-layout, .dash-pair { grid-template-columns: 1fr; }
@@ -66,7 +68,32 @@
     }
     @media (max-width: 768px) {
       .app-shell { flex-direction: column; }
-      .sidebar { display: none !important; }
+      .sidebar {
+        display: flex !important;
+        position: fixed !important;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: min(280px, 86vw) !important;
+        flex-basis: auto !important;
+        height: 100dvh !important;
+        max-height: none !important;
+        z-index: 1200 !important;
+        transform: translate3d(-110%, 0, 0);
+        visibility: hidden;
+        pointer-events: none;
+      }
+      html.sidebar-drawer-open .sidebar,
+      body.sidebar-drawer-open .sidebar {
+        transform: translate3d(0, 0, 0) !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
+      }
+      .app-shell.sidebar-collapsed .sidebar {
+        width: min(280px, 86vw) !important;
+        flex-basis: auto !important;
+      }
+      .sidebar-drawer-btn { display: inline-grid !important; }
       .main-content { padding: 0 12px 88px; }
       .mobile-nav { display: grid !important; }
     }
@@ -122,6 +149,8 @@
     </div>
   </div>
 
+  <div class="sidebar-backdrop" id="sidebar-backdrop" hidden aria-hidden="true"></div>
+
   {% block mobile_nav %}
     {% include "partials/mobile_nav.html" %}
   {% endblock %}
@@ -129,10 +158,10 @@
   {% include "partials/confirm_modal.html" %}
 
   <script src="/static/js/confirm.js?v=2" defer></script>
-  <script src="/static/js/shell.js?v=8" defer></script>
+  <script src="/static/js/shell.js?v=12" defer></script>
   {% if active_page != 'login' %}
     <script src="/static/js/session-watch.js?v=5" defer></script>
-    <script src="/static/js/notifications.js?v=6" defer></script>
+    <script src="/static/js/notifications.js?v=7" defer></script>
   {% endif %}
   {% block scripts %}{% endblock %}
 </body>

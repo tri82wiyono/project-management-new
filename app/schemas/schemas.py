@@ -240,6 +240,7 @@ class SprintOut(BaseModel):
     progress: float = 0.0
     sla_days_left: int | None = None
     sla_overdue: bool = False
+    team: list[UserOut] = []
     tasks: list[TaskOut] = []
 
 

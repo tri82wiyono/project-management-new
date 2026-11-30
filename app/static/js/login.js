@@ -1,4 +1,27 @@
 (() => {
+  const splashEl = document.getElementById("login-splash");
+
+  function runSplash() {
+    if (!splashEl) {
+      document.body.classList.remove("splash-active");
+      document.body.classList.add("splash-done");
+      return;
+    }
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const holdMs = reduced ? 160 : 1400;
+    const leaveMs = reduced ? 140 : 420;
+    window.setTimeout(() => {
+      splashEl.classList.add("is-leaving");
+      document.body.classList.add("splash-done");
+      document.body.classList.remove("splash-active");
+      window.setTimeout(() => {
+        splashEl.remove();
+      }, leaveMs);
+    }, holdMs);
+  }
+
+  runSplash();
+
   const emailEl = document.getElementById("login-email");
   const passwordEl = document.getElementById("login-password");
   const captchaIdEl = document.getElementById("captcha-id");
@@ -129,21 +152,34 @@
     if (!passwordEl) return;
     const show = passwordEl.type === "password";
     passwordEl.type = show ? "text" : "password";
-    const eye = btnTogglePassword.querySelector(".ico-eye");
-    const eyeOff = btnTogglePassword.querySelector(".ico-eye-off");
-    if (eye) eye.hidden = show;
-    if (eyeOff) eyeOff.hidden = !show;
+    btnTogglePassword.classList.toggle("is-showing", show);
+    btnTogglePassword.setAttribute("aria-pressed", show ? "true" : "false");
     btnTogglePassword.setAttribute(
       "aria-label",
       show ? "Sembunyikan password" : "Tampilkan password"
     );
   });
 
+  const rememberEl = document.getElementById("login-remember");
+  const btnForgot = document.getElementById("btn-forgot-password");
+
   try {
-    localStorage.removeItem("pm_login_email");
+    const remembered = localStorage.getItem("pm_login_email");
+    if (remembered && emailEl) {
+      emailEl.value = remembered;
+      if (rememberEl) rememberEl.checked = true;
+    }
   } catch {
     /* ignore */
   }
+
+  btnForgot?.addEventListener("click", () => {
+    setStatus(
+      statusEl,
+      "Reset password dikirim oleh admin melalui menu Users. Hubungi administrator jika lupa password.",
+      "err"
+    );
+  });
 
   // After first-login password setup from welcome email
   (() => {
@@ -169,6 +205,12 @@
 
     try {
       const email = emailEl.value.trim();
+      try {
+        if (rememberEl?.checked) localStorage.setItem("pm_login_email", email);
+        else localStorage.removeItem("pm_login_email");
+      } catch {
+        /* ignore */
+      }
       const res = await fetch("/api/auth/login", {
         method: "POST",
         credentials: "same-origin",

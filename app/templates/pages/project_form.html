@@ -8,18 +8,6 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" />
 {% endblock %}
 
-{% block header %}
-  <header class="topbar">
-    <div class="greeting">
-      <h1 id="form-page-title">{{ page_title }}</h1>
-      <p id="form-page-subtitle">{{ page_subtitle }}</p>
-    </div>
-    <div class="top-actions">
-      <a class="btn btn-ghost btn-sm" href="/projects">← Projects</a>
-      {% include "partials/user_menu.html" %}
-    </div>
-  </header>
-{% endblock %}
 
 {% block content %}
   <div

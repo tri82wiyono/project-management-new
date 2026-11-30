@@ -7,20 +7,6 @@
   <link rel="stylesheet" href="/static/css/project-workspace.css?v=4" />
 {% endblock %}
 
-{% block header %}
-  <header class="topbar">
-    <div class="greeting">
-      <h1 id="detail-page-title">Project Workspace</h1>
-      <p id="detail-page-subtitle">Ruang kolaborasi, monitoring, dan diskusi project.</p>
-    </div>
-    <div class="top-actions">
-      <a class="btn btn-ghost btn-sm" href="/projects">← Projects</a>
-      <button type="button" class="btn btn-ghost btn-sm" id="btn-edit-project" hidden>Edit</button>
-      <a class="btn btn-primary btn-sm" id="btn-open-tasks" href="/tasks">Tasks</a>
-      {% include "partials/user_menu.html" %}
-    </div>
-  </header>
-{% endblock %}
 
 {% block content %}
   <div

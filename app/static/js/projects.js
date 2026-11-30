@@ -67,7 +67,15 @@ const state = {
   workspace: null,
   workspaceKind: null, // bidang | all | division | unassigned
   workspaceIsAdmin: false,
-  workspaceSummary: { total: 0, bidang: 0, division: 0, unassigned: 0 },
+  workspaceSummary: {
+    total: 0,
+    bidang: 0,
+    division: 0,
+    unassigned: 0,
+    planning: 0,
+    in_progress: 0,
+    completed: 0,
+  },
   usersLoaded: false,
   orgOptionsLoaded: false,
 };
@@ -109,6 +117,8 @@ const els = {
   workspacePicker: document.getElementById("workspace-picker"),
   workspaceGrid: document.getElementById("workspace-grid"),
   workspacePickerSub: document.getElementById("workspace-picker-subtitle"),
+  workspaceHeroStats: document.getElementById("workspace-hero-stats"),
+  workspaceSectionCount: document.getElementById("workspace-section-count"),
   listView: document.getElementById("projects-list-view"),
   workspaceCrumb: document.getElementById("workspace-crumb"),
   workspaceCrumbName: document.getElementById("workspace-crumb-name"),
@@ -118,7 +128,60 @@ const els = {
   projectsHero: document.querySelector("#projects-list-view .projects-hero"),
 };
 
-const WORKSPACE_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20h18"/><path d="M6 20V9.5L12 5l6 4.5V20"/><path d="M10 20v-4h4v4"/></svg>`;
+const WS_TONES = ["tone-blue", "tone-orange", "tone-green", "tone-violet", "tone-cyan"];
+const WS_ART = [
+  `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect x="10" y="28" width="44" height="26" rx="4" fill="currentColor" opacity="0.18"/><path d="M16 28V20l16-10 16 10v8" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><rect x="28" y="36" width="8" height="18" rx="1.5" fill="currentColor"/></svg>`,
+  `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><circle cx="32" cy="30" r="16" fill="currentColor" opacity="0.16"/><path d="M20 44c4-8 20-8 24 0" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="32" cy="26" r="7" stroke="currentColor" stroke-width="2.2"/></svg>`,
+  `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect x="12" y="18" width="40" height="30" rx="6" fill="currentColor" opacity="0.16"/><path d="M20 38h24M20 30h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="44" cy="30" r="3" fill="currentColor"/></svg>`,
+  `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M12 40l10-18h20l10 18H12z" fill="currentColor" opacity="0.16"/><path d="M22 40V24m10 16V20m10 20V26" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+  `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect x="14" y="14" width="36" height="36" rx="10" fill="currentColor" opacity="0.16"/><path d="M24 32h16M32 24v16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+];
+
+function workspaceTone(index) {
+  return WS_TONES[index % WS_TONES.length];
+}
+
+function workspaceArt(index) {
+  return WS_ART[index % WS_ART.length];
+}
+
+function workspaceCardHtml({
+  kind,
+  id = null,
+  title,
+  subtitle,
+  count,
+  progress = 0,
+  toneIndex = 0,
+}) {
+  const tone = workspaceTone(toneIndex);
+  const pct = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
+  const idAttr = id != null ? ` data-workspace-id="${id}"` : "";
+  return `
+    <button type="button" class="workspace-card ${tone}" data-workspace-kind="${kind}"${idAttr}>
+      <div class="workspace-card-top">
+        <span class="workspace-card-star" aria-hidden="true">☆</span>
+        <span class="workspace-card-count">${Number(count || 0)} Project</span>
+      </div>
+      <div class="workspace-card-visual" style="color: var(--ws-accent)">${workspaceArt(toneIndex)}</div>
+      <div class="workspace-card-body">
+        <h3>${escapeHtml(title)}</h3>
+        <p>${escapeHtml(subtitle)}</p>
+      </div>
+      <div class="workspace-card-foot">
+        <div class="workspace-progress">
+          <div class="workspace-progress-meta">
+            <span>Progress</span>
+            <strong>${pct}%</strong>
+          </div>
+          <div class="workspace-progress-track">
+            <div class="workspace-progress-fill" style="width:${pct}%"></div>
+          </div>
+        </div>
+        <span class="workspace-go" aria-hidden="true">→</span>
+      </div>
+    </button>`;
+}
 
 function readWorkspaceFromUrl() {
   const params = new URLSearchParams(window.location.search);
@@ -981,70 +1044,119 @@ async function loadStats() {
   renderStats(stats);
 }
 
+function renderWorkspaceHeroStats() {
+  if (!els.workspaceHeroStats) return;
+  const s = state.workspaceSummary || {};
+  const total = Number(s.total || 0);
+  const inProgress = Number(s.in_progress || 0);
+  const completed = Number(s.completed || 0);
+  const review = Number(s.planning || 0);
+  els.workspaceHeroStats.innerHTML = `
+    <article class="ws-kpi">
+      <div class="ws-kpi-ico blue" aria-hidden="true">▣</div>
+      <div>
+        <span>Total Project</span>
+        <strong>${total}</strong>
+      </div>
+    </article>
+    <article class="ws-kpi">
+      <div class="ws-kpi-ico sky" aria-hidden="true">▶</div>
+      <div>
+        <span>On Progress</span>
+        <strong>${inProgress}</strong>
+      </div>
+    </article>
+    <article class="ws-kpi">
+      <div class="ws-kpi-ico green" aria-hidden="true">✓</div>
+      <div>
+        <span>Selesai</span>
+        <strong>${completed}</strong>
+      </div>
+    </article>
+    <article class="ws-kpi">
+      <div class="ws-kpi-ico amber" aria-hidden="true">!</div>
+      <div>
+        <span>Review</span>
+        <strong>${review}</strong>
+      </div>
+    </article>`;
+}
+
 function renderWorkspacePicker() {
   if (!els.workspaceGrid) return;
   const summary = state.workspaceSummary || {};
-  const adminCards = state.workspaceIsAdmin
-    ? `
-    <button type="button" class="workspace-card workspace-card-all" data-workspace-kind="all">
-      <div class="workspace-card-top">
-        <span class="workspace-card-icon">${WORKSPACE_ICON}</span>
-        <span class="workspace-card-count">${Number(summary.total || 0)} project</span>
-      </div>
-      <h3>Semua Project</h3>
-      <p>Total seluruh project di aplikasi</p>
-    </button>
-    ${
-      Number(summary.division || 0) > 0
-        ? `<button type="button" class="workspace-card workspace-card-division" data-workspace-kind="division">
-      <div class="workspace-card-top">
-        <span class="workspace-card-icon">${WORKSPACE_ICON}</span>
-        <span class="workspace-card-count">${Number(summary.division || 0)} project</span>
-      </div>
-      <h3>Level Divisi</h3>
-      <p>Belum dikaitkan ke Bidang spesifik</p>
-    </button>`
-        : ""
-    }
-    ${
-      Number(summary.unassigned || 0) > 0
-        ? `<button type="button" class="workspace-card workspace-card-unassigned" data-workspace-kind="unassigned">
-      <div class="workspace-card-top">
-        <span class="workspace-card-icon">${WORKSPACE_ICON}</span>
-        <span class="workspace-card-count">${Number(summary.unassigned || 0)} project</span>
-      </div>
-      <h3>Belum diklasifikasi</h3>
-      <p>Perlu ditetapkan kepemilikannya</p>
-    </button>`
-        : ""
-    }`
-    : "";
+  renderWorkspaceHeroStats();
 
-  if (!state.workspaces.length && !adminCards) {
+  const cards = [];
+  let toneIndex = 0;
+
+  if (state.workspaceIsAdmin) {
+    cards.push(
+      workspaceCardHtml({
+        kind: "all",
+        title: "Semua Project",
+        subtitle: "Total seluruh project di aplikasi",
+        count: summary.total || 0,
+        progress:
+          Number(summary.total || 0) > 0
+            ? (Number(summary.completed || 0) / Number(summary.total || 1)) * 100
+            : 0,
+        toneIndex: toneIndex++,
+      })
+    );
+    if (Number(summary.division || 0) > 0) {
+      cards.push(
+        workspaceCardHtml({
+          kind: "division",
+          title: "Level Divisi",
+          subtitle: "Belum dikaitkan ke Bidang spesifik",
+          count: summary.division || 0,
+          progress: 55,
+          toneIndex: toneIndex++,
+        })
+      );
+    }
+    if (Number(summary.unassigned || 0) > 0) {
+      cards.push(
+        workspaceCardHtml({
+          kind: "unassigned",
+          title: "Belum diklasifikasi",
+          subtitle: "Perlu ditetapkan kepemilikannya",
+          count: summary.unassigned || 0,
+          progress: 20,
+          toneIndex: toneIndex++,
+        })
+      );
+    }
+  }
+
+  state.workspaces.forEach((ws) => {
+    cards.push(
+      workspaceCardHtml({
+        kind: "bidang",
+        id: ws.id,
+        title: ws.label || ws.name,
+        subtitle: ws.leader_name
+          ? `PIC Bidang: ${ws.leader_name}`
+          : "Belum ada pemimpin Bidang",
+        count: ws.project_count || 0,
+        progress: ws.progress_avg || 0,
+        toneIndex: toneIndex++,
+      })
+    );
+  });
+
+  if (els.workspaceSectionCount) {
+    els.workspaceSectionCount.textContent = `${cards.length} workspace`;
+  }
+
+  if (!cards.length) {
     els.workspaceGrid.innerHTML =
       `<div class="workspace-empty">Belum ada Bidang aktif di Divisi Anda.</div>`;
     return;
   }
 
-  const bidangCards = state.workspaces
-    .map(
-      (ws) => `
-    <button type="button" class="workspace-card" data-workspace-kind="bidang" data-workspace-id="${ws.id}">
-      <div class="workspace-card-top">
-        <span class="workspace-card-icon">${WORKSPACE_ICON}</span>
-        <span class="workspace-card-count">${Number(ws.project_count || 0)} project</span>
-      </div>
-      <h3>${escapeHtml(ws.label || ws.name)}</h3>
-      <p>${
-        ws.leader_name
-          ? `PIC Bidang: ${escapeHtml(ws.leader_name)}`
-          : "Belum ada pemimpin Bidang"
-      }</p>
-    </button>`
-    )
-    .join("");
-
-  els.workspaceGrid.innerHTML = `${adminCards}${bidangCards}`;
+  els.workspaceGrid.innerHTML = cards.join("");
 }
 
 function syncWorkspaceView() {
@@ -1108,13 +1220,29 @@ async function loadWorkspaces() {
     state.workspaces = Array.isArray(data.items) ? data.items : [];
     state.workspaceDivision = data.division || null;
     state.workspaceIsAdmin = Boolean(data.is_admin);
-    state.workspaceSummary = data.summary || { total: 0, bidang: 0, division: 0, unassigned: 0 };
+    state.workspaceSummary = data.summary || {
+      total: 0,
+      bidang: 0,
+      division: 0,
+      unassigned: 0,
+      planning: 0,
+      in_progress: 0,
+      completed: 0,
+    };
   } catch {
     state.workspacesEnabled = false;
     state.workspaces = [];
     state.workspaceDivision = null;
     state.workspaceIsAdmin = false;
-    state.workspaceSummary = { total: 0, bidang: 0, division: 0, unassigned: 0 };
+    state.workspaceSummary = {
+      total: 0,
+      bidang: 0,
+      division: 0,
+      unassigned: 0,
+      planning: 0,
+      in_progress: 0,
+      completed: 0,
+    };
   }
 
   const fromUrl = readWorkspaceFromUrl();
@@ -1534,8 +1662,9 @@ function wireEvents() {
     exitWorkspace();
   });
 
-  const globalSearch = document.getElementById("search-input");
+  const globalSearch = document.getElementById("global-search") || document.getElementById("search-input");
   globalSearch?.addEventListener("input", () => {
+    if (!els.search) return;
     els.search.value = globalSearch.value;
     els.search.dispatchEvent(new Event("input"));
   });

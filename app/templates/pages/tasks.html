@@ -3,57 +3,255 @@
 {% block title %}Tasks · {{ app_name }}{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="/static/css/projects.css?v=32" />
-  <link rel="stylesheet" href="/static/css/tasks.css?v=24" />
+  <link rel="stylesheet" href="/static/css/projects.css?v=35" />
+  <link rel="stylesheet" href="/static/css/tasks.css?v=28" />
+  <style>
+    .tasks-page { width: min(1200px, 100%); display: grid; gap: 16px; }
+    .tk-hero-panel {
+      display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 12px; align-items: stretch;
+      padding: 16px 18px; border-radius: 20px; border: 1px solid rgba(228, 236, 248, 0.95);
+      background:
+        radial-gradient(420px 160px at 100% 0%, rgba(91, 140, 255, 0.1), transparent 55%),
+        linear-gradient(180deg, rgba(255,255,255,0.96) 0%, #f5f9ff 100%);
+      box-shadow: 0 12px 32px rgba(23, 48, 99, 0.06);
+      backdrop-filter: blur(8px);
+    }
+    .tk-hero-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+    .tk-kpi {
+      display: flex; align-items: center; gap: 12px; padding: 14px 14px; border-radius: 16px;
+      background: rgba(255,255,255,0.92); border: 1px solid #e8eef8;
+      box-shadow: 0 4px 14px rgba(23, 48, 99, 0.04);
+      font: inherit; color: inherit; text-align: left; cursor: pointer; min-width: 0;
+    }
+    .tk-kpi-ico {
+      width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center;
+      flex: 0 0 auto;
+    }
+    .tk-kpi-ico svg { width: 18px; height: 18px; display: block; }
+    .tk-kpi-ico.blue { background: #e8f0ff; color: #1f5fd6; }
+    .tk-kpi-ico.green { background: #e8f8ee; color: #16a34a; }
+    .tk-kpi-ico.sky { background: #e0f2fe; color: #0284c7; }
+    .tk-kpi-ico.amber { background: #fff4e6; color: #ea580c; }
+    .tk-kpi-ico.mint { background: #ecfdf5; color: #059669; }
+    .tk-kpi span span { display: block; color: #7b879c; font-size: 0.7rem; font-weight: 650; }
+    .tk-kpi strong { display: block; margin-top: 3px; font-size: 1.28rem; font-weight: 750; letter-spacing: -0.02em; color: #0f172a; }
+    .tk-hero-art { display: grid; place-items: end center; align-self: end; }
+    .tk-task-illu { width: 180px !important; max-width: 100% !important; height: auto !important; display: block; filter: drop-shadow(0 10px 16px rgba(31,95,214,.14)); }
+    .tk-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+    .tk-filter {
+      display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto;
+      column-gap: 8px; align-items: center; min-width: 148px; min-height: 36px;
+      padding: 7px 12px; border-radius: 14px; border: 1px solid #e2e8f0; background: #fff;
+      box-shadow: 0 2px 8px rgba(23, 48, 99, 0.03); position: relative;
+    }
+    .tk-filter-ico { grid-row: 1 / span 2; color: #64748b; display: grid; place-items: center; }
+    .tk-filter-ico svg { width: 16px; height: 16px; }
+    .tk-filter-label { grid-column: 2; color: #94a3b8; font-size: 0.62rem; font-weight: 700; line-height: 1.1; }
+    .tk-filter select {
+      grid-column: 2; border: 0; outline: 0; background: transparent; font: inherit;
+      font-size: 0.8rem; font-weight: 700; color: #0f172a; max-width: 140px;
+      appearance: none; padding-right: 4px; cursor: pointer;
+    }
+    .tk-filter-caret { grid-row: 1 / span 2; color: #94a3b8; font-size: 0.7rem; pointer-events: none; }
+    .tk-btn-reset {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 36px; height: 36px; padding: 0 14px;
+      border-radius: 10px; border: 1px solid #e2e8f0; background: #fff;
+      font: inherit; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer;
+    }
+    .tk-btn-reset svg { width: 14px; height: 14px; }
+    .tk-btn-create {
+      margin-left: auto; border: 0 !important;
+      background: linear-gradient(180deg, #ff8f2a, #ff7a00) !important;
+      color: #fff !important; border-radius: 10px !important; min-height: 36px; height: 36px; padding: 0 14px !important;
+      font-size: 12px !important; font-weight: 650 !important;
+      box-shadow: 0 10px 22px rgba(255, 122, 0, 0.3) !important; white-space: nowrap;
+    }
+    .tk-table-panel {
+      background: #fff; border: 1px solid #e8eef8; border-radius: 20px;
+      box-shadow: 0 12px 30px rgba(23, 48, 99, 0.05); overflow: hidden;
+    }
+    .tk-table-scroll { overflow-x: auto; }
+    .tk-table { width: 100%; border-collapse: collapse; min-width: 980px; }
+    .tk-table th {
+      text-align: left; padding: 14px 16px; color: #94a3b8; font-size: 0.66rem;
+      font-weight: 750; letter-spacing: 0.03em; text-transform: uppercase; border-bottom: 1px solid #eef2f7;
+      background: #fbfcfe;
+    }
+    .tk-table td { padding: 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; font-size: 0.82rem; }
+    .tk-table tbody tr:hover td { background: #f8fbff; }
+    .tk-table tr:last-child td { border-bottom: 0; }
+    .tk-table-foot {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 12px 16px; border-top: 1px solid #eef2f7; background: #fbfcfe;
+    }
+    .tk-check {
+      width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid #cbd5e1;
+      appearance: none; background: #fff; cursor: pointer; display: grid; place-items: center;
+    }
+    .tk-check:checked { background: #1f5fd6; border-color: #1f5fd6; }
+    .tk-kanban-link {
+      border: 0; background: transparent; color: #1f5fd6; font: inherit; font-size: 0.72rem;
+      font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+    }
+    @media (max-width: 980px) {
+      .tk-hero-panel { grid-template-columns: 1fr; }
+      .tk-hero-art { display: none; }
+      .tk-hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tk-btn-create { margin-left: 0; width: 100%; }
+    }
+  </style>
 {% endblock %}
 
-{% block header %}
-  <header class="topbar">
-    <div class="greeting">
-      <h1>Tasks</h1>
-      <p id="tasks-subtitle">Kelola task dengan Kanban board</p>
-    </div>
-    <div class="top-actions">
-      <a class="btn btn-ghost btn-sm" href="/projects">← Projects</a>
-      <button type="button" class="btn btn-primary btn-sm" id="btn-new-task">+ New Task</button>
-      {% include "partials/user_menu.html" %}
-    </div>
-  </header>
-{% endblock %}
 
 {% block content %}
   <div class="tasks-page" id="tasks-page">
-    <section class="tasks-hero">
-      <div>
-        <h2 class="tasks-title">Tasks Board</h2>
-        <p class="tasks-desc">Tambah task, geser antar kolom (To Do → Done), dan ubah detail. Perubahan langsung masuk database & tampil di dashboard.</p>
+    <section class="tk-hero-panel" aria-label="Ringkasan task">
+      <div class="tk-hero-stats" id="tasks-stats" aria-label="Statistik task">
+        <button type="button" class="tk-kpi" data-kpi-status="" disabled>
+          <span class="tk-kpi-ico blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M8 7h11M8 12h11M8 17h8M5 7h.01M5 12h.01M5 17h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span>
+          <span><span>Total Task</span><strong id="kpi-task-total">0</strong></span>
+        </button>
+        <button type="button" class="tk-kpi" data-kpi-status="todo" disabled>
+          <span class="tk-kpi-ico green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.9"/><path d="M10.2 8.9v6.2L16 12l-5.8-3.1z" fill="currentColor"/></svg></span>
+          <span><span>To Do</span><strong id="kpi-task-todo">0</strong></span>
+        </button>
+        <button type="button" class="tk-kpi" data-kpi-status="in_progress" disabled>
+          <span class="tk-kpi-ico sky" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.9"/></svg></span>
+          <span><span>In Progress</span><strong id="kpi-task-progress">0</strong></span>
+        </button>
+        <button type="button" class="tk-kpi" data-kpi-status="review" disabled>
+          <span class="tk-kpi-ico amber" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M19.2 12a7.2 7.2 0 0 1-12.1 5.2M4.8 12A7.2 7.2 0 0 1 16.9 6.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M16.2 3.8v3.6h3.6M7.8 20.2v-3.6H4.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span><span>Review</span><strong id="kpi-task-review">0</strong></span>
+        </button>
+        <button type="button" class="tk-kpi" data-kpi-status="done" disabled>
+          <span class="tk-kpi-ico mint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.9"/><path d="M8.2 12.2l2.4 2.4 5.2-5.3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span><span>Done</span><strong id="kpi-task-done">0</strong></span>
+        </button>
+      </div>
+      <div class="tk-hero-art" aria-hidden="true">
+        <svg class="tk-task-illu" width="180" height="148" viewBox="0 0 220 180" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">
+          <ellipse cx="110" cy="166" rx="72" ry="8" fill="#dbe7ff" opacity="0.9"/>
+          <path d="M18 150c28-20 54-12 78-24s48-24 86-8" stroke="#f59e0b" stroke-width="11" stroke-linecap="round" opacity="0.42"/>
+          <path d="M32 156c24-14 48-8 70-18s42-18 76-6" stroke="#3b82f6" stroke-width="9" stroke-linecap="round" opacity="0.34"/>
+          <rect x="54" y="26" width="112" height="124" rx="16" fill="#fff" stroke="#d7e3f7" stroke-width="2"/>
+          <rect x="70" y="16" width="80" height="20" rx="7" fill="#1f5fd6"/>
+          <path d="M78 26h64" stroke="#93c5fd" stroke-width="3" stroke-linecap="round"/>
+          <rect x="72" y="56" width="18" height="18" rx="4" fill="#e8f0ff"/>
+          <path d="M76.5 65l3 3 6.5-7" stroke="#1f5fd6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="98" y="59" width="48" height="8" rx="3" fill="#e8f0ff"/>
+          <rect x="72" y="84" width="18" height="18" rx="4" fill="#fff4e6"/>
+          <path d="M76.5 93l3 3 6.5-7" stroke="#ea580c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="98" y="87" width="56" height="8" rx="3" fill="#fff4e6"/>
+          <rect x="72" y="112" width="18" height="18" rx="4" fill="#ecfdf5"/>
+          <path d="M76.5 121l3 3 6.5-7" stroke="#16a34a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="98" y="115" width="40" height="8" rx="3" fill="#ecfdf5"/>
+          <circle cx="168" cy="52" r="26" fill="#fff7ed" stroke="#f59e0b" stroke-width="3.5"/>
+          <circle cx="168" cy="52" r="16" fill="#fff" stroke="#fb923c" stroke-width="2.2"/>
+          <circle cx="168" cy="52" r="4" fill="#ea580c"/>
+          <path d="M168 36v16" stroke="#ea580c" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M154 66l9-7" stroke="#f59e0b" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
       </div>
     </section>
 
-    <section class="tasks-stats" id="tasks-stats" aria-label="Task statistics"></section>
-
-    <section class="tasks-toolbar">
-      <div class="tasks-project-info" id="tasks-project-info">
-        <span class="muted">Loading...</span>
-      </div>
-      <div class="tasks-toolbar-right">
-        <label class="tasks-search">
-          <span>⌕</span>
-          <input id="tasks-search" type="search" placeholder="Search tasks..." autocomplete="off" />
-        </label>
-        <select id="tasks-project-filter" aria-label="Filter by project">
-          <option value="">All Projects</option>
+    <section class="tk-toolbar" aria-label="Filter task">
+      <label class="tk-filter">
+        <span class="tk-filter-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H11l2 2h4.5A2.5 2.5 0 0 1 20 9.5v7A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
+        <span class="tk-filter-label">Project</span>
+        <select id="tasks-project-filter" aria-label="Filter project">
+          <option value="">Semua Project</option>
         </select>
+        <span class="tk-filter-caret" aria-hidden="true">▾</span>
+      </label>
+      <label class="tk-filter">
+        <span class="tk-filter-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 4 7.5 12 12l8-4.5L12 3zm-8 9 8 4.5 8-4.5M4 16.5 12 21l8-4.5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
+        <span class="tk-filter-label">Sprint</span>
+        <select id="tasks-sprint-filter" aria-label="Filter sprint">
+          <option value="">Semua Sprint</option>
+        </select>
+        <span class="tk-filter-caret" aria-hidden="true">▾</span>
+      </label>
+      <label class="tk-filter">
+        <span class="tk-filter-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="9" cy="9" r="3.2" stroke="currentColor" stroke-width="1.8"/><circle cx="16.2" cy="10.2" r="2.4" stroke="currentColor" stroke-width="1.8"/><path d="M3.8 18.5c.8-2.4 2.8-3.7 5.2-3.7s4.4 1.3 5.2 3.7M14.2 14.8c1.5-.3 2.9.2 3.9 1.4.7.8 1.1 1.8 1.2 2.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+        <span class="tk-filter-label">Assignee</span>
+        <select id="tasks-assignee-filter" aria-label="Filter assignee">
+          <option value="">Semua Anggota</option>
+        </select>
+        <span class="tk-filter-caret" aria-hidden="true">▾</span>
+      </label>
+      <label class="tk-filter">
+        <span class="tk-filter-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12h3l2-6 3 12 2-6h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="tk-filter-label">Status</span>
+        <select id="tasks-status-filter" aria-label="Filter status">
+          <option value="">Semua Status</option>
+          <option value="todo">To Do</option>
+          <option value="in_progress">In Progress</option>
+          <option value="review">Review</option>
+          <option value="done">Done</option>
+        </select>
+        <span class="tk-filter-caret" aria-hidden="true">▾</span>
+      </label>
+      <label class="tk-filter">
+        <span class="tk-filter-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M6 4h12v3.2L13.8 12 18 16.8V20H6v-3.2L10.2 12 6 7.2V4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
+        <span class="tk-filter-label">Prioritas</span>
+        <select id="tasks-priority-filter" aria-label="Filter prioritas">
+          <option value="">Semua Prioritas</option>
+          <option value="high">Tinggi</option>
+          <option value="medium">Sedang</option>
+          <option value="low">Rendah</option>
+        </select>
+        <span class="tk-filter-caret" aria-hidden="true">▾</span>
+      </label>
+      <button type="button" class="tk-btn-reset" id="btn-reset-filters" title="Reset filter">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19.2 12a7.2 7.2 0 0 1-12.1 5.2M4.8 12A7.2 7.2 0 0 1 16.9 6.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M16.2 3.8v3.6h3.6M7.8 20.2v-3.6H4.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Reset
+      </button>
+      <button type="button" class="btn tk-btn-create" id="btn-new-task">+ Buat Task</button>
+    </section>
+
+    <section class="tk-table-panel" id="tasks-table-view" aria-label="Daftar task">
+      <div class="tk-table-scroll">
+        <table class="tk-table">
+          <thead>
+            <tr>
+              <th style="width:40px"><span class="sr-only">Pilih</span></th>
+              <th>Nama Task</th>
+              <th>Project</th>
+              <th>Sprint</th>
+              <th>Assignee</th>
+              <th>Prioritas</th>
+              <th>Status</th>
+              <th>Due Date</th>
+              <th style="width:56px">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tasks-table-body">
+            <tr><td colspan="9" class="tk-empty-cell">Memuat task…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="tk-table-foot">
+        <p id="tasks-page-meta">Menampilkan 0 task</p>
+        <div style="display:inline-flex;align-items:center;gap:14px">
+          <button type="button" class="tk-kanban-link" id="btn-view-kanban">Buka Kanban</button>
+          <nav class="tk-pager" id="tasks-pager" aria-label="Pagination"></nav>
+        </div>
       </div>
     </section>
 
-    <section class="panel kanban-panel tasks-kanban-panel">
+    <section class="panel kanban-panel tasks-kanban-panel" id="tasks-kanban-view" hidden>
       <div class="panel-head">
         <h2>Kanban</h2>
-        <span class="muted" id="tasks-count">0 tasks</span>
+        <div style="display:inline-flex;align-items:center;gap:12px">
+          <span class="muted" id="tasks-count">0 tasks</span>
+          <button type="button" class="tk-kanban-link" id="btn-view-table">← Kembali ke Tabel</button>
+        </div>
       </div>
       <div id="kanban-board" class="kanban-board"></div>
     </section>
+
+    <p id="tasks-project-info" class="sr-only" hidden></p>
+    <input id="tasks-search" type="search" hidden tabindex="-1" aria-hidden="true" />
   </div>
 
   <div class="modal-backdrop" id="task-modal" hidden>
@@ -213,5 +411,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/tasks.js?v=26" defer></script>
+  <script src="/static/js/tasks.js?v=28" defer></script>
 {% endblock %}

@@ -3,25 +3,9 @@
 {% block title %}Projects · {{ app_name }}{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="/static/css/projects.css?v=32" />
+  <link rel="stylesheet" href="/static/css/projects.css?v=35" />
 {% endblock %}
 
-{% block header %}
-  <header class="topbar">
-    <div class="greeting">
-      <h1>Projects</h1>
-      <p id="projects-page-subtitle">Kelola dan pantau project.</p>
-    </div>
-    <div class="top-actions">
-      <label class="search">
-        <span>⌕</span>
-        <input id="search-input" type="search" placeholder="{{ search_placeholder }}" autocomplete="off" />
-      </label>
-      <button class="icon-btn" type="button" aria-label="Notifications">●</button>
-      {% include "partials/user_menu.html" %}
-    </div>
-  </header>
-{% endblock %}
 
 {% block content %}
   <div
@@ -30,12 +14,38 @@
     data-can-delete="{% if current_user.role and current_user.role|lower in ['admin', 'administrator'] %}1{% else %}0{% endif %}"
   >
     <section class="workspace-picker" id="workspace-picker" hidden>
-      <div class="projects-hero">
-        <div>
+      <section class="ws-hero-panel" aria-label="Ringkasan workspace">
+        <div class="ws-hero-copy">
           <h2 class="projects-title">Pilih Workspace</h2>
           <p class="projects-subtitle" id="workspace-picker-subtitle">Bidang di Divisi Anda</p>
+          <div class="ws-hero-stats" id="workspace-hero-stats" aria-label="Statistik project"></div>
         </div>
+        <div class="ws-hero-art" aria-hidden="true">
+          <svg class="ws-bank-illu" viewBox="0 0 220 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <ellipse cx="110" cy="142" rx="78" ry="10" fill="#dbe7ff" opacity="0.8"/>
+            <path d="M36 118h148v18H36z" fill="#1f5fd6"/>
+            <path d="M44 100h132v18H44z" fill="#3b78e8"/>
+            <path d="M52 58h116v42H52z" fill="#5b8cff"/>
+            <path d="M40 58h140L110 28 40 58z" fill="#f0b429"/>
+            <rect x="70" y="70" width="14" height="18" rx="2" fill="#fff" opacity="0.9"/>
+            <rect x="103" y="70" width="14" height="18" rx="2" fill="#fff" opacity="0.9"/>
+            <rect x="136" y="70" width="14" height="18" rx="2" fill="#fff" opacity="0.9"/>
+            <rect x="98" y="100" width="24" height="36" rx="3" fill="#123a8c"/>
+            <circle cx="168" cy="46" r="10" fill="#fbbf24"/>
+            <path d="M18 128c22-18 46-10 68-18s44-22 72-8" stroke="#f59e0b" stroke-width="6" stroke-linecap="round" opacity="0.55"/>
+          </svg>
+        </div>
+      </section>
+
+      <div class="ws-section-head">
+        <nav class="ws-tabs" id="workspace-tabs" aria-label="Filter workspace">
+          <button type="button" class="ws-tab is-active" data-ws-tab="all">Semua Workspace</button>
+          <button type="button" class="ws-tab" data-ws-tab="favorite" disabled title="Segera hadir">Favorit</button>
+          <button type="button" class="ws-tab" data-ws-tab="recent" disabled title="Segera hadir">Terbaru</button>
+        </nav>
+        <span class="ws-section-count" id="workspace-section-count"></span>
       </div>
+
       <div class="workspace-grid" id="workspace-grid" aria-label="Daftar workspace Bidang"></div>
     </section>
 
@@ -113,5 +123,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/projects.js?v=39" defer></script>
+  <script src="/static/js/projects.js?v=40" defer></script>
 {% endblock %}

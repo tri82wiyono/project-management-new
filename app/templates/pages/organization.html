@@ -7,18 +7,6 @@
   <link rel="stylesheet" href="/static/css/organization.css?v=3" />
 {% endblock %}
 
-{% block header %}
-  <header class="topbar">
-    <div class="greeting">
-      <h1>Organization Management</h1>
-      <p>Kelola Divisi, Bidang, dan struktur organisasi {{ organization_name }}.</p>
-    </div>
-    <div class="top-actions">
-      <button class="icon-btn" type="button" aria-label="Notifications">●</button>
-      {% include "partials/user_menu.html" %}
-    </div>
-  </header>
-{% endblock %}
 
 {% block content %}
   <div class="users-page org-page" id="org-page">
