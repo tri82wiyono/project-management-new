@@ -316,12 +316,17 @@
   padding: 12px;
 }
 
+/* Author `display:flex` would otherwise override the HTML [hidden] UA rule. */
+.chat-drop-hint[hidden] {
+  display: none !important;
+}
+
 .chat-drop-hint strong {
-  font-size: 0.92rem;
+  font-size: var(--text-sm, 0.8125rem);
 }
 
 .chat-drop-hint span {
-  font-size: 0.78rem;
+  font-size: var(--text-xs, 0.6875rem);
   color: #3b82f6;
 }
 

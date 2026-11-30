@@ -330,8 +330,12 @@
   }
 
   function setFileDragActive(active) {
-    els.roomActive?.classList.toggle("is-file-drag", Boolean(active));
-    document.getElementById("chat-drop-hint")?.toggleAttribute("hidden", !active);
+    const on = Boolean(active);
+    els.roomActive?.classList.toggle("is-file-drag", on);
+    const hint = document.getElementById("chat-drop-hint");
+    if (!hint) return;
+    if (on) hint.removeAttribute("hidden");
+    else hint.setAttribute("hidden", "");
   }
 
   function renderComposer() {
@@ -890,9 +894,16 @@
       setFileDragActive(true);
     });
     target.addEventListener("dragleave", (e) => {
-      if (!hasFiles(e)) return;
+      if (!state.activeProjectId) return;
+      // relatedTarget can be null when leaving the window; still clear the overlay.
+      const leavingRoom =
+        !e.relatedTarget || !target.contains(/** @type {Node} */ (e.relatedTarget));
+      if (!leavingRoom && !hasFiles(e)) return;
       dragDepth = Math.max(0, dragDepth - 1);
-      if (dragDepth === 0) setFileDragActive(false);
+      if (dragDepth === 0 || leavingRoom) {
+        dragDepth = 0;
+        setFileDragActive(false);
+      }
     });
     target.addEventListener("drop", (e) => {
       if (!hasFiles(e) || !state.activeProjectId) return;
@@ -900,6 +911,15 @@
       dragDepth = 0;
       setFileDragActive(false);
       addPendingFiles(e.dataTransfer?.files);
+    });
+    // Escape / blur safety: never leave the drop overlay stuck open.
+    window.addEventListener("dragend", () => {
+      dragDepth = 0;
+      setFileDragActive(false);
+    });
+    window.addEventListener("blur", () => {
+      dragDepth = 0;
+      setFileDragActive(false);
     });
 
     // Prevent browser from opening the dropped file outside the chat room.

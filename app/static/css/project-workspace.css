@@ -813,16 +813,21 @@
 
 .pw-send-btn {
   border: 0;
-  background: #4f7cff;
-  color: #fff;
+  background: linear-gradient(180deg, #5b8cff, #1f5fd6);
+  color: #fff !important;
   border-radius: 8px;
   padding: 7px 12px;
-  font-size: 0.74rem;
+  min-height: 30px;
+  font-size: var(--text-xs, 0.6875rem);
   font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 4px 12px rgba(31, 95, 214, 0.2);
 }
 
-.pw-send-btn:hover { background: #3f6af0; }
+.pw-send-btn:hover {
+  background: linear-gradient(180deg, #4f7fff, #174ab0);
+  color: #fff !important;
+}
 .pw-send-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
