@@ -30,32 +30,6 @@
   max-width: 46rem;
 }
 
-.tk-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border: 0;
-  border-radius: 9px;
-  padding: 8px 12px;
-  background: linear-gradient(180deg, #5b8cff, #3f6ef5);
-  color: #fff;
-  font-size: 0.78rem;
-  font-weight: 650;
-  cursor: pointer;
-  box-shadow: 0 6px 14px rgba(63, 110, 245, 0.24);
-  white-space: nowrap;
-}
-
-.tk-btn-primary:hover {
-  background: linear-gradient(180deg, #4f7fff, #355fe6);
-}
-
-.tk-btn-primary span {
-  font-size: 1.05rem;
-  line-height: 1;
-  font-weight: 700;
-}
-
 .tk-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
