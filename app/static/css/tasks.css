@@ -1087,6 +1087,38 @@
 .tk-more-btn svg { width: 16px; height: 16px; display: block; }
 .tk-more-btn:hover { background: #f1f5f9; color: #1f5fd6; }
 
+.tk-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.tk-row-actions .icon-action {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #fff;
+  color: #516074;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+.tk-row-actions .icon-action svg {
+  width: 15px; height: 15px; display: block;
+}
+.tk-row-actions .icon-action:hover {
+  background: #f3f6ff;
+  border-color: #c9d7ff;
+  color: #3f6aef;
+}
+.tk-row-actions .icon-action.danger:hover {
+  background: #fff1f1;
+  border-color: #fecaca;
+  color: #dc2626;
+}
+
 .tk-empty-cell {
   text-align: center;
   padding: 40px 16px !important;

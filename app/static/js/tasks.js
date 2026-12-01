@@ -499,6 +499,8 @@ const ICO = {
   cal: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M8 3.5v3M16 3.5v3M3.5 10h17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`,
   folder: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H11l2 2h4.5A2.5 2.5 0 0 1 20 9.5v7A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`,
   more: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="6" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="18" r="1.5" fill="currentColor"/></svg>`,
+  edit: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20h4.5L19 9.5 14.5 5 4 15.5V20z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12.8 6.8l4.4 4.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`,
+  trash: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" stroke="currentColor" stroke-width="1.7"/><path d="M8 7l1 12a2 2 0 0 0 2 1.8h2a2 2 0 0 0 2-1.8L16 7" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`,
 };
 
 function priorityPill(priority) {
@@ -598,7 +600,10 @@ function renderTable() {
         <td>${statusCell(task.status)}</td>
         <td><span class="tk-due">${task.due_date ? `${ICO.cal}<span>${escapeHtml(formatDueShort(task.due_date))}</span>` : "—"}</span></td>
         <td>
-          <button type="button" class="tk-more-btn" data-action="more" data-task-id="${task.id}" title="Aksi" aria-label="Aksi">${ICO.more}</button>
+          <div class="tk-row-actions">
+            <button type="button" class="icon-action" data-action="edit" data-task-id="${task.id}" title="Edit task" aria-label="Edit task">${ICO.edit}</button>
+            <button type="button" class="icon-action danger" data-action="delete" data-task-id="${task.id}" title="Hapus task" aria-label="Hapus task">${ICO.trash}</button>
+          </div>
         </td>
       </tr>`;
     })
@@ -1284,22 +1289,18 @@ function wireAssigneeEvents() {
 function wireTableEvents() {
   els.tableBody?.addEventListener("click", (e) => {
     if (e.target.closest("input[type='checkbox']")) return;
-    const more = e.target.closest("[data-action='more']");
-    if (more) {
-      const task = findTask(more.dataset.taskId);
-      if (!task) return;
-      const choice = window.prompt(
-        `Aksi untuk “${task.title}”:\n1 = Edit\n2 = Hapus\n(kosongkan untuk batal)`,
-        "1"
-      );
-      if (choice === "1") openModal(task);
-      else if (choice === "2") deleteTask(task.id);
+    const deleteBtn = e.target.closest("[data-action='delete']");
+    if (deleteBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      deleteTask(deleteBtn.dataset.taskId);
       return;
     }
-    const btn = e.target.closest("[data-task-id]");
-    if (!btn) return;
-    const task = findTask(btn.dataset.taskId);
-    if (task) openModal(task);
+    const editBtn = e.target.closest("[data-action='edit']");
+    if (editBtn) {
+      const task = findTask(editBtn.dataset.taskId);
+      if (task) openModal(task);
+    }
   });
 
   els.pager?.addEventListener("click", (e) => {
