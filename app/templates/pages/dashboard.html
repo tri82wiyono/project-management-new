@@ -9,14 +9,41 @@
     .home-title h1 { margin: 0 0 4px; font-size: 16px; font-weight: 750; color: #0f1f3d; }
     .home-title p { margin: 0; color: #7a8699; font-size: 12px; }
     .home-kpi-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
-    .home-kpi { position: relative; display: block; background: #fff; border: 1px solid #e4ebf5; border-radius: 14px; padding: 12px 14px; box-shadow: 0 6px 18px rgba(23, 48, 99, 0.05); overflow: hidden; min-width: 0; color: inherit; text-decoration: none; transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+    .home-kpi {
+      --kpi-accent: #1f5fd6;
+      --kpi-soft: #e8f0ff;
+      --kpi-ink: #163a7a;
+      position: relative; display: block; background: #fff; border: 1px solid color-mix(in srgb, var(--kpi-accent) 18%, #e4ebf5);
+      border-radius: 14px; padding: 12px 14px 12px 14px; padding-right: 52px;
+      box-shadow: 0 6px 18px rgba(23, 48, 99, 0.05); overflow: hidden; min-width: 0;
+      color: inherit; text-decoration: none;
+      transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease, background-color .18s ease;
+    }
+    .home-kpi::before {
+      content: ""; position: absolute; right: -18px; top: -22px; bottom: -22px; width: 88px;
+      border-radius: 50%; background: var(--kpi-soft); opacity: .95; pointer-events: none;
+    }
+    .home-kpi::after { display: none !important; }
+    .home-kpi-icon {
+      position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+      width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center;
+      background: color-mix(in srgb, var(--kpi-accent) 16%, #fff); color: var(--kpi-accent);
+      z-index: 1; pointer-events: none;
+    }
+    .home-kpi-icon svg { width: 16px; height: 16px; display: block; }
     a.home-kpi { cursor: pointer; }
-    a.home-kpi:hover { border-color: #c9d7ef; box-shadow: 0 10px 22px rgba(23, 48, 99, 0.08); transform: translateY(-1px); }
-    a.home-kpi:focus-visible { outline: 2px solid rgba(31, 95, 214, 0.45); outline-offset: 2px; }
-    .home-kpi-label { display: block; color: #7b879c; font-size: 11px; font-weight: 650; margin-bottom: 4px; }
-    .home-kpi-value { display: block; font-size: 16px; font-weight: 800; color: #12233f; line-height: 1.15; }
-    .home-kpi-delta { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 11px; font-weight: 650; color: #16a34a; }
+    a.home-kpi:hover { border-color: color-mix(in srgb, var(--kpi-accent) 42%, #c9d7ef); box-shadow: 0 10px 22px rgba(23, 48, 99, 0.08); transform: translateY(-1px); background: color-mix(in srgb, var(--kpi-soft) 35%, #fff); }
+    a.home-kpi:focus-visible { outline: 2px solid color-mix(in srgb, var(--kpi-accent) 55%, transparent); outline-offset: 2px; }
+    .home-kpi-label { display: block; color: #7b879c; font-size: 11px; font-weight: 650; margin-bottom: 4px; position: relative; z-index: 1; }
+    .home-kpi-value { display: block; font-size: 16px; font-weight: 800; color: #12233f; line-height: 1.15; position: relative; z-index: 1; }
+    .home-kpi-delta { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 11px; font-weight: 650; color: #16a34a; position: relative; z-index: 1; }
     .home-kpi-delta.down { color: #dc2626; }
+    .home-kpi[data-kpi="projects"] { --kpi-accent: #1f5fd6; --kpi-soft: #dbe7ff; }
+    .home-kpi[data-kpi="sprints"] { --kpi-accent: #ea580c; --kpi-soft: #ffe6d4; }
+    .home-kpi[data-kpi="tasks"] { --kpi-accent: #059669; --kpi-soft: #d8f5e8; }
+    .home-kpi[data-kpi="tickets"] { --kpi-accent: #d97706; --kpi-soft: #ffefc8; }
+    .home-kpi[data-kpi="progress"] { --kpi-accent: #0891b2; --kpi-soft: #d7f4fb; }
+    .home-kpi[data-kpi="team"] { --kpi-accent: #e11d48; --kpi-soft: #ffe0e8; }
     .home-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
     .home-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; height: 36px; border-radius: 10px; border: 1px solid #c9d7ef; background: #fff; color: #1f5fd6; font-weight: 650; font-size: 12px; text-decoration: none; }
     .home-action.primary { background: #f97316; border-color: #f97316; color: #fff; }
@@ -101,21 +128,39 @@
 
     <section class="home-kpi-grid" id="home-kpi-grid" aria-label="KPI summary">
       <a class="home-kpi" href="/projects" data-kpi="projects" aria-label="Buka daftar project">
+        <span class="home-kpi-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h7l2 2h9v8a2 2 0 0 1-2 2H3z"/><path d="M3 7V5a2 2 0 0 1 2-2h4l2 2"/></svg>
+        </span>
         <span class="home-kpi-label">Total Projects</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span>
       </a>
       <a class="home-kpi" href="/sprints" data-kpi="sprints" aria-label="Buka daftar sprint">
+        <span class="home-kpi-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6"/><path d="M20 20v-6h-6"/><path d="M20 9A8 8 0 0 0 7.5 6.5L4 10"/><path d="M4 15a8 8 0 0 0 12.5 2.5L20 14"/></svg>
+        </span>
         <span class="home-kpi-label">Active Sprints</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span>
       </a>
       <a class="home-kpi" href="/tasks" data-kpi="tasks" aria-label="Buka daftar task">
+        <span class="home-kpi-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        </span>
         <span class="home-kpi-label">Total Tasks</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span>
       </a>
       <a class="home-kpi" href="/tickets" data-kpi="tickets" aria-label="Buka daftar ticket">
+        <span class="home-kpi-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-1.5 1.5M10.5 9.5 9 11"/><path d="M4 10.5 10.5 4l9.5 9.5L13.5 20 4 10.5z"/><path d="M13.5 20 20 13.5"/></svg>
+        </span>
         <span class="home-kpi-label">Open Tickets</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span>
       </a>
       <a class="home-kpi" href="/projects" data-kpi="progress" aria-label="Buka project untuk progress">
+        <span class="home-kpi-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+        </span>
         <span class="home-kpi-label">Avg Progress</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span>
       </a>
       <article class="home-kpi" data-kpi="team">
+        <span class="home-kpi-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </span>
         <span class="home-kpi-label">Active Team</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span>
       </article>
     </section>
