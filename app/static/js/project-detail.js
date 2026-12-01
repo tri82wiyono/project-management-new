@@ -479,11 +479,13 @@
     const related = state.tasks.slice(0, 10);
     const color = p.color || "#4F7CFF";
 
-    els.pageTitle.textContent = p.name;
-    els.pageSubtitle.textContent =
-      stripHtml(p.description) || "Collaborative Project Workspace";
-    els.btnEdit.hidden = false;
-    els.btnTasks.href = `/tasks?project_id=${p.id}`;
+    if (els.pageTitle) els.pageTitle.textContent = p.name;
+    if (els.pageSubtitle) {
+      els.pageSubtitle.textContent =
+        stripHtml(p.description) || "Collaborative Project Workspace";
+    }
+    if (els.btnEdit) els.btnEdit.hidden = false;
+    if (els.btnTasks) els.btnTasks.href = `/tasks?project_id=${p.id}`;
 
     els.root.innerHTML = `
       <div class="pw-workspace">
@@ -1116,6 +1118,11 @@
     });
 
     els.root?.addEventListener("click", (e) => {
+      if (e.target?.closest?.("#btn-edit-inline")) {
+        e.preventDefault();
+        if (state.projectId) window.location.href = `/projects/${state.projectId}/edit`;
+        return;
+      }
       if (e.target?.closest?.("#btn-open-invite")) {
         e.preventDefault();
         openInviteModal();
