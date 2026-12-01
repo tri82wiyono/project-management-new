@@ -518,6 +518,7 @@
   font-size: 0.78rem;
 }
 #project-status-filter,
+#project-year-filter,
 #project-owner-filter {
   flex: 0 0 auto;
   border: 1px solid var(--line);

@@ -3,7 +3,7 @@
 {% block title %}Projects · {{ app_name }}{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="/static/css/projects.css?v=35" />
+  <link rel="stylesheet" href="/static/css/projects.css?v=36" />
 {% endblock %}
 
 
@@ -87,6 +87,9 @@
           <option value="izin">Izin</option>
           <option value="release">Release</option>
         </select>
+        <select id="project-year-filter" aria-label="Filter tahun luncuran">
+          <option value="">Semua tahun</option>
+        </select>
         <select id="project-owner-filter" aria-label="Filter by ownership" hidden>
           <option value="">Semua kepemilikan</option>
           <option value="unassigned">Belum diklasifikasi</option>
@@ -123,5 +126,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/projects.js?v=40" defer></script>
+  <script src="/static/js/projects.js?v=41" defer></script>
 {% endblock %}

@@ -3,7 +3,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse, RedirectResponse
-from sqlalchemy import cast, func, or_, select
+from sqlalchemy import cast, extract, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, joinedload, selectinload
 
@@ -485,6 +485,7 @@ def project_stats(
     owner_division_id: int | None = Query(default=None),
     owner_bidang_id: int | None = Query(default=None),
     work_category: str | None = Query(default=None),
+    launch_year: int | None = Query(default=None, ge=2000, le=2100),
     db: Session = Depends(get_db),
     user: User = Depends(require_permission("projects.view")),
 ) -> ProjectStats:
@@ -506,6 +507,9 @@ def project_stats(
         if category not in known:
             raise HTTPException(status_code=400, detail="Klasifikasi project tidak valid")
         filters.append(cast(Project.work_categories, JSONB).contains([category]))
+    if launch_year is not None:
+        # Tahun luncuran = tahun target date (end_date)
+        filters.append(extract("year", Project.end_date) == launch_year)
     if q:
         like = f"%{q.strip()}%"
         filters.append(
@@ -550,6 +554,7 @@ def list_projects(
     owner_division_id: int | None = Query(default=None),
     owner_bidang_id: int | None = Query(default=None),
     work_category: str | None = Query(default=None),
+    launch_year: int | None = Query(default=None, ge=2000, le=2100),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -574,6 +579,9 @@ def list_projects(
             raise HTTPException(status_code=400, detail="Klasifikasi project tidak valid")
         # work_categories is a JSON array; match projects that include the selected value.
         filters.append(cast(Project.work_categories, JSONB).contains([category]))
+    if launch_year is not None:
+        # Tahun luncuran = tahun target date (end_date)
+        filters.append(extract("year", Project.end_date) == launch_year)
     if q:
         like = f"%{q.strip()}%"
         filters.append(

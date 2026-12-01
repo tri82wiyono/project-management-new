@@ -48,6 +48,7 @@ const state = {
   highlightIndex: -1,
   query: "",
   status: "",
+  launchYear: "",
   ownerType: "",
   workCategory: "",
   picSearch: "",
@@ -87,6 +88,7 @@ const els = {
   pagination: document.getElementById("projects-pagination"),
   search: document.getElementById("project-search"),
   filter: document.getElementById("project-status-filter"),
+  yearFilter: document.getElementById("project-year-filter"),
   ownerFilter: document.getElementById("project-owner-filter"),
   classTabs: document.getElementById("project-class-tabs"),
   ownerType: document.getElementById("field-owner-type"),
@@ -1024,6 +1026,7 @@ function statsQueryParams() {
   const params = new URLSearchParams();
   if (state.query) params.set("q", state.query);
   if (state.status) params.set("status", state.status);
+  if (state.launchYear) params.set("launch_year", state.launchYear);
   if (state.ownerType) params.set("owner_type", state.ownerType);
   if (state.workCategory) params.set("work_category", state.workCategory);
   if (state.workspaceKind === "bidang" && state.workspaceId) {
@@ -1035,6 +1038,21 @@ function statsQueryParams() {
     params.set("owner_type", "unassigned");
   }
   return params;
+}
+
+function populateYearFilter() {
+  if (!els.yearFilter) return;
+  const current = Number(els.yearFilter.value || state.launchYear || 0);
+  const now = new Date().getFullYear();
+  const years = [];
+  for (let y = now + 2; y >= now - 8; y -= 1) years.push(y);
+  els.yearFilter.innerHTML = `<option value="">Semua tahun</option>${
+    years.map((y) => `<option value="${y}">${y}</option>`).join("")
+  }`;
+  if (current && years.includes(current)) {
+    els.yearFilter.value = String(current);
+    state.launchYear = String(current);
+  }
 }
 
 async function loadStats() {
@@ -1318,9 +1336,11 @@ function exitWorkspace() {
   state.page = 1;
   state.query = "";
   state.status = "";
+  state.launchYear = "";
   state.workCategory = "";
   if (els.search) els.search.value = "";
   if (els.filter) els.filter.value = "";
+  if (els.yearFilter) els.yearFilter.value = "";
   syncClassTabs();
   setWorkspaceUrl({});
   syncWorkspaceView();
@@ -1347,6 +1367,7 @@ async function loadProjects() {
   const params = new URLSearchParams();
   if (state.query) params.set("q", state.query);
   if (state.status) params.set("status", state.status);
+  if (state.launchYear) params.set("launch_year", state.launchYear);
   if (state.ownerType) params.set("owner_type", state.ownerType);
   if (state.workCategory) params.set("work_category", state.workCategory);
   if (state.workspaceKind === "bidang" && state.workspaceId) {
@@ -1606,6 +1627,12 @@ function wireEvents() {
     await Promise.all([loadStats(), loadProjects()]);
   });
 
+  els.yearFilter?.addEventListener("change", async () => {
+    state.launchYear = els.yearFilter.value || "";
+    state.page = 1;
+    await Promise.all([loadStats(), loadProjects()]);
+  });
+
   els.classTabs?.addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-work-category]");
     if (!btn) return;
@@ -1694,6 +1721,7 @@ async function loadCurrentUser() {
 
 async function boot() {
   wireEvents();
+  populateYearFilter();
   try {
     await loadCurrentUser();
     await loadWorkspaces();
