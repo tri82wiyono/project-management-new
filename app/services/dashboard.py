@@ -128,26 +128,81 @@ def _contract_visibility_filter(db: Session, user: User | None):
 
 
 def list_contract_viewer_candidates(db: Session, division_id: int) -> list[dict]:
-    """User aktif yang penempatannya di divisi tersebut (via Bidang)."""
-    rows = db.execute(
+    """User aktif di divisi: penempatan (primary bidang) + pimpinan divisi/bidang."""
+    div_id = int(division_id)
+    by_id: dict[int, dict] = {}
+
+    placed = db.execute(
         select(User)
         .join(Bidang, Bidang.id == User.primary_bidang_id)
         .where(
-            Bidang.division_id == int(division_id),
+            Bidang.division_id == div_id,
             User.is_active.is_(True),
         )
         .order_by(User.name.asc())
     ).scalars().unique().all()
-    return [
-        {
+    for u in placed:
+        by_id[u.id] = {
             "id": u.id,
             "name": u.name,
             "email": u.email,
             "role": u.role,
             "avatar_url": u.avatar_url,
+            "is_division_leader": False,
+            "is_bidang_leader": False,
+            "labels": [],
         }
-        for u in rows
-    ]
+
+    division = db.get(Division, div_id)
+    if division and division.leader_user_id:
+        leader = db.get(User, int(division.leader_user_id))
+        if leader and leader.is_active:
+            row = by_id.get(leader.id)
+            if not row:
+                row = {
+                    "id": leader.id,
+                    "name": leader.name,
+                    "email": leader.email,
+                    "role": leader.role,
+                    "avatar_url": leader.avatar_url,
+                    "is_division_leader": True,
+                    "is_bidang_leader": False,
+                    "labels": [],
+                }
+                by_id[leader.id] = row
+            row["is_division_leader"] = True
+            if "Pimpinan Divisi" not in row["labels"]:
+                row["labels"].append("Pimpinan Divisi")
+
+    bidang_leaders = db.execute(
+        select(User)
+        .join(Bidang, Bidang.leader_user_id == User.id)
+        .where(
+            Bidang.division_id == div_id,
+            Bidang.is_active.is_(True),
+            User.is_active.is_(True),
+        )
+        .order_by(User.name.asc())
+    ).scalars().unique().all()
+    for u in bidang_leaders:
+        row = by_id.get(u.id)
+        if not row:
+            row = {
+                "id": u.id,
+                "name": u.name,
+                "email": u.email,
+                "role": u.role,
+                "avatar_url": u.avatar_url,
+                "is_division_leader": False,
+                "is_bidang_leader": True,
+                "labels": [],
+            }
+            by_id[u.id] = row
+        row["is_bidang_leader"] = True
+        if "Pimpinan Bidang" not in row["labels"]:
+            row["labels"].append("Pimpinan Bidang")
+
+    return sorted(by_id.values(), key=lambda r: (r["name"] or "").lower())
 
 
 def get_contract_viewers(db: Session, division_id: int) -> list[dict]:

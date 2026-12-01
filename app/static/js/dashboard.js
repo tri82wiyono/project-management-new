@@ -499,12 +499,16 @@ async function loadContractViewerEditor(divisionId) {
     host.innerHTML = candidates
       .map((u) => {
         const checked = selected.has(Number(u.id)) ? "checked" : "";
+        const labels = Array.isArray(u.labels) ? u.labels.filter(Boolean) : [];
+        const labelText = labels.length
+          ? ` · ${labels.map((l) => escapeHtml(l)).join(", ")}`
+          : "";
         return `
         <label class="home-contract-viewer-item">
           <input type="checkbox" value="${u.id}" ${checked} />
           <span>
             <strong>${escapeHtml(u.name)}</strong>
-            <small>${escapeHtml(u.email || "")}${u.role ? ` · ${escapeHtml(u.role)}` : ""}</small>
+            <small>${escapeHtml(u.email || "")}${u.role ? ` · ${escapeHtml(u.role)}` : ""}${labelText}</small>
           </span>
         </label>`;
       })
