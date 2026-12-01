@@ -209,7 +209,7 @@ function renderProjects(rows = []) {
   const body = document.getElementById("home-projects-body");
   if (!body) return;
   if (!rows.length) {
-    body.innerHTML = `<tr><td colspan="5" class="muted">Belum ada project aktif.</td></tr>`;
+    body.innerHTML = `<tr><td colspan="4" class="muted">Belum ada project aktif.</td></tr>`;
     return;
   }
   body.innerHTML = rows
@@ -219,18 +219,11 @@ function renderProjects(rows = []) {
         <tr>
           <td>
             <a class="home-proj-name" href="/projects/${p.id}">${escapeHtml(p.name)}</a>
-            <small>${escapeHtml(p.category || "General")}</small>
           </td>
           <td>
             <div class="home-progress">
               <div class="home-progress-bar"><span style="width:${pct}%"></span></div>
               <em>${pct}%</em>
-            </div>
-          </td>
-          <td>
-            <div class="home-pic">
-              <img src="${escapeAttr(p.pic_avatar)}" alt="" />
-              <span>${escapeHtml(p.pic || "—")}</span>
             </div>
           </td>
           <td>${formatDateId(p.due_date)}</td>
@@ -481,7 +474,7 @@ function scheduleCharts() {
 function showLoadError(message) {
   const body = document.getElementById("home-projects-body");
   if (body) {
-    body.innerHTML = `<tr><td colspan="5" class="muted">${escapeHtml(message)}</td></tr>`;
+    body.innerHTML = `<tr><td colspan="4" class="muted">${escapeHtml(message)}</td></tr>`;
   }
   const activity = document.getElementById("home-activity");
   if (activity) activity.innerHTML = `<li class="muted">${escapeHtml(message)}</li>`;
