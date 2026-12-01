@@ -4,7 +4,7 @@
 
 {% block head_extra %}
   <link rel="stylesheet" href="/static/css/projects.css?v=35" />
-  <link rel="stylesheet" href="/static/css/tasks.css?v=31" />
+  <link rel="stylesheet" href="/static/css/tasks.css?v=33" />
   <style>
     .tasks-page { width: min(1200px, 100%); display: grid; gap: 16px; }
     .tk-hero-panel {
@@ -47,8 +47,7 @@
       white-space: nowrap;
     }
     .tk-table-panel {
-      background: #fff; border: 1px solid #e8eef8; border-radius: 20px;
-      box-shadow: 0 12px 30px rgba(23, 48, 99, 0.05); overflow: hidden;
+      background: #fff; overflow: hidden;
     }
     .tk-table-scroll { overflow-x: auto; }
     .tk-table { width: 100%; border-collapse: collapse; min-width: 980px; }
@@ -181,45 +180,44 @@
       <button type="button" class="btn tk-btn-create" id="btn-new-task">+ Buat Task</button>
     </section>
 
-    <section class="tk-table-panel" id="tasks-table-view" aria-label="Daftar task">
-      <div class="tk-table-scroll">
-        <table class="tk-table">
-          <thead>
-            <tr>
-              <th style="width:40px"><span class="sr-only">Pilih</span></th>
-              <th>Nama Task</th>
-              <th>Project</th>
-              <th>Sprint</th>
-              <th>Assignee</th>
-              <th>Prioritas</th>
-              <th>Status</th>
-              <th>Due Date</th>
-              <th style="width:88px">Aksi</th>
-            </tr>
-          </thead>
-          <tbody id="tasks-table-body">
-            <tr><td colspan="9" class="tk-empty-cell">Memuat task…</td></tr>
-          </tbody>
-        </table>
+    <section class="tk-board-panel" aria-label="Daftar task">
+      <div class="tk-board-tabs" role="tablist" aria-label="Tampilan task">
+        <button type="button" class="tk-board-tab is-active" id="btn-view-table" role="tab" data-view="table" aria-selected="true">Table</button>
+        <button type="button" class="tk-board-tab" id="btn-view-kanban" role="tab" data-view="kanban" aria-selected="false">Kanban</button>
+        <span class="tk-board-tabs-meta" id="tasks-count">0 tasks</span>
       </div>
-      <div class="tk-table-foot">
-        <p id="tasks-page-meta">Menampilkan 0 task</p>
-        <div style="display:inline-flex;align-items:center;gap:14px">
-          <button type="button" class="tk-kanban-link" id="btn-view-kanban">Buka Kanban</button>
+
+      <div class="tk-table-panel" id="tasks-table-view" role="tabpanel" aria-labelledby="btn-view-table">
+        <div class="tk-table-scroll">
+          <table class="tk-table">
+            <thead>
+              <tr>
+                <th style="width:40px"><span class="sr-only">Pilih</span></th>
+                <th>Nama Task</th>
+                <th>Project</th>
+                <th>Sprint</th>
+                <th>Assignee</th>
+                <th>Prioritas</th>
+                <th>Status</th>
+                <th>Due Date</th>
+                <th style="width:88px">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tasks-table-body">
+              <tr><td colspan="9" class="tk-empty-cell">Memuat task…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="tk-table-foot">
+          <p id="tasks-page-meta">Menampilkan 0 task</p>
           <nav class="tk-pager" id="tasks-pager" aria-label="Pagination"></nav>
         </div>
       </div>
-    </section>
 
-    <section class="panel kanban-panel tasks-kanban-panel" id="tasks-kanban-view" hidden>
-      <div class="panel-head">
-        <h2>Kanban</h2>
-        <div style="display:inline-flex;align-items:center;gap:12px">
-          <span class="muted" id="tasks-count">0 tasks</span>
-          <button type="button" class="tk-kanban-link" id="btn-view-table">← Kembali ke Tabel</button>
-        </div>
+      <div class="panel kanban-panel tasks-kanban-panel" id="tasks-kanban-view" role="tabpanel" aria-labelledby="btn-view-kanban" hidden>
+        <p class="tk-kanban-hint">Drag kartu antar kolom untuk ubah status</p>
+        <div id="kanban-board" class="kanban-board"></div>
       </div>
-      <div id="kanban-board" class="kanban-board"></div>
     </section>
 
     <p id="tasks-project-info" class="sr-only" hidden></p>
@@ -383,5 +381,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/tasks.js?v=29" defer></script>
+  <script src="/static/js/tasks.js?v=31" defer></script>
 {% endblock %}

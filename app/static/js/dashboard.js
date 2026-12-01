@@ -341,6 +341,109 @@ function wireTabs() {
       renderSprintPanel(btn.dataset.tab || "sprints");
     });
   });
+
+  const contractTabs = document.querySelectorAll("#home-contract-tabs .home-contract-tab");
+  contractTabs.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      contractTabs.forEach((b) => {
+        b.classList.toggle("is-active", b === btn);
+        b.setAttribute("aria-selected", b === btn ? "true" : "false");
+      });
+      renderContracts(btn.dataset.contractTab || "active");
+    });
+  });
+}
+
+const CONTRACT_STATUS_LABEL = {
+  backlog: "Backlog",
+  dev: "Dev",
+  sit: "SIT",
+  uat: "UAT",
+  to: "TO",
+  izin: "Izin",
+  release: "Release",
+};
+
+function contractDaysBadge(daysLeft, tab) {
+  if (daysLeft == null || Number.isNaN(Number(daysLeft))) {
+    return `<span class="home-contract-badge ok">—</span>`;
+  }
+  const n = Number(daysLeft);
+  if (tab === "overdue" || n < 0) {
+    return `<span class="home-contract-badge danger">Lewat ${Math.abs(n)} hari</span>`;
+  }
+  if (tab === "near" || n <= 30) {
+    return `<span class="home-contract-badge warn">${n} hari</span>`;
+  }
+  return `<span class="home-contract-badge ok">${n} hari</span>`;
+}
+
+function renderContracts(tab = "active") {
+  const body = document.getElementById("home-contracts-body");
+  if (!body || !homeData) return;
+  const contracts = homeData.contracts || {};
+  const counts = contracts.counts || {};
+  const setCount = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = `(${Number(value || 0)})`;
+  };
+  setCount("contract-count-active", counts.active);
+  setCount("contract-count-near", counts.near);
+  setCount("contract-count-overdue", counts.overdue);
+
+  const sub = document.getElementById("home-contracts-sub");
+  if (sub) {
+    const nearDays = Number(contracts.near_days || 30);
+    const scope = contracts.can_view_all
+      ? "Seluruh kontrak (Manajemen / TI)"
+      : "Kontrak divisi Anda";
+    sub.textContent = `${scope} · Mendekati JTO ≤ ${nearDays} hari`;
+  }
+
+  const key = tab === "near" || tab === "overdue" ? tab : "active";
+  const rows = Array.isArray(contracts[key]) ? contracts[key] : [];
+  if (!rows.length) {
+    const empty =
+      key === "near"
+        ? "Tidak ada kontrak yang mendekati jatuh tempo."
+        : key === "overdue"
+          ? "Tidak ada kontrak yang jatuh tempo."
+          : "Tidak ada kontrak yang sedang berjalan.";
+    body.innerHTML = `<tr><td colspan="8" class="muted">${empty}</td></tr>`;
+    return;
+  }
+
+  body.innerHTML = rows
+    .map((c) => {
+      const pct = Math.round(Number(c.progress || 0));
+      const status = CONTRACT_STATUS_LABEL[c.status] || c.status || "—";
+      const bidang = c.owner_bidang_name
+        ? `<small>${escapeHtml(c.owner_bidang_name)}</small>`
+        : "";
+      return `
+        <tr>
+          <td>
+            <a class="home-proj-name" href="/projects/${c.id}">${escapeHtml(c.name)}</a>
+            <small>Contract</small>
+          </td>
+          <td>
+            <strong style="font-weight:650">${escapeHtml(c.owner_division_name || "—")}</strong>
+            ${bidang}
+          </td>
+          <td>${escapeHtml(c.pic || "—")}</td>
+          <td>${formatDateId(c.start_date)}</td>
+          <td>${formatDateId(c.end_date)}</td>
+          <td>${contractDaysBadge(c.days_left, key)}</td>
+          <td>${escapeHtml(status)}</td>
+          <td>
+            <div class="home-progress">
+              <div class="home-progress-bar"><span style="width:${pct}%"></span></div>
+              <em>${pct}%</em>
+            </div>
+          </td>
+        </tr>`;
+    })
+    .join("");
 }
 
 function runWhenIdle(fn) {
@@ -384,25 +487,57 @@ function showLoadError(message) {
   if (activity) activity.innerHTML = `<li class="muted">${escapeHtml(message)}</li>`;
   const sprints = document.getElementById("home-sprint-list");
   if (sprints) sprints.innerHTML = `<li class="muted">${escapeHtml(message)}</li>`;
+  const contracts = document.getElementById("home-contracts-body");
+  if (contracts) {
+    contracts.innerHTML = `<tr><td colspan="8" class="muted">${escapeHtml(message)}</td></tr>`;
+  }
+}
+
+function workspaceDivisionQuery() {
+  try {
+    const raw = localStorage.getItem("pm_workspace_division_id");
+    if (raw == null || raw === "") return "";
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n <= 0) return "";
+    return `?division_id=${encodeURIComponent(n)}`;
+  } catch (_) {
+    return "";
+  }
+}
+
+async function loadDashboard() {
+  const data = await api(`/api/dashboard/summary${workspaceDivisionQuery()}`);
+  homeData = data.home || null;
+  if (!homeData || !homeData.stats) {
+    throw new Error("Payload dashboard tidak lengkap. Restart aplikasi lalu hard-refresh.");
+  }
+  renderStats(homeData.stats || {});
+  renderProjects(homeData.projects || []);
+  renderActivity(homeData.activity || []);
+  renderSprintPanel("sprints");
+  const activeContractTab =
+    document.querySelector("#home-contract-tabs .home-contract-tab.is-active")?.dataset
+      ?.contractTab || "active";
+  renderContracts(activeContractTab);
+  runWhenIdle(scheduleCharts);
 }
 
 async function boot() {
   wireTabs();
   try {
-    const data = await api("/api/dashboard/summary");
-    homeData = data.home || null;
-    if (!homeData || !homeData.stats) {
-      throw new Error("Payload dashboard tidak lengkap. Restart aplikasi lalu hard-refresh.");
-    }
-    renderStats(homeData.stats || {});
-    renderProjects(homeData.projects || []);
-    renderActivity(homeData.activity || []);
-    renderSprintPanel("sprints");
-    runWhenIdle(scheduleCharts);
+    await loadDashboard();
   } catch (err) {
     console.error(err);
     showLoadError(err?.message || "Gagal memuat dashboard. Pastikan API berjalan.");
   }
+  window.addEventListener("pm:workspace-change", async () => {
+    try {
+      await loadDashboard();
+    } catch (err) {
+      console.error(err);
+      showLoadError(err?.message || "Gagal memuat dashboard untuk divisi terpilih.");
+    }
+  });
 }
 
 if (document.readyState === "loading") {

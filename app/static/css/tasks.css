@@ -220,6 +220,68 @@
   color: #334155;
   border-color: #cbd5e1;
 }
+.tk-board-panel {
+  background: #fff;
+  border: 1px solid #e8eef8;
+  border-radius: 20px;
+  box-shadow: 0 12px 30px rgba(23, 48, 99, 0.05);
+  overflow: hidden;
+}
+.tk-board-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 14px 0;
+  border-bottom: 1px solid #eef2f7;
+  background: #fbfcfe;
+}
+.tk-board-tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 750;
+  padding: 10px 14px 12px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+.tk-board-tab:hover {
+  color: #1f5fd6;
+}
+.tk-board-tab.is-active {
+  color: #1f5fd6;
+  border-bottom-color: #1f5fd6;
+}
+.tk-board-tabs-meta {
+  margin-left: auto;
+  color: #94a3b8;
+  font-size: 0.72rem;
+  font-weight: 650;
+  padding-right: 4px;
+  padding-bottom: 10px;
+}
+.tk-board-panel .tk-table-panel {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.tk-board-panel .tasks-kanban-panel {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 12px 14px 16px;
+}
+.tk-kanban-hint {
+  margin: 0 0 10px;
+  color: #94a3b8;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
 .tk-toolbar .tk-btn-create,
 .tk-toolbar #btn-new-task {
   margin-left: auto;

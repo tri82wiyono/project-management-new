@@ -17,8 +17,18 @@ from app.schemas.schemas import (
 )
 from app.services import dashboard as svc
 from app.services.auth import require_permission
+from app.services.workspace import (
+    resolve_workspace_division_id,
+    workspace_division_id,
+    workspace_payload,
+)
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
+
+
+def _apply_workspace_division(db: Session, user: User, division_id: int | None):
+    resolved = resolve_workspace_division_id(db, user, division_id)
+    return workspace_division_id.set(resolved)
 
 
 @router.get("/kpi", response_model=DashboardKPI)
@@ -105,10 +115,27 @@ def classifications_overview(
     return svc.get_classification_overview(db, user=user)
 
 
+@router.get("/workspace")
+def workspace_options(
+    division_id: int | None = Query(default=None),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("dashboard.view")),
+) -> dict:
+    """Opsi selector Divisi di topbar + resolusi filter aktif."""
+    return workspace_payload(db, user, requested=division_id)
+
+
 @router.get("/summary")
 def summary(
+    division_id: int | None = Query(default=None),
     db: Session = Depends(get_db),
     user: User = Depends(require_permission("dashboard.view")),
 ) -> dict:
     """Bootstrap dashboard dalam 1 request."""
-    return svc.get_dashboard_summary(db, user=user)
+    token = _apply_workspace_division(db, user, division_id)
+    try:
+        data = svc.get_dashboard_summary(db, user=user)
+        data["workspace"] = workspace_payload(db, user, requested=division_id)
+        return data
+    finally:
+        workspace_division_id.reset(token)

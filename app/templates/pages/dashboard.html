@@ -9,7 +9,10 @@
     .home-title h1 { margin: 0 0 4px; font-size: 16px; font-weight: 750; color: #0f1f3d; }
     .home-title p { margin: 0; color: #7a8699; font-size: 12px; }
     .home-kpi-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
-    .home-kpi { position: relative; background: #fff; border: 1px solid #e4ebf5; border-radius: 14px; padding: 12px 14px; box-shadow: 0 6px 18px rgba(23, 48, 99, 0.05); overflow: hidden; min-width: 0; }
+    .home-kpi { position: relative; display: block; background: #fff; border: 1px solid #e4ebf5; border-radius: 14px; padding: 12px 14px; box-shadow: 0 6px 18px rgba(23, 48, 99, 0.05); overflow: hidden; min-width: 0; color: inherit; text-decoration: none; transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+    a.home-kpi { cursor: pointer; }
+    a.home-kpi:hover { border-color: #c9d7ef; box-shadow: 0 10px 22px rgba(23, 48, 99, 0.08); transform: translateY(-1px); }
+    a.home-kpi:focus-visible { outline: 2px solid rgba(31, 95, 214, 0.45); outline-offset: 2px; }
     .home-kpi-label { display: block; color: #7b879c; font-size: 11px; font-weight: 650; margin-bottom: 4px; }
     .home-kpi-value { display: block; font-size: 16px; font-weight: 800; color: #12233f; line-height: 1.15; }
     .home-kpi-delta { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 11px; font-weight: 650; color: #16a34a; }
@@ -22,6 +25,22 @@
     .home-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
     .home-panel-head h2 { margin: 0; font-size: 13px; font-weight: 750; color: #12233f; }
     .home-bottom { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.85fr) minmax(260px, 0.85fr); gap: 14px; }
+    .home-contracts { width: 100%; }
+    .home-contracts-sub { margin: 4px 0 0; color: #8a94a7; font-size: 11px; font-weight: 600; }
+    .home-contract-tabs { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .home-contract-tab {
+      border: 0; background: transparent; color: #94a3b8; font: inherit; font-size: 12px; font-weight: 750;
+      padding: 8px 10px; border-bottom: 2px solid transparent; cursor: pointer;
+    }
+    .home-contract-tab.is-active { color: #1f5fd6; border-bottom-color: #1f5fd6; }
+    .home-contract-tab .count { margin-left: 4px; color: inherit; opacity: 0.8; }
+    .home-contract-badge {
+      display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 8px;
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .home-contract-badge.ok { background: #ecfdf5; color: #047857; }
+    .home-contract-badge.warn { background: #fff7ed; color: #c2410c; }
+    .home-contract-badge.danger { background: #fef2f2; color: #b91c1c; }
     @media (max-width: 1280px) {
       .home-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .home-charts, .home-bottom { grid-template-columns: 1fr 1fr; }
@@ -65,12 +84,24 @@
     </header>
 
     <section class="home-kpi-grid" id="home-kpi-grid" aria-label="KPI summary">
-      <article class="home-kpi" data-kpi="projects"><span class="home-kpi-label">Total Projects</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span></article>
-      <article class="home-kpi" data-kpi="sprints"><span class="home-kpi-label">Active Sprints</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span></article>
-      <article class="home-kpi" data-kpi="tasks"><span class="home-kpi-label">Total Tasks</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span></article>
-      <article class="home-kpi" data-kpi="tickets"><span class="home-kpi-label">Open Tickets</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span></article>
-      <article class="home-kpi" data-kpi="progress"><span class="home-kpi-label">Avg Progress</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span></article>
-      <article class="home-kpi" data-kpi="team"><span class="home-kpi-label">Active Team</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span></article>
+      <a class="home-kpi" href="/projects" data-kpi="projects" aria-label="Buka daftar project">
+        <span class="home-kpi-label">Total Projects</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span>
+      </a>
+      <a class="home-kpi" href="/sprints" data-kpi="sprints" aria-label="Buka daftar sprint">
+        <span class="home-kpi-label">Active Sprints</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span>
+      </a>
+      <a class="home-kpi" href="/tasks" data-kpi="tasks" aria-label="Buka daftar task">
+        <span class="home-kpi-label">Total Tasks</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span>
+      </a>
+      <a class="home-kpi" href="/tickets" data-kpi="tickets" aria-label="Buka daftar ticket">
+        <span class="home-kpi-label">Open Tickets</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span>
+      </a>
+      <a class="home-kpi" href="/projects" data-kpi="progress" aria-label="Buka project untuk progress">
+        <span class="home-kpi-label">Avg Progress</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span>
+      </a>
+      <article class="home-kpi" data-kpi="team">
+        <span class="home-kpi-label">Active Team</span><strong class="home-kpi-value">—</strong><span class="home-kpi-delta">…</span>
+      </article>
     </section>
 
     <section class="home-actions" aria-label="Quick actions">
@@ -157,10 +188,45 @@
         </ul>
       </article>
     </section>
+
+    <section class="home-contracts" aria-label="Early warning kontrak">
+      <article class="home-panel">
+        <div class="home-panel-head">
+          <div>
+            <h2>Early Warning Kontrak</h2>
+            <p class="home-contracts-sub" id="home-contracts-sub">Pantau kontrak berjalan, mendekati JTO, dan jatuh tempo</p>
+          </div>
+          <div class="home-contract-tabs" id="home-contract-tabs" role="tablist" aria-label="Status kontrak">
+            <button type="button" class="home-contract-tab is-active" data-contract-tab="active" role="tab" aria-selected="true">Berjalan <span class="count" id="contract-count-active">(0)</span></button>
+            <button type="button" class="home-contract-tab" data-contract-tab="near" role="tab" aria-selected="false">Mendekati JTO <span class="count" id="contract-count-near">(0)</span></button>
+            <button type="button" class="home-contract-tab" data-contract-tab="overdue" role="tab" aria-selected="false">JTO <span class="count" id="contract-count-overdue">(0)</span></button>
+          </div>
+        </div>
+        <div class="home-table-wrap">
+          <table class="home-table" id="home-contracts-table">
+            <thead>
+              <tr>
+                <th>Kontrak</th>
+                <th>Divisi</th>
+                <th>PIC</th>
+                <th>Mulai</th>
+                <th>JTO</th>
+                <th>Sisa Hari</th>
+                <th>Status</th>
+                <th>Progress</th>
+              </tr>
+            </thead>
+            <tbody id="home-contracts-body">
+              <tr><td colspan="8" class="muted">Memuat…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
   </div>
 {% endblock %}
 
 {% block scripts %}
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
-  <script src="/static/js/dashboard.js?v=42" defer></script>
+  <script src="/static/js/dashboard.js?v=44" defer></script>
 {% endblock %}

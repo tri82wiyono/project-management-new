@@ -52,6 +52,7 @@
     supporting: "Supporting",
     security: "Security",
     compliance: "Compliance",
+    contract: "Contract",
     // Legacy values
     rbb: "RBB",
     inisiatif: "Inisiatif",

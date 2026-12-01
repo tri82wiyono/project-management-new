@@ -13,16 +13,28 @@
         <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
       </svg>
     </button>
-    <a class="workspace-switch" id="workspace-switch" href="/projects" aria-label="Workspace aktif" title="{{ workspace.label }}: {{ workspace.name }}">
-      <span class="workspace-switch-ico" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" width="16" height="16"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H11l2 2h4.5A2.5 2.5 0 0 1 20 9.5v7A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-      </span>
-      <span class="workspace-switch-copy">
-        <small>{{ workspace.label }}</small>
-        <strong>{{ workspace.name }}</strong>
-      </span>
-      <span class="workspace-switch-caret" aria-hidden="true">▾</span>
-    </a>
+    <div class="workspace-switch-wrap" id="workspace-switch-wrap">
+      <button
+        type="button"
+        class="workspace-switch"
+        id="workspace-switch"
+        aria-label="Pilih divisi workspace"
+        aria-haspopup="listbox"
+        aria-expanded="false"
+        aria-controls="workspace-switch-menu"
+        title="Divisi"
+      >
+        <span class="workspace-switch-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" width="16" height="16"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H11l2 2h4.5A2.5 2.5 0 0 1 20 9.5v7A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="workspace-switch-copy">
+          <small id="workspace-switch-label">Divisi</small>
+          <strong id="workspace-switch-name">Memuat…</strong>
+        </span>
+        <span class="workspace-switch-caret" id="workspace-switch-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="workspace-switch-menu" id="workspace-switch-menu" role="listbox" hidden aria-label="Daftar divisi"></div>
+    </div>
   </div>
 
   <label class="search search-global search-with-hint">

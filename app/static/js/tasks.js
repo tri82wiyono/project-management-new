@@ -113,6 +113,7 @@ const els = {
   pager: document.getElementById("tasks-pager"),
   btnViewTable: document.getElementById("btn-view-table"),
   btnViewKanban: document.getElementById("btn-view-kanban"),
+  boardTabs: document.querySelector(".tk-board-tabs"),
   search: document.getElementById("tasks-search"),
   topSearch: document.getElementById("global-search") || document.getElementById("top-search"),
   btnNew: document.getElementById("btn-new-task"),
@@ -524,12 +525,49 @@ function statusCell(status) {
   return `<span class="tk-status ${escapeHtml(key)}">${icon}${escapeHtml(label)}</span>`;
 }
 
-function setView(view) {
+function syncViewUrl(view) {
+  try {
+    const url = new URL(window.location.href);
+    if (view === "kanban") url.searchParams.set("view", "kanban");
+    else url.searchParams.delete("view");
+    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    /* ignore */
+  }
+}
+
+function setView(view, { persist = true } = {}) {
   state.view = view === "kanban" ? "kanban" : "table";
   if (els.tableView) els.tableView.hidden = state.view !== "table";
   if (els.kanbanView) els.kanbanView.hidden = state.view !== "kanban";
-  els.btnViewTable?.classList.toggle("is-active", state.view === "table");
-  els.btnViewKanban?.classList.toggle("is-active", state.view === "kanban");
+  const isTable = state.view === "table";
+  const isKanban = state.view === "kanban";
+  els.btnViewTable?.classList.toggle("is-active", isTable);
+  els.btnViewKanban?.classList.toggle("is-active", isKanban);
+  els.btnViewTable?.setAttribute("aria-selected", isTable ? "true" : "false");
+  els.btnViewKanban?.setAttribute("aria-selected", isKanban ? "true" : "false");
+  if (persist) {
+    syncViewUrl(state.view);
+    try {
+      localStorage.setItem("pm_tasks_view", state.view);
+    } catch {
+      /* ignore */
+    }
+  }
+  if (isKanban) renderBoard();
+}
+
+function resolveInitialView() {
+  const params = new URLSearchParams(window.location.search);
+  const fromUrl = (params.get("view") || "").toLowerCase();
+  if (fromUrl === "kanban" || fromUrl === "table") return fromUrl;
+  try {
+    const stored = (localStorage.getItem("pm_tasks_view") || "").toLowerCase();
+    if (stored === "kanban" || stored === "table") return stored;
+  } catch {
+    /* ignore */
+  }
+  return "table";
 }
 
 function renderPager(total, page, pages) {
@@ -1321,11 +1359,10 @@ function wireTableEvents() {
     renderBoard();
   });
 
-  els.btnViewTable?.addEventListener("click", () => {
-    setView("table");
-  });
-  els.btnViewKanban?.addEventListener("click", () => {
-    setView("kanban");
+  els.boardTabs?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-view]");
+    if (!btn) return;
+    setView(btn.dataset.view || "table");
   });
 }
 
@@ -1584,7 +1621,7 @@ function wireFilterEvents() {
 
 async function boot() {
   state.projectId = getProjectIdFromUrl();
-  setView("table");
+  setView(resolveInitialView(), { persist: true });
   const [projectsRes, users] = await Promise.all([
     api("/api/projects?page=1&page_size=100"),
     api("/api/team?active_only=true"),

@@ -347,4 +347,154 @@
     input.focus();
     input.select?.();
   });
+
+  // Topbar Divisi workspace selector
+  (function initWorkspaceSwitch() {
+    const STORAGE_KEY = "pm_workspace_division_id";
+    const wrap = document.getElementById("workspace-switch-wrap");
+    const btn = document.getElementById("workspace-switch");
+    const menu = document.getElementById("workspace-switch-menu");
+    const nameEl = document.getElementById("workspace-switch-name");
+    const labelEl = document.getElementById("workspace-switch-label");
+    const caret = document.getElementById("workspace-switch-caret");
+    if (!wrap || !btn || !menu || !nameEl) return;
+
+    function readStoredDivisionId() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw == null || raw === "") return null;
+        const n = Number(raw);
+        return Number.isFinite(n) && n > 0 ? n : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function writeStoredDivisionId(id) {
+      try {
+        if (id == null || id === "") localStorage.removeItem(STORAGE_KEY);
+        else localStorage.setItem(STORAGE_KEY, String(id));
+      } catch (_) {
+        /* ignore */
+      }
+    }
+
+    function closeMenu() {
+      menu.hidden = true;
+      wrap.classList.remove("open");
+      btn.setAttribute("aria-expanded", "false");
+    }
+
+    function openMenu() {
+      if (btn.disabled) return;
+      menu.hidden = false;
+      wrap.classList.add("open");
+      btn.setAttribute("aria-expanded", "true");
+    }
+
+    function renderMenu(payload) {
+      const divisions = Array.isArray(payload.divisions) ? payload.divisions : [];
+      const currentId = payload.division_id;
+      const canSwitch = Boolean(payload.can_switch);
+      const items = [];
+      if (canSwitch) {
+        items.push({
+          id: "",
+          name: "Semua Divisi",
+          active: currentId == null,
+        });
+      }
+      for (const d of divisions) {
+        items.push({
+          id: String(d.id),
+          name: d.name || `Divisi #${d.id}`,
+          active: currentId != null && Number(currentId) === Number(d.id),
+        });
+      }
+      menu.innerHTML = items
+        .map(
+          (item) => `
+        <button type="button" class="workspace-switch-option${item.active ? " is-active" : ""}" role="option" data-division-id="${item.id}" aria-selected="${item.active ? "true" : "false"}">
+          ${item.name}
+        </button>`
+        )
+        .join("");
+    }
+
+    function applyPayload(payload) {
+      if (labelEl) labelEl.textContent = payload.label || "Divisi";
+      nameEl.textContent = payload.current_name || "Semua Divisi";
+      btn.title = `${payload.label || "Divisi"}: ${payload.current_name || "Semua Divisi"}`;
+      const canSwitch = Boolean(payload.can_switch);
+      btn.disabled = !canSwitch;
+      btn.classList.toggle("is-locked", !canSwitch);
+      if (caret) caret.hidden = !canSwitch;
+      renderMenu(payload);
+      window.__pmWorkspace = {
+        divisionId: payload.division_id == null ? null : Number(payload.division_id),
+        canSwitch,
+        label: payload.label || "Divisi",
+        name: payload.current_name || "Semua Divisi",
+      };
+      window.dispatchEvent(
+        new CustomEvent("pm:workspace-change", {
+          detail: { divisionId: window.__pmWorkspace.divisionId },
+        })
+      );
+    }
+
+    async function loadWorkspace() {
+      const stored = readStoredDivisionId();
+      const qs = stored != null ? `?division_id=${encodeURIComponent(stored)}` : "";
+      try {
+        const res = await fetch(`/api/dashboard/workspace${qs}`, { credentials: "same-origin" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const payload = await res.json();
+        // Jika stored tidak valid untuk user ini, sinkronkan storage ke hasil resolve.
+        if (payload.can_switch) {
+          writeStoredDivisionId(payload.division_id);
+        } else if (payload.division_id != null) {
+          writeStoredDivisionId(payload.division_id);
+        }
+        applyPayload(payload);
+      } catch (_) {
+        nameEl.textContent = "Divisi";
+      }
+    }
+
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (btn.disabled) return;
+      if (menu.hidden) openMenu();
+      else closeMenu();
+    });
+
+    menu.addEventListener("click", async (e) => {
+      const opt = e.target.closest("[data-division-id]");
+      if (!opt) return;
+      e.preventDefault();
+      const raw = opt.getAttribute("data-division-id") || "";
+      const nextId = raw ? Number(raw) : null;
+      writeStoredDivisionId(nextId);
+      closeMenu();
+      const qs = nextId != null ? `?division_id=${encodeURIComponent(nextId)}` : "";
+      try {
+        const res = await fetch(`/api/dashboard/workspace${qs}`, { credentials: "same-origin" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        applyPayload(await res.json());
+      } catch (_) {
+        /* keep local label; event still fired via applyPayload on success */
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!wrap.contains(e.target)) closeMenu();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeMenu();
+    });
+
+    loadWorkspace();
+  })();
 })();

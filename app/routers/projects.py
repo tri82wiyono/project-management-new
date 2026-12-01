@@ -87,6 +87,7 @@ ALLOWED_WORK_CATEGORIES = {
     "supporting",
     "security",
     "compliance",
+    "contract",
 }
 # Legacy values kept readable for older rows; create/update require a current value.
 LEGACY_WORK_CATEGORIES = {
@@ -140,7 +141,7 @@ def _normalize_work_classification(
         if cats[0] not in ALLOWED_WORK_CATEGORIES:
             raise HTTPException(
                 status_code=400,
-                detail="Pilih klasifikasi project yang baru (Business Support / Supporting / Security / Compliance)",
+                detail="Pilih klasifikasi project yang baru (Business Support / Supporting / Security / Compliance / Contract)",
             )
 
     return wt, cats, year, ref

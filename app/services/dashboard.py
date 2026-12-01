@@ -4,12 +4,13 @@ from calendar import monthrange
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import and_, cast, func, select
+from sqlalchemy import and_, cast, false, func, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.models import (
     AppNotification,
+    Division,
     Project,
     ProjectStatus,
     Sprint,
@@ -48,15 +49,141 @@ from app.schemas.schemas import (
     UserOut,
 )
 from app.services import org_scope
+from app.services.roles import user_has_permission
+from app.services.workspace import workspace_division_id
+
+CONTRACT_NEAR_DAYS = 30
+_TI_DIVISION_CODES = {"TI", "DTI", "IT", "TSI", "DTSI"}
+_TI_DIVISION_NAME_HINTS = (
+    "teknologi informasi",
+    "teknologi & informasi",
+    "information technology",
+)
+
+
+def _is_ti_division(division: Division | None) -> bool:
+    if not division:
+        return False
+    code = (division.code or "").strip().upper()
+    name = (division.name or "").strip().lower()
+    if code in _TI_DIVISION_CODES or code.startswith("TI-") or code.startswith("DTI"):
+        return True
+    return any(hint in name for hint in _TI_DIVISION_NAME_HINTS)
+
+
+def can_view_all_contracts(db: Session, user: User | None) -> bool:
+    """Manajemen (Admin / organization.view) dan Divisi TI melihat seluruh kontrak."""
+    if user is None:
+        return False
+    ctx = org_scope.load_user_org_context(db, user)
+    if ctx.is_admin:
+        return True
+    if user_has_permission(db, user, "organization.view"):
+        return True
+    if ctx.primary_division_id:
+        if _is_ti_division(db.get(Division, ctx.primary_division_id)):
+            return True
+    for did in ctx.led_division_ids:
+        if _is_ti_division(db.get(Division, did)):
+            return True
+    return False
+
+
+def _contract_visibility_filter(db: Session, user: User | None):
+    """Filter kontrak: workspace divisi > all (manajemen/TI) > divisi user."""
+    div_ws = workspace_division_id.get()
+    if div_ws is not None:
+        return Project.owner_division_id == int(div_ws)
+    if user is None:
+        return false()
+    if can_view_all_contracts(db, user):
+        return None
+    ctx = org_scope.load_user_org_context(db, user)
+    ids = set(ctx.led_division_ids)
+    if ctx.primary_division_id:
+        ids.add(int(ctx.primary_division_id))
+    if not ids:
+        return false()
+    return Project.owner_division_id.in_(sorted(ids))
+
+
+def get_contract_early_warning(db: Session, user: User | None = None) -> dict:
+    """Early warning kontrak (project klasifikasi contract) by JTO / end_date."""
+    today = date.today()
+    near_until = today + timedelta(days=CONTRACT_NEAR_DAYS)
+    scope = _contract_visibility_filter(db, user)
+
+    stmt = (
+        select(Project)
+        .options(joinedload(Project.owner_division), joinedload(Project.owner_bidang))
+        .where(cast(Project.work_categories, JSONB).contains(["contract"]))
+    )
+    if scope is not None:
+        stmt = stmt.where(scope)
+    projects = db.scalars(stmt.order_by(Project.end_date.asc(), Project.name.asc())).unique().all()
+
+    active: list[dict] = []
+    near: list[dict] = []
+    overdue: list[dict] = []
+
+    for p in projects:
+        end = p.end_date
+        days_left = (end - today).days if end else None
+        division = getattr(p, "owner_division", None)
+        bidang = getattr(p, "owner_bidang", None)
+        row = {
+            "id": p.id,
+            "name": p.name,
+            "pic": (p.pic or "").strip() or "—",
+            "status": p.status.value if hasattr(p.status, "value") else str(p.status or ""),
+            "progress": round(float(p.progress or 0), 0),
+            "start_date": p.start_date.isoformat() if p.start_date else None,
+            "end_date": end.isoformat() if end else None,
+            "days_left": days_left,
+            "owner_division_id": p.owner_division_id,
+            "owner_division_name": division.name if division else "—",
+            "owner_bidang_name": bidang.name if bidang else "",
+        }
+        if end is None:
+            active.append(row)
+            continue
+        if end < today:
+            overdue.append(row)
+        elif end <= near_until:
+            near.append(row)
+        else:
+            active.append(row)
+
+    return {
+        "near_days": CONTRACT_NEAR_DAYS,
+        "can_view_all": can_view_all_contracts(db, user) if user else False,
+        "counts": {
+            "active": len(active),
+            "near": len(near),
+            "overdue": len(overdue),
+        },
+        "active": active,
+        "near": near,
+        "overdue": overdue,
+    }
 
 
 def _project_scope(db: Session, user: User | None):
+    """Visibility for dashboard. Workspace divisi → seluruh project divisi (termasuk bidang)."""
+    div_id = workspace_division_id.get()
+    if div_id is not None:
+        return Project.owner_division_id == int(div_id)
     if user is None:
         return None
     return org_scope.project_visibility_filter(db, user)
 
 
 def _task_scope(db: Session, user: User | None):
+    div_id = workspace_division_id.get()
+    if div_id is not None:
+        return Task.project_id.in_(
+            select(Project.id).where(Project.owner_division_id == int(div_id))
+        )
     if user is None:
         return None
     return org_scope.task_visibility_filter(db, user)
@@ -82,6 +209,7 @@ PROJECT_CLASSIFICATIONS = (
     ("supporting", "Supporting", "Operasional dan internal"),
     ("security", "Security", "Keamanan informasi dan sistem"),
     ("compliance", "Compliance", "Regulasi dan kepatuhan"),
+    ("contract", "Contract", "Kontrak dan perjanjian pihak ketiga"),
 )
 
 
@@ -1046,6 +1174,7 @@ def get_home_overview(db: Session, user: User | None = None) -> dict:
         "activity": activity[:8],
         "sprints": sprint_rows,
         "deadlines": deadlines,
+        "contracts": get_contract_early_warning(db, user=user),
     }
 
 
@@ -1063,6 +1192,7 @@ def get_dashboard_summary(db: Session, user: User | None = None) -> dict:
         "overdue": get_overdue_alert(db, user=user),
         "sprints": get_sprint_overview(db, user=user),
         "classifications": get_classification_overview(db, user=user),
+        "contracts": get_contract_early_warning(db, user=user),
     }
 
 

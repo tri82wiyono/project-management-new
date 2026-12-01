@@ -102,7 +102,7 @@
 
   function setWorkCategories(values) {
     const chosen = Array.isArray(values) && values.length ? String(values[0]) : "";
-    const known = new Set(["business_support", "supporting", "security", "compliance"]);
+    const known = new Set(["business_support", "supporting", "security", "compliance", "contract"]);
     els.workCategoryGrid?.querySelectorAll('input[name="work_category"]').forEach((el) => {
       el.checked = known.has(chosen) && el.value === chosen;
     });
