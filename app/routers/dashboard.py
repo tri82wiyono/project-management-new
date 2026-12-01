@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -18,6 +19,7 @@ from app.schemas.schemas import (
 from app.services import dashboard as svc
 from app.services.auth import require_permission
 from app.services.workspace import (
+    list_workspace_divisions,
     resolve_workspace_division_id,
     workspace_division_id,
     workspace_payload,
@@ -123,6 +125,46 @@ def workspace_options(
 ) -> dict:
     """Opsi selector Divisi di topbar + resolusi filter aktif."""
     return workspace_payload(db, user, requested=division_id)
+
+
+class ContractViewersUpdate(BaseModel):
+    user_ids: list[int] = Field(default_factory=list)
+
+
+@router.get("/contracts/viewers")
+def contract_viewers(
+    division_id: int = Query(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("dashboard.view")),
+) -> dict:
+    if not svc.can_manage_contract_viewers(db, user, division_id):
+        raise HTTPException(status_code=403, detail="Tidak berhak mengelola akses Early Warning Kontrak")
+    return {
+        "division_id": division_id,
+        "viewers": svc.get_contract_viewers(db, division_id),
+        "candidates": svc.list_contract_viewer_candidates(db, division_id),
+        "divisions": list_workspace_divisions(db, user),
+    }
+
+
+@router.put("/contracts/viewers")
+def update_contract_viewers(
+    payload: ContractViewersUpdate,
+    division_id: int = Query(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("dashboard.view")),
+) -> dict:
+    if not svc.can_manage_contract_viewers(db, user, division_id):
+        raise HTTPException(status_code=403, detail="Tidak berhak mengelola akses Early Warning Kontrak")
+    try:
+        viewers = svc.set_contract_viewers(db, division_id, payload.user_ids)
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+    return {
+        "division_id": division_id,
+        "viewers": viewers,
+        "candidates": svc.list_contract_viewer_candidates(db, division_id),
+    }
 
 
 @router.get("/summary")

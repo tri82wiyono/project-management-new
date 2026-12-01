@@ -191,6 +191,31 @@ class Bidang(Base):
     leader: Mapped["User | None"] = relationship("User", foreign_keys=[leader_user_id])
 
 
+class ContractEarlyWarningViewer(Base):
+    """Users allowed to see Early Warning Kontrak for a given Division."""
+
+    __tablename__ = "contract_ew_viewers"
+    __table_args__ = (
+        UniqueConstraint("division_id", "user_id", name="uq_contract_ew_viewers_division_user"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    division_id: Mapped[int] = mapped_column(
+        ForeignKey("divisions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    division: Mapped[Division] = relationship("Division")
+    user: Mapped["User"] = relationship("User")
+
+
 class User(Base):
     __tablename__ = "users"
 

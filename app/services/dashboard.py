@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.models import (
     AppNotification,
+    Bidang,
+    ContractEarlyWarningViewer,
     Division,
     Project,
     ProjectStatus,
@@ -53,62 +55,169 @@ from app.services.roles import user_has_permission
 from app.services.workspace import workspace_division_id
 
 CONTRACT_NEAR_DAYS = 30
-_TI_DIVISION_CODES = {"TI", "DTI", "IT", "TSI", "DTSI"}
-_TI_DIVISION_NAME_HINTS = (
-    "teknologi informasi",
-    "teknologi & informasi",
-    "information technology",
-)
 
 
-def _is_ti_division(division: Division | None) -> bool:
-    if not division:
+def can_manage_contract_viewers(db: Session, user: User | None, division_id: int | None = None) -> bool:
+    """Admin/management, atau pemimpin divisi terkait, boleh kelola akses viewer."""
+    if user is None:
         return False
-    code = (division.code or "").strip().upper()
-    name = (division.name or "").strip().lower()
-    if code in _TI_DIVISION_CODES or code.startswith("TI-") or code.startswith("DTI"):
+    ctx = org_scope.load_user_org_context(db, user)
+    if ctx.is_admin or user_has_permission(db, user, "organization.view"):
         return True
-    return any(hint in name for hint in _TI_DIVISION_NAME_HINTS)
+    if not ctx.led_division_ids:
+        return False
+    if division_id is None:
+        return True
+    return int(division_id) in ctx.led_division_ids
 
 
 def can_view_all_contracts(db: Session, user: User | None) -> bool:
-    """Manajemen (Admin / organization.view) dan Divisi TI melihat seluruh kontrak."""
+    """Manajemen (Admin / organization.view) melihat seluruh kontrak."""
     if user is None:
         return False
     ctx = org_scope.load_user_org_context(db, user)
     if ctx.is_admin:
         return True
-    if user_has_permission(db, user, "organization.view"):
+    return user_has_permission(db, user, "organization.view")
+
+
+def granted_contract_division_ids(db: Session, user: User | None) -> set[int]:
+    if user is None:
+        return set()
+    return set(
+        db.scalars(
+            select(ContractEarlyWarningViewer.division_id).where(
+                ContractEarlyWarningViewer.user_id == user.id
+            )
+        ).all()
+    )
+
+
+def can_view_contract_early_warning(db: Session, user: User | None) -> bool:
+    if user is None:
+        return False
+    if can_view_all_contracts(db, user):
         return True
-    if ctx.primary_division_id:
-        if _is_ti_division(db.get(Division, ctx.primary_division_id)):
-            return True
-    for did in ctx.led_division_ids:
-        if _is_ti_division(db.get(Division, did)):
-            return True
-    return False
+    if can_manage_contract_viewers(db, user):
+        return True
+    return bool(granted_contract_division_ids(db, user))
 
 
 def _contract_visibility_filter(db: Session, user: User | None):
-    """Filter kontrak: workspace divisi > all (manajemen/TI) > divisi user."""
+    """Filter kontrak: workspace divisi > all (manajemen) > divisi yang di-grant ke user."""
     div_ws = workspace_division_id.get()
     if div_ws is not None:
-        return Project.owner_division_id == int(div_ws)
+        # Workspace dipilih: tetap hormati grant kecuali manajemen.
+        if user and can_view_all_contracts(db, user):
+            return Project.owner_division_id == int(div_ws)
+        granted = granted_contract_division_ids(db, user)
+        if int(div_ws) in granted or (user and can_manage_contract_viewers(db, user, int(div_ws))):
+            return Project.owner_division_id == int(div_ws)
+        return false()
     if user is None:
         return false()
     if can_view_all_contracts(db, user):
         return None
+    granted = granted_contract_division_ids(db, user)
     ctx = org_scope.load_user_org_context(db, user)
-    ids = set(ctx.led_division_ids)
-    if ctx.primary_division_id:
-        ids.add(int(ctx.primary_division_id))
-    if not ids:
+    # Pemimpin divisi boleh lihat kontrak divisinya saat mengelola.
+    granted |= set(ctx.led_division_ids)
+    if not granted:
         return false()
-    return Project.owner_division_id.in_(sorted(ids))
+    return Project.owner_division_id.in_(sorted(granted))
+
+
+def list_contract_viewer_candidates(db: Session, division_id: int) -> list[dict]:
+    """User aktif yang penempatannya di divisi tersebut (via Bidang)."""
+    rows = db.execute(
+        select(User)
+        .join(Bidang, Bidang.id == User.primary_bidang_id)
+        .where(
+            Bidang.division_id == int(division_id),
+            User.is_active.is_(True),
+        )
+        .order_by(User.name.asc())
+    ).scalars().unique().all()
+    return [
+        {
+            "id": u.id,
+            "name": u.name,
+            "email": u.email,
+            "role": u.role,
+            "avatar_url": u.avatar_url,
+        }
+        for u in rows
+    ]
+
+
+def get_contract_viewers(db: Session, division_id: int) -> list[dict]:
+    rows = db.scalars(
+        select(ContractEarlyWarningViewer)
+        .options(joinedload(ContractEarlyWarningViewer.user))
+        .where(ContractEarlyWarningViewer.division_id == int(division_id))
+        .order_by(ContractEarlyWarningViewer.id.asc())
+    ).unique().all()
+    out = []
+    for row in rows:
+        user = row.user
+        if not user:
+            continue
+        out.append(
+            {
+                "id": user.id,
+                "name": user.name,
+                "email": user.email,
+                "role": user.role,
+                "avatar_url": user.avatar_url,
+            }
+        )
+    return out
+
+
+def set_contract_viewers(db: Session, division_id: int, user_ids: list[int]) -> list[dict]:
+    division = db.get(Division, int(division_id))
+    if not division or not division.is_active:
+        raise ValueError("Divisi tidak ditemukan atau nonaktif")
+
+    wanted = sorted({int(uid) for uid in user_ids if int(uid) > 0})
+    # Hanya izinkan user yang benar-benar berada di divisi tersebut.
+    allowed = {u["id"] for u in list_contract_viewer_candidates(db, division_id)}
+    wanted = [uid for uid in wanted if uid in allowed]
+
+    existing = db.scalars(
+        select(ContractEarlyWarningViewer).where(
+            ContractEarlyWarningViewer.division_id == int(division_id)
+        )
+    ).all()
+    existing_ids = {row.user_id for row in existing}
+    wanted_set = set(wanted)
+
+    for row in existing:
+        if row.user_id not in wanted_set:
+            db.delete(row)
+    for uid in wanted_set - existing_ids:
+        db.add(ContractEarlyWarningViewer(division_id=int(division_id), user_id=uid))
+    db.commit()
+    return get_contract_viewers(db, division_id)
 
 
 def get_contract_early_warning(db: Session, user: User | None = None) -> dict:
     """Early warning kontrak (project klasifikasi contract) by JTO / end_date."""
+    can_view = can_view_contract_early_warning(db, user)
+    can_manage = can_manage_contract_viewers(db, user)
+    empty = {
+        "near_days": CONTRACT_NEAR_DAYS,
+        "can_view": False,
+        "can_manage": False,
+        "can_view_all": False,
+        "counts": {"active": 0, "near": 0, "overdue": 0},
+        "active": [],
+        "near": [],
+        "overdue": [],
+    }
+    if not can_view:
+        return empty
+
     today = date.today()
     near_until = today + timedelta(days=CONTRACT_NEAR_DAYS)
     scope = _contract_visibility_filter(db, user)
@@ -156,6 +265,8 @@ def get_contract_early_warning(db: Session, user: User | None = None) -> dict:
 
     return {
         "near_days": CONTRACT_NEAR_DAYS,
+        "can_view": True,
+        "can_manage": can_manage,
         "can_view_all": can_view_all_contracts(db, user) if user else False,
         "counts": {
             "active": len(active),

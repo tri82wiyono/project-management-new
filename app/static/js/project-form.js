@@ -30,6 +30,8 @@
   const mode = page?.dataset.mode || "create";
   const projectId = page?.dataset.projectId || "";
 
+  const TOTAL_STEPS = 4;
+
   const state = {
     users: [],
     selectedPicIds: [],
@@ -41,11 +43,16 @@
     divisions: [],
     bidangsByDivision: {},
     defaultOwnership: null,
+    step: 1,
   };
 
   const els = {
     form: document.getElementById("project-form"),
     formError: document.getElementById("form-error"),
+    formSteps: document.getElementById("form-steps"),
+    btnStepPrev: document.getElementById("btn-step-prev"),
+    btnStepNext: document.getElementById("btn-step-next"),
+    btnSave: document.getElementById("btn-save-project"),
     developedBy: document.getElementById("field-developed-by"),
     workType: document.getElementById("field-work-type"),
     workCategoryGrid: document.getElementById("work-category-grid"),
@@ -72,6 +79,7 @@
   };
 
   let quill = null;
+  let pendingDescriptionHtml = "";
 
   function formatBudgetDisplay(rawDigits) {
     const digits = String(rawDigits || "").replace(/\D/g, "");
@@ -626,10 +634,10 @@
       if (els.workType) els.workType.value = project.work_type || "";
       setWorkCategories(project.work_categories || []);
       setBudgetValue(project.budget);
-      if (!quill) quill = initQuill(project.description || "");
-      else {
-        quill.root.innerHTML = project.description || "";
-        if (els.description) els.description.value = quill.root.innerHTML;
+      pendingDescriptionHtml = project.description || "";
+      if (els.description) els.description.value = pendingDescriptionHtml;
+      if (quill) {
+        quill.root.innerHTML = pendingDescriptionHtml;
       }
       setSelectedPicsFromNames(project.pic || "");
       await applyOwnershipToForm(project);
@@ -651,22 +659,131 @@
       if (els.workType) els.workType.value = "";
       setWorkCategories([]);
       setBudgetValue(null);
-      if (!quill) quill = initQuill("");
-      else {
-        quill.setText("");
-        if (els.description) els.description.value = "";
-      }
+      pendingDescriptionHtml = "";
+      if (els.description) els.description.value = "";
+      if (quill) quill.setText("");
       syncPicField();
       await applyOwnershipToForm(null);
       renderDocList();
     }
   }
 
+  function showFormError(message) {
+    if (!els.formError) return;
+    els.formError.hidden = false;
+    els.formError.textContent = message;
+  }
+
+  function clearFormError() {
+    if (!els.formError) return;
+    els.formError.hidden = true;
+    els.formError.textContent = "";
+  }
+
+  function setStep(step) {
+    const next = Math.max(1, Math.min(TOTAL_STEPS, Number(step) || 1));
+    state.step = next;
+    document.querySelectorAll("[data-step-panel]").forEach((panel) => {
+      const n = Number(panel.getAttribute("data-step-panel"));
+      const active = n === state.step;
+      panel.hidden = !active;
+      panel.classList.toggle("is-active", active);
+    });
+    els.formSteps?.querySelectorAll("[data-step]").forEach((btn) => {
+      const n = Number(btn.getAttribute("data-step"));
+      btn.classList.toggle("is-active", n === state.step);
+      btn.classList.toggle("is-done", n < state.step);
+      if (n === state.step) btn.setAttribute("aria-current", "step");
+      else btn.removeAttribute("aria-current");
+    });
+    if (els.btnStepPrev) els.btnStepPrev.hidden = state.step <= 1;
+    if (els.btnStepNext) els.btnStepNext.hidden = state.step >= TOTAL_STEPS;
+    if (els.btnSave) els.btnSave.hidden = state.step < TOTAL_STEPS;
+    clearFormError();
+    if (state.step === 2) {
+      if (!quill) quill = initQuill(pendingDescriptionHtml || els.description?.value || "");
+      else if (pendingDescriptionHtml && !(els.description?.value || "").trim()) {
+        quill.root.innerHTML = pendingDescriptionHtml;
+        if (els.description) els.description.value = quill.root.innerHTML;
+      }
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function validateStep(step) {
+    if (step === 1) {
+      if (!selectedWorkCategories().length) {
+        showFormError("Pilih klasifikasi project.");
+        return false;
+      }
+      return true;
+    }
+    if (step === 2) {
+      const name = document.getElementById("field-name")?.value.trim() || "";
+      const developedBy = (els.developedBy?.value || "").trim();
+      const workType = (els.workType?.value || "").trim();
+      const start = document.getElementById("field-start")?.value || "";
+      const end = document.getElementById("field-end")?.value || "";
+      const missing = [];
+      if (!name) missing.push("nama");
+      if (!developedBy) missing.push("dikembangkan oleh");
+      if (!workType) missing.push("jenis pekerjaan");
+      if (!start || !end) missing.push("tanggal");
+      if (missing.length) {
+        showFormError(`Lengkapi field wajib: ${missing.join(", ")}.`);
+        return false;
+      }
+      if (end < start) {
+        showFormError("Target date must be on or after start date.");
+        return false;
+      }
+      return true;
+    }
+    if (step === 3) {
+      const ownerType = (els.ownerType?.value || "unassigned").trim();
+      const ownerDivisionId = els.ownerDivision?.value ? Number(els.ownerDivision.value) : null;
+      const ownerBidangId = els.ownerBidang?.value ? Number(els.ownerBidang.value) : null;
+      if (ownerType === "division" && !ownerDivisionId) {
+        showFormError("Pilih divisi pemilik project.");
+        return false;
+      }
+      if (ownerType === "bidang" && (!ownerDivisionId || !ownerBidangId)) {
+        showFormError("Pilih divisi dan bidang pemilik project.");
+        return false;
+      }
+      return true;
+    }
+    if (step === 4) {
+      if (!state.selectedPicIds.length) commitPendingPicSearch();
+      syncPicField();
+      if (!els.fieldPic?.value.trim() || !state.selectedPicIds.length) {
+        showFormError("Pilih PIC dari daftar user terdaftar (ketik nama lalu klik/Enter).");
+        return false;
+      }
+      return true;
+    }
+    return true;
+  }
+
+  function goNextStep() {
+    if (!validateStep(state.step)) return;
+    setStep(state.step + 1);
+  }
+
+  function goPrevStep() {
+    setStep(state.step - 1);
+  }
+
   async function saveProject(event) {
     event.preventDefault();
-    els.formError.hidden = true;
-    if (!state.selectedPicIds.length) commitPendingPicSearch();
-    syncPicField();
+    clearFormError();
+    // Validate all steps before submit (supports jumping via step nav).
+    for (let s = 1; s <= TOTAL_STEPS; s += 1) {
+      if (!validateStep(s)) {
+        setStep(s);
+        return;
+      }
+    }
 
     const id = document.getElementById("project-id").value;
     const developedBy = (els.developedBy?.value || "").trim();
@@ -695,31 +812,7 @@
       owner_bidang_id: ownerType === "bidang" ? ownerBidangId : null,
     };
 
-    const missing = [];
-    if (!payload.name) missing.push("nama");
-    if (!developedBy) missing.push("dikembangkan oleh");
-    if (!workType) missing.push("jenis pekerjaan");
-    if (!workCategories.length) missing.push("klasifikasi project");
-    if (ownerType === "division" && !ownerDivisionId) missing.push("divisi");
-    if (ownerType === "bidang" && (!ownerDivisionId || !ownerBidangId)) missing.push("divisi/bidang");
-    if (!payload.pic || !state.selectedPicIds.length) missing.push("PIC");
-    if (!payload.start_date || !payload.end_date) missing.push("tanggal");
-    if (missing.length) {
-      els.formError.hidden = false;
-      const picHint = missing.includes("PIC")
-        ? " Untuk PIC, ketik nama lalu pilih dari daftar (klik atau Enter)."
-        : "";
-      els.formError.textContent = `Lengkapi field wajib: ${missing.join(", ")}.${picHint}`;
-      return;
-    }
-    if (payload.end_date < payload.start_date) {
-      els.formError.hidden = false;
-      els.formError.textContent = "Target date must be on or after start date.";
-      return;
-    }
-
-    const saveBtn = document.getElementById("btn-save-project");
-    if (saveBtn) saveBtn.disabled = true;
+    if (els.btnSave) els.btnSave.disabled = true;
     try {
       const saved = await (id
         ? api(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(payload) })
@@ -729,9 +822,8 @@
       }
       window.location.href = `/projects/${saved.id}`;
     } catch (err) {
-      els.formError.hidden = false;
-      els.formError.textContent = err.message || "Failed to save project.";
-      if (saveBtn) saveBtn.disabled = false;
+      showFormError(err.message || "Failed to save project.");
+      if (els.btnSave) els.btnSave.disabled = false;
     }
   }
 
@@ -860,9 +952,31 @@
     });
   }
 
+  function wireStepEvents() {
+    els.btnStepNext?.addEventListener("click", goNextStep);
+    els.btnStepPrev?.addEventListener("click", goPrevStep);
+    els.formSteps?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-step]");
+      if (!btn) return;
+      const target = Number(btn.getAttribute("data-step"));
+      if (!Number.isFinite(target) || target === state.step) return;
+      if (target > state.step) {
+        // Hanya boleh maju jika step saat ini valid.
+        for (let s = state.step; s < target; s += 1) {
+          if (!validateStep(s)) {
+            setStep(s);
+            return;
+          }
+        }
+      }
+      setStep(target);
+    });
+  }
+
   async function boot() {
     if (!els.form) return;
     els.form.addEventListener("submit", saveProject);
+    wireStepEvents();
     wirePicEvents();
     wireDocEvents();
     els.budgetDisplay?.addEventListener("input", syncBudgetFromDisplay);
@@ -887,6 +1001,7 @@
     } else {
       await populateForm(null);
     }
+    setStep(1);
   }
 
   boot().catch((err) => {

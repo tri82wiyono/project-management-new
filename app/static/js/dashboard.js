@@ -372,9 +372,16 @@ function contractDaysBadge(daysLeft, tab) {
 }
 
 function renderContracts(tab = "active") {
+  const section = document.getElementById("home-contracts");
   const body = document.getElementById("home-contracts-body");
+  const manageBtn = document.getElementById("btn-contract-viewers");
   if (!body || !homeData) return;
   const contracts = homeData.contracts || {};
+  const canView = Boolean(contracts.can_view);
+  if (section) section.hidden = !canView;
+  if (manageBtn) manageBtn.hidden = !contracts.can_manage;
+  if (!canView) return;
+
   const counts = contracts.counts || {};
   const setCount = (id, value) => {
     const el = document.getElementById(id);
@@ -388,8 +395,8 @@ function renderContracts(tab = "active") {
   if (sub) {
     const nearDays = Number(contracts.near_days || 30);
     const scope = contracts.can_view_all
-      ? "Seluruh kontrak (Manajemen / TI)"
-      : "Kontrak divisi Anda";
+      ? "Seluruh kontrak (Manajemen)"
+      : "Kontrak sesuai akses yang diberikan";
     sub.textContent = `${scope} · Mendekati JTO ≤ ${nearDays} hari`;
   }
 
@@ -437,6 +444,155 @@ function renderContracts(tab = "active") {
         </tr>`;
     })
     .join("");
+}
+
+async function apiJson(url, options = {}) {
+  const { headers, ...rest } = options;
+  const res = await fetch(url, {
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", ...(headers || {}) },
+    ...rest,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = data.detail;
+    throw new Error(
+      typeof detail === "string"
+        ? detail
+        : Array.isArray(detail)
+          ? detail.map((d) => d.msg || JSON.stringify(d)).join(", ")
+          : `HTTP ${res.status}`
+    );
+  }
+  return data;
+}
+
+function closeContractViewersModal() {
+  const modal = document.getElementById("contract-viewers-modal");
+  if (!modal) return;
+  modal.hidden = true;
+  document.body.classList.remove("modal-open");
+}
+
+async function loadContractViewerEditor(divisionId) {
+  const host = document.getElementById("contract-viewer-candidates");
+  const err = document.getElementById("contract-viewers-error");
+  if (err) {
+    err.hidden = true;
+    err.textContent = "";
+  }
+  if (!host || !divisionId) {
+    if (host) host.innerHTML = `<p class="muted">Pilih divisi terlebih dahulu.</p>`;
+    return;
+  }
+  host.innerHTML = `<p class="muted">Memuat user divisi…</p>`;
+  try {
+    const data = await apiJson(
+      `/api/dashboard/contracts/viewers?division_id=${encodeURIComponent(divisionId)}`
+    );
+    const selected = new Set((data.viewers || []).map((u) => Number(u.id)));
+    const candidates = Array.isArray(data.candidates) ? data.candidates : [];
+    if (!candidates.length) {
+      host.innerHTML = `<p class="muted">Tidak ada user aktif di divisi ini.</p>`;
+      return;
+    }
+    host.innerHTML = candidates
+      .map((u) => {
+        const checked = selected.has(Number(u.id)) ? "checked" : "";
+        return `
+        <label class="home-contract-viewer-item">
+          <input type="checkbox" value="${u.id}" ${checked} />
+          <span>
+            <strong>${escapeHtml(u.name)}</strong>
+            <small>${escapeHtml(u.email || "")}${u.role ? ` · ${escapeHtml(u.role)}` : ""}</small>
+          </span>
+        </label>`;
+      })
+      .join("");
+  } catch (e) {
+    host.innerHTML = `<p class="muted">${escapeHtml(e.message || "Gagal memuat user divisi.")}</p>`;
+  }
+}
+
+async function openContractViewersModal() {
+  const modal = document.getElementById("contract-viewers-modal");
+  const select = document.getElementById("contract-viewer-division");
+  if (!modal || !select) return;
+  modal.hidden = false;
+  document.body.classList.add("modal-open");
+
+  // Prefer workspace division if set; otherwise first available.
+  let divisions = [];
+  try {
+    const stored = localStorage.getItem("pm_workspace_division_id");
+    const qs = stored ? `?division_id=${encodeURIComponent(stored)}` : "";
+    const ws = await apiJson(`/api/dashboard/workspace${qs}`);
+    divisions = Array.isArray(ws.divisions) ? ws.divisions : [];
+  } catch (_) {
+    divisions = [];
+  }
+  if (!divisions.length) {
+    select.innerHTML = `<option value="">Tidak ada divisi</option>`;
+    document.getElementById("contract-viewer-candidates").innerHTML =
+      `<p class="muted">Tidak ada divisi yang bisa dikelola.</p>`;
+    return;
+  }
+  const preferred =
+    Number(localStorage.getItem("pm_workspace_division_id") || 0) ||
+    Number(divisions[0].id);
+  select.innerHTML = divisions
+    .map(
+      (d) =>
+        `<option value="${d.id}"${Number(d.id) === preferred ? " selected" : ""}>${escapeHtml(
+          d.name
+        )}</option>`
+    )
+    .join("");
+  await loadContractViewerEditor(select.value);
+}
+
+async function saveContractViewers() {
+  const select = document.getElementById("contract-viewer-division");
+  const host = document.getElementById("contract-viewer-candidates");
+  const err = document.getElementById("contract-viewers-error");
+  const btn = document.getElementById("btn-save-contract-viewers");
+  if (!select?.value || !host) return;
+  const userIds = [...host.querySelectorAll('input[type="checkbox"]:checked')].map((el) =>
+    Number(el.value)
+  );
+  if (btn) btn.disabled = true;
+  try {
+    await apiJson(`/api/dashboard/contracts/viewers?division_id=${encodeURIComponent(select.value)}`, {
+      method: "PUT",
+      body: JSON.stringify({ user_ids: userIds }),
+    });
+    closeContractViewersModal();
+    await loadDashboard();
+  } catch (e) {
+    if (err) {
+      err.hidden = false;
+      err.textContent = e.message || "Gagal menyimpan akses.";
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function wireContractViewerManager() {
+  document.getElementById("btn-contract-viewers")?.addEventListener("click", () => {
+    openContractViewersModal().catch((e) => console.error(e));
+  });
+  document.getElementById("btn-close-contract-viewers")?.addEventListener("click", closeContractViewersModal);
+  document.getElementById("btn-cancel-contract-viewers")?.addEventListener("click", closeContractViewersModal);
+  document.getElementById("btn-save-contract-viewers")?.addEventListener("click", () => {
+    saveContractViewers().catch((e) => console.error(e));
+  });
+  document.getElementById("contract-viewer-division")?.addEventListener("change", (e) => {
+    loadContractViewerEditor(e.target.value).catch((err) => console.error(err));
+  });
+  document.getElementById("contract-viewers-modal")?.addEventListener("click", (e) => {
+    if (e.target.id === "contract-viewers-modal") closeContractViewersModal();
+  });
 }
 
 function runWhenIdle(fn) {
@@ -517,6 +673,7 @@ async function loadDashboard() {
 
 async function boot() {
   wireTabs();
+  wireContractViewerManager();
   try {
     await loadDashboard();
   } catch (err) {

@@ -590,3 +590,18 @@ def ensure_schema() -> None:
                 """
             )
         )
+        conn.execute(
+            text(
+                """
+    CREATE TABLE IF NOT EXISTS contract_ew_viewers (
+      id SERIAL PRIMARY KEY,
+      division_id INTEGER NOT NULL REFERENCES divisions(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      CONSTRAINT uq_contract_ew_viewers_division_user UNIQUE (division_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS ix_contract_ew_viewers_division_id ON contract_ew_viewers(division_id);
+    CREATE INDEX IF NOT EXISTS ix_contract_ew_viewers_user_id ON contract_ew_viewers(user_id);
+                """
+            )
+        )

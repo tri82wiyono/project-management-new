@@ -60,6 +60,93 @@
   gap: 16px;
 }
 
+.form-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.02);
+}
+
+.form-step {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.form-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #eef2f7;
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.form-step-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.form-step-copy strong {
+  font-size: 0.8rem;
+  font-weight: 750;
+  color: #334155;
+}
+
+.form-step-copy small {
+  color: #94a3b8;
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.form-step:hover {
+  background: #f8fafc;
+}
+
+.form-step.is-active {
+  background: #f3f7ff;
+  border-color: #c9d7ff;
+}
+
+.form-step.is-active .form-step-num {
+  background: #1f5fd6;
+  color: #fff;
+}
+
+.form-step.is-active .form-step-copy strong {
+  color: #1f5fd6;
+}
+
+.form-step.is-done .form-step-num {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.form-step-panel[hidden] {
+  display: none !important;
+}
+
 .form-section {
   background: #fff;
   border: 1px solid var(--line);
@@ -360,11 +447,20 @@
 
 .form-page-actions {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
   padding: 16px 2px 0;
   position: static;
   background: transparent;
+}
+
+.form-step-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .form-error {
@@ -382,5 +478,28 @@
   .project-form-page .ownership-fields,
   .project-class-grid {
     grid-template-columns: 1fr;
+  }
+
+  .form-steps {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .form-step-copy small {
+    display: none;
+  }
+
+  .form-page-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .form-step-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .form-step-actions .btn,
+  .form-page-actions > .btn {
+    flex: 1 1 auto;
   }
 }

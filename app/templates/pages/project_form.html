@@ -4,7 +4,7 @@
 
 {% block head_extra %}
   <link rel="stylesheet" href="/static/css/projects.css?v=32" />
-  <link rel="stylesheet" href="/static/css/project-form.css?v=11" />
+  <link rel="stylesheet" href="/static/css/project-form.css?v=12" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" />
 {% endblock %}
 
@@ -19,7 +19,38 @@
     <form id="project-form" class="project-form-shell" novalidate>
       <input type="hidden" id="project-id" name="id" value="{{ project_id or '' }}" />
 
-      <section class="form-section">
+      <nav class="form-steps" id="form-steps" aria-label="Langkah form project">
+        <button type="button" class="form-step is-active" data-step="1" aria-current="step">
+          <span class="form-step-num">1</span>
+          <span class="form-step-copy">
+            <strong>Klasifikasi</strong>
+            <small>Jenis project</small>
+          </span>
+        </button>
+        <button type="button" class="form-step" data-step="2">
+          <span class="form-step-num">2</span>
+          <span class="form-step-copy">
+            <strong>Informasi</strong>
+            <small>Detail & jadwal</small>
+          </span>
+        </button>
+        <button type="button" class="form-step" data-step="3">
+          <span class="form-step-num">3</span>
+          <span class="form-step-copy">
+            <strong>Kepemilikan</strong>
+            <small>Divisi / Bidang</small>
+          </span>
+        </button>
+        <button type="button" class="form-step" data-step="4">
+          <span class="form-step-num">4</span>
+          <span class="form-step-copy">
+            <strong>PIC</strong>
+            <small>Project manager</small>
+          </span>
+        </button>
+      </nav>
+
+      <section class="form-section form-step-panel is-active" data-step-panel="1">
         <div class="form-section-head">
           <h2>Klasifikasi Project</h2>
           <p>Tentukan klasifikasi berdasarkan fungsi utama dan tujuan pengembangan project.</p>
@@ -101,7 +132,7 @@
         </div>
       </section>
 
-      <section class="form-section">
+      <section class="form-section form-step-panel" data-step-panel="2" hidden>
         <div class="form-section-head">
           <h2>Informasi Project</h2>
           <p>Detail utama project yang akan dikelola.</p>
@@ -215,7 +246,7 @@
         </div>
       </section>
 
-      <section class="form-section">
+      <section class="form-section form-step-panel" data-step-panel="3" hidden>
         <div class="form-section-head">
           <h2>Kepemilikan Organisasi</h2>
           <p>Tentukan Divisi/Bidang pemilik project. Boleh berbeda dari Bidang yang login jika project dikerjakan unit lain.</p>
@@ -247,7 +278,7 @@
         </div>
       </section>
 
-      <section class="form-section">
+      <section class="form-section form-step-panel" data-step-panel="4" hidden>
         <div class="form-section-head">
           <h2>Project Manager (PIC)</h2>
           <p>Tunjuk PIC project. Kolaborasi lintas unit tetap lewat penambahan anggota di sini.</p>
@@ -283,7 +314,11 @@
 
       <div class="form-page-actions">
         <a class="btn btn-ghost" href="/projects" id="btn-cancel-form">Batal</a>
-        <button type="submit" class="btn btn-primary" id="btn-save-project">Simpan Project</button>
+        <div class="form-step-actions">
+          <button type="button" class="btn btn-ghost" id="btn-step-prev" hidden>Kembali</button>
+          <button type="button" class="btn btn-primary" id="btn-step-next">Selanjutnya</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-project" hidden>Simpan Project</button>
+        </div>
       </div>
     </form>
   </div>
@@ -291,5 +326,5 @@
 
 {% block scripts %}
   <script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
-  <script src="/static/js/project-form.js?v=14" defer></script>
+  <script src="/static/js/project-form.js?v=15" defer></script>
 {% endblock %}
