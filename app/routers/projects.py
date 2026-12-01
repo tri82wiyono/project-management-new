@@ -3,7 +3,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse, RedirectResponse
-from sqlalchemy import cast, extract, func, or_, select
+from sqlalchemy import and_, cast, extract, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, joinedload, selectinload
 
@@ -508,8 +508,13 @@ def project_stats(
             raise HTTPException(status_code=400, detail="Klasifikasi project tidak valid")
         filters.append(cast(Project.work_categories, JSONB).contains([category]))
     if launch_year is not None:
-        # Tahun luncuran = tahun target date (end_date)
-        filters.append(extract("year", Project.end_date) == launch_year)
+        # Tahun luncuran diambil dari rentang start_date–end_date project
+        filters.append(
+            and_(
+                extract("year", Project.start_date) <= launch_year,
+                extract("year", Project.end_date) >= launch_year,
+            )
+        )
     if q:
         like = f"%{q.strip()}%"
         filters.append(
@@ -580,8 +585,13 @@ def list_projects(
         # work_categories is a JSON array; match projects that include the selected value.
         filters.append(cast(Project.work_categories, JSONB).contains([category]))
     if launch_year is not None:
-        # Tahun luncuran = tahun target date (end_date)
-        filters.append(extract("year", Project.end_date) == launch_year)
+        # Tahun luncuran diambil dari rentang start_date–end_date project
+        filters.append(
+            and_(
+                extract("year", Project.start_date) <= launch_year,
+                extract("year", Project.end_date) >= launch_year,
+            )
+        )
     if q:
         like = f"%{q.strip()}%"
         filters.append(

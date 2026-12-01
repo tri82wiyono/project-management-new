@@ -1044,8 +1044,10 @@ function populateYearFilter() {
   if (!els.yearFilter) return;
   const current = Number(els.yearFilter.value || state.launchYear || 0);
   const now = new Date().getFullYear();
+  const startYear = 2026;
+  const endYear = Math.max(now + 2, startYear);
   const years = [];
-  for (let y = now + 2; y >= now - 8; y -= 1) years.push(y);
+  for (let y = endYear; y >= startYear; y -= 1) years.push(y);
   els.yearFilter.innerHTML = `<option value="">Semua tahun</option>${
     years.map((y) => `<option value="${y}">${y}</option>`).join("")
   }`;
