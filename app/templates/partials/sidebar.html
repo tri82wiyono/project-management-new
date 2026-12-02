@@ -44,9 +44,55 @@
         var map = {};
         Array.prototype.forEach.call(nav.querySelectorAll(".nav-item[data-section]"), function (el) {
           map[el.getAttribute("data-section")] = el;
+          el.classList.remove("is-sub");
+          el.removeAttribute("data-parent");
         });
-        order.forEach(function (k) {
-          if (map[k]) nav.appendChild(map[k]);
+        var used = {};
+        function place(k, parentKey) {
+          var el = map[k];
+          if (!el || used[k]) return;
+          if (parentKey) {
+            el.classList.add("is-sub");
+            el.setAttribute("data-parent", parentKey);
+          }
+          nav.appendChild(el);
+          used[k] = true;
+        }
+        order.forEach(function (node) {
+          if (typeof node === "string") {
+            place(node, null);
+            return;
+          }
+          if (!node || typeof node !== "object") return;
+          place(node.key, null);
+          (node.children || []).forEach(function (childKey) {
+            place(childKey, node.key);
+          });
+        });
+
+        // First-paint collapse state (full wiring happens in shell.js)
+        var groupKey = uid ? "pm_nav_groups_" + uid : "pm_nav_groups";
+        var groupRaw = localStorage.getItem(groupKey);
+        var groups = {};
+        try { groups = groupRaw ? JSON.parse(groupRaw) : {}; } catch (e2) { groups = {}; }
+        var active = nav.querySelector(".nav-item.active");
+        var forceOpen = active && active.getAttribute("data-parent");
+        var parents = {};
+        Array.prototype.forEach.call(nav.querySelectorAll(".nav-item.is-sub[data-parent]"), function (child) {
+          var pk = child.getAttribute("data-parent");
+          if (!pk) return;
+          parents[pk] = true;
+        });
+        Object.keys(parents).forEach(function (pk) {
+          var parent = nav.querySelector('.nav-item[data-section="' + pk + '"]');
+          if (!parent) return;
+          parent.classList.add("is-parent");
+          var open = forceOpen === pk ? true : groups[pk] !== false;
+          parent.setAttribute("aria-expanded", open ? "true" : "false");
+          Array.prototype.forEach.call(
+            nav.querySelectorAll('.nav-item.is-sub[data-parent="' + pk + '"]'),
+            function (child) { child.hidden = !open; }
+          );
         });
       } catch (e) { /* ignore */ }
     })();

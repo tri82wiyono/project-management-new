@@ -3,7 +3,7 @@
 {% block title %}Settings · {{ app_name }}{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="/static/css/settings.css?v=8" />
+  <link rel="stylesheet" href="/static/css/settings.css?v=10" />
 {% endblock %}
 
 
@@ -155,19 +155,24 @@
       <section class="settings-panel">
         <h3 class="settings-panel-title">Urutan Menu Sidebar</h3>
         <p class="settings-panel-desc">
-          Seret menu atau pakai tombol ↑ ↓ untuk mengatur urutan. Perubahan langsung diterapkan di sidebar.
+          Seret untuk mengatur urutan. Geser ke kanan / drop ke menu lain untuk jadi <b>submenu</b>,
+          atau geser ke kiri / tombol ← untuk jadi <b>menu utama</b>. Perubahan langsung diterapkan di sidebar.
         </p>
         <ol class="nav-order-list" id="nav-order-list" aria-label="Urutan menu sidebar">
           {% for item in nav_items %}
             <li
               class="nav-order-item"
-              draggable="true"
+              draggable="false"
               data-nav-key="{{ item.key }}"
+              data-parent=""
               data-default-index="{{ loop.index0 }}"
             >
-              <span class="nav-order-handle" aria-hidden="true">⋮⋮</span>
+              <span class="nav-order-handle" draggable="true" title="Seret untuk pindah" aria-hidden="true">⋮⋮</span>
               <span class="nav-order-label">{{ item.label }}</span>
+              <span class="nav-order-badge" data-nav-badge hidden>Submenu</span>
               <span class="nav-order-controls">
+                <button type="button" class="nav-order-btn" data-nav-move="outdent" title="Jadikan menu utama" aria-label="Jadikan menu utama {{ item.label }}">←</button>
+                <button type="button" class="nav-order-btn" data-nav-move="indent" title="Jadikan submenu dari menu di atasnya" aria-label="Jadikan submenu {{ item.label }}">→</button>
                 <button type="button" class="nav-order-btn" data-nav-move="up" aria-label="Naikkan {{ item.label }}">↑</button>
                 <button type="button" class="nav-order-btn" data-nav-move="down" aria-label="Turunkan {{ item.label }}">↓</button>
               </span>
@@ -315,5 +320,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/settings.js?v=9" defer></script>
+  <script src="/static/js/settings.js?v=12" defer></script>
 {% endblock %}

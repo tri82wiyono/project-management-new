@@ -3,7 +3,7 @@
 {% block title %}Timeline · {{ app_name }}{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="/static/css/timeline.css?v=22" />
+  <link rel="stylesheet" href="/static/css/timeline.css?v=24" />
   <style>
     .tl-page { display: grid; gap: 12px; width: 100%; min-width: 0; font-size: 12px; }
     .tl-hero { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
@@ -21,17 +21,28 @@
       font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; text-decoration: none; border: 0;
     }
     .tl-btn-primary { background: #f97316; color: #fff; box-shadow: 0 6px 14px rgba(249,115,22,.22); }
-    .tl-filters {
-      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+    .tl-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
       background: #fff; border: 1px solid #e4ebf5; border-radius: 14px; padding: 12px;
       box-shadow: 0 6px 18px rgba(23,48,99,.05);
     }
-    .tl-field { display: grid; gap: 4px; min-width: 0; }
-    .tl-field label { font-size: 11px; font-weight: 700; color: #8a94a7; }
-    .tl-field select, .tl-field input {
-      min-height: 36px; height: 36px; border: 1px solid #e2e8f3; border-radius: 10px;
+    .tl-search {
+      display: inline-flex; align-items: center; gap: 8px; flex: 1 1 280px; min-width: 220px;
+      min-height: 40px; padding: 0 12px; border: 1px solid #e2e8f3; border-radius: 10px; background: #fff;
+    }
+    .tl-search svg { width: 16px; height: 16px; color: #94a3b8; flex: 0 0 auto; }
+    .tl-search input { flex: 1; border: 0; outline: 0; background: transparent; font: inherit; font-size: 12px; color: #12233f; min-width: 0; }
+    .tl-filter { display: grid; gap: 4px; min-width: 0; flex: 1 1 150px; max-width: 220px; }
+    .tl-filter label { font-size: 11px; font-weight: 700; color: #8a94a7; }
+    .tl-filter select, .tl-filter input {
+      min-height: 40px; height: 40px; border: 1px solid #e2e8f3; border-radius: 10px;
       padding: 0 10px; background: #fff; font: inherit; font-size: 12px; color: #12233f; width: 100%;
     }
+    .tl-btn-reset {
+      min-height: 40px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #e2e8f3;
+      background: #fff; color: #64748b; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
+    }
+    .tl-btn-reset:hover { color: #1f5fd6; border-color: #bfd0f5; }
     .tl-tabs { display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px; background: #f3f6fb; border: 1px solid #e6edf7; }
     .tl-tab {
       display: inline-flex; align-items: center; gap: 6px; min-height: 36px; height: 36px;
@@ -43,13 +54,28 @@
       background: #fff; border: 1px solid #e4ebf5; border-radius: 14px; padding: 12px 14px;
       box-shadow: 0 6px 18px rgba(23,48,99,.05); min-width: 0;
     }
+    .tl-foot {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      margin-top: 12px; padding-top: 10px; border-top: 1px solid #eef2f7;
+    }
+    .tl-foot-meta { margin: 0; color: #94a3b8; font-size: 0.72rem; font-weight: 650; }
+    .tl-pager { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+    .tl-page-btn {
+      min-width: 32px; height: 32px; padding: 0 8px; border-radius: 8px; border: 1px solid #e2e8f3;
+      background: #fff; color: #475569; font: inherit; font-size: 12px; font-weight: 650; cursor: pointer;
+    }
+    .tl-page-btn:hover:not(:disabled) { border-color: #bfd0f5; color: #1f5fd6; }
+    .tl-page-btn.is-active { background: #1f5fd6; border-color: #1f5fd6; color: #fff; }
+    .tl-page-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .tl-page-ellipsis { display: inline-flex; align-items: center; color: #94a3b8; padding: 0 2px; }
     .tl-bottom { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
     @media (max-width: 1100px) {
-      .tl-filters { grid-template-columns: 1fr 1fr; }
+      .tl-filter { max-width: none; }
       .tl-bottom { grid-template-columns: 1fr; }
     }
     @media (max-width: 720px) {
-      .tl-filters { grid-template-columns: 1fr; }
+      .tl-filter { flex: 1 1 100%; max-width: none; }
+      .tl-btn-reset { width: 100%; }
     }
     /* Critical Gantt layout — avoid collapsed chart if CSS cache is stale */
     .tl-gantt { width: 100%; display: grid; gap: 10px; }
@@ -64,8 +90,19 @@
     .tl-scale-months { background: #f8fafc; border-top: 1px solid #e6edf7; }
     .tl-scale-weeks { background: #fff; border-top: 1px solid #eef2f7; min-height: 24px; }
     .tl-gantt-track-row { min-height: 44px; border-bottom: 1px solid #f1f5f9; padding: 6px 0; }
+    .tl-gantt-track-row.is-task { min-height: 36px; padding: 4px 0; }
+    .tl-gantt-label-row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-bottom: 1px solid #f1f5f9; }
+    .tl-gantt-label-row.is-project { background: #f8fafc; }
+    .tl-gantt-label-row.is-task { min-height: 36px; padding-left: 34px; }
+    .tl-expand-btn { width: 22px; height: 22px; border: 1px solid #e2e8f3; border-radius: 7px; background: #fff; color: #64748b; display: inline-grid; place-items: center; cursor: pointer; }
     .tl-track { position: relative; height: 32px; width: 100%; }
     .tl-gantt .tl-bar { position: absolute; top: 7px; height: 18px; border-radius: 999px; display: flex; align-items: center; padding: 0 8px; color: #fff; font-size: 11px; font-weight: 750; text-decoration: none; z-index: 1; }
+    .tl-gantt .tl-task-bar { top: 8px; height: 14px; font-size: 9px; }
+    .tl-gantt .tl-task-bar.is-todo { background: linear-gradient(90deg, #94a3b8, #64748b); }
+    .tl-gantt .tl-task-bar.is-in_progress { background: linear-gradient(90deg, #60a5fa, #2563eb); }
+    .tl-gantt .tl-task-bar.is-review { background: linear-gradient(90deg, #fb923c, #ea580c); }
+    .tl-gantt .tl-task-bar.is-done { background: linear-gradient(90deg, #34d399, #059669); }
+    .tl-gantt .tl-task-bar.is-delayed { background: linear-gradient(90deg, #f87171, #dc2626); }
     .tl-gantt-today { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(239,68,68,.75); z-index: 2; pointer-events: none; }
   </style>
 {% endblock %}
@@ -83,12 +120,16 @@
       </div>
     </header>
 
-    <section class="tl-filters" aria-label="Filter timeline">
-      <div class="tl-field">
+    <section class="tl-toolbar" aria-label="Filter timeline">
+      <label class="tl-search">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <input id="tl-project-search" type="search" placeholder="Cari project (nama, PIC, atau kode)…" autocomplete="off" />
+      </label>
+      <div class="tl-filter">
         <label for="tl-project-filter">Project</label>
         <select id="tl-project-filter"><option value="">Semua Project</option></select>
       </div>
-      <div class="tl-field">
+      <div class="tl-filter">
         <label for="tl-status-filter">Status</label>
         <select id="tl-status-filter">
           <option value="">Semua Status</option>
@@ -98,14 +139,15 @@
           <option value="done">Done</option>
         </select>
       </div>
-      <div class="tl-field">
+      <div class="tl-filter">
         <label for="tl-pic-filter">PIC / Tim</label>
         <select id="tl-pic-filter"><option value="">Semua Tim</option></select>
       </div>
-      <div class="tl-field">
+      <div class="tl-filter">
         <label for="tl-date-range">Rentang Tanggal</label>
         <input id="tl-date-range" type="text" readonly value="" placeholder="Rentang timeline" />
       </div>
+      <button type="button" class="tl-btn-reset" id="tl-reset-filters" title="Reset filter">Reset</button>
     </section>
 
     <div class="tl-toolbar-row">
@@ -127,6 +169,10 @@
         <span class="muted" id="tl-view-meta"></span>
       </div>
       <div id="tl-view-host" class="tl-view-host"></div>
+      <div class="tl-foot">
+        <p class="tl-foot-meta" id="tl-page-meta">Menampilkan 0 project</p>
+        <nav class="tl-pager" id="tl-pager" aria-label="Pagination timeline"></nav>
+      </div>
     </section>
 
     <section class="tl-bottom" aria-label="Ringkasan timeline">
@@ -155,5 +201,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/timeline.js?v=22" defer></script>
+  <script src="/static/js/timeline.js?v=24" defer></script>
 {% endblock %}

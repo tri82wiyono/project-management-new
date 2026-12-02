@@ -445,13 +445,79 @@
 .tl-gantt-label-row {
   display: flex;
   align-items: center;
+  gap: 8px;
   min-height: 44px;
   padding: 0 12px;
   border-bottom: 1px solid #f1f5f9;
 }
 
+.tl-gantt-label-row.is-project {
+  background: #f8fafc;
+}
+
+.tl-gantt-label-row.is-task {
+  min-height: 36px;
+  padding-left: 34px;
+  background: #fff;
+}
+
+.tl-gantt-label-row.is-task.is-empty {
+  color: #94a3b8;
+}
+
 .tl-gantt-label-row:last-child {
   border-bottom: 0;
+}
+
+.tl-expand-btn {
+  width: 22px;
+  height: 22px;
+  border: 1px solid #e2e8f3;
+  border-radius: 7px;
+  background: #fff;
+  color: #64748b;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.tl-expand-btn:hover {
+  color: #1f5fd6;
+  border-color: #bfd0f5;
+}
+
+.tl-task-label {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.tl-task-label strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-task-label span,
+.tl-task-label em {
+  color: #94a3b8;
+  font-size: 10px;
+  font-style: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-task-label:hover strong {
+  color: #1f5fd6;
 }
 
 .tl-project-label {
@@ -576,9 +642,33 @@
   padding: 6px 0;
 }
 
+.tl-gantt-track-row.is-project {
+  background: rgba(248, 250, 252, 0.7);
+}
+
+.tl-gantt-track-row.is-task {
+  min-height: 36px;
+  padding: 4px 0;
+}
+
 .tl-gantt-track-row:last-child {
   border-bottom: 0;
 }
+
+.tl-gantt .tl-task-bar {
+  top: 8px;
+  height: 14px;
+  font-size: 9px;
+  font-weight: 700;
+  opacity: 0.95;
+  box-shadow: none;
+}
+
+.tl-gantt .tl-task-bar.is-todo { background: linear-gradient(90deg, #94a3b8, #64748b); }
+.tl-gantt .tl-task-bar.is-in_progress { background: linear-gradient(90deg, #60a5fa, #2563eb); }
+.tl-gantt .tl-task-bar.is-review { background: linear-gradient(90deg, #fb923c, #ea580c); }
+.tl-gantt .tl-task-bar.is-done { background: linear-gradient(90deg, #34d399, #059669); }
+.tl-gantt .tl-task-bar.is-delayed { background: linear-gradient(90deg, #f87171, #dc2626); }
 
 .tl-track {
   position: relative;

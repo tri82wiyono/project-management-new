@@ -4,7 +4,103 @@
   const shell = document.querySelector(".app-shell");
   const sidebar = document.querySelector(".sidebar");
 
-  // Apply saved sidebar menu order (also applied inline in sidebar for first paint)
+  function navGroupsStorageKey() {
+    const uid = document.body?.dataset?.userId;
+    return uid ? `pm_nav_groups_${uid}` : "pm_nav_groups";
+  }
+
+  function readNavGroupState() {
+    try {
+      const raw = localStorage.getItem(navGroupsStorageKey());
+      const data = raw ? JSON.parse(raw) : null;
+      return data && typeof data === "object" ? data : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function writeNavGroupState(state) {
+    try {
+      localStorage.setItem(navGroupsStorageKey(), JSON.stringify(state || {}));
+    } catch (_) {
+      /* ignore */
+    }
+  }
+
+  function initNavSubmenus() {
+    const nav = document.getElementById("sidebar-nav");
+    if (!nav) return;
+
+    // Clear previous parent markers/carets for a clean rebuild
+    nav.querySelectorAll(".nav-item.is-parent").forEach((el) => {
+      el.classList.remove("is-parent", "is-expanded");
+      el.removeAttribute("aria-expanded");
+    });
+    nav.querySelectorAll(".nav-caret").forEach((el) => el.remove());
+
+    const parents = new Map();
+    nav.querySelectorAll(".nav-item.is-sub[data-parent]").forEach((child) => {
+      const parentKey = child.getAttribute("data-parent");
+      if (!parentKey) return;
+      if (!parents.has(parentKey)) parents.set(parentKey, []);
+      parents.get(parentKey).push(child);
+    });
+
+    const saved = readNavGroupState();
+    const active = nav.querySelector(".nav-item.active");
+    const forceOpen = active?.getAttribute("data-parent") || "";
+
+    parents.forEach((children, parentKey) => {
+      const parent = nav.querySelector(`.nav-item[data-section="${parentKey}"]`);
+      if (!parent || !children.length) return;
+      parent.classList.add("is-parent");
+
+      let caret = parent.querySelector(".nav-caret");
+      if (!caret) {
+        caret = document.createElement("button");
+        caret.type = "button";
+        caret.className = "nav-caret";
+        caret.setAttribute("aria-label", "Tampilkan atau sembunyikan submenu");
+        caret.innerHTML =
+          '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        parent.appendChild(caret);
+      }
+
+      const expanded =
+        forceOpen === parentKey ? true : saved[parentKey] !== false; // default open
+      parent.setAttribute("aria-expanded", expanded ? "true" : "false");
+      parent.classList.toggle("is-expanded", expanded);
+      children.forEach((child) => {
+        child.hidden = !expanded;
+      });
+    });
+
+    if (nav.dataset.submenuWired === "1") return;
+    nav.dataset.submenuWired = "1";
+    nav.addEventListener("click", (event) => {
+      const caret = event.target.closest(".nav-caret");
+      if (!caret) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const parent = caret.closest(".nav-item.is-parent");
+      if (!parent) return;
+      const parentKey = parent.getAttribute("data-section");
+      if (!parentKey) return;
+      const next = parent.getAttribute("aria-expanded") !== "true";
+      parent.setAttribute("aria-expanded", next ? "true" : "false");
+      parent.classList.toggle("is-expanded", next);
+      nav.querySelectorAll(`.nav-item.is-sub[data-parent="${parentKey}"]`).forEach((child) => {
+        child.hidden = !next;
+      });
+      const state = readNavGroupState();
+      state[parentKey] = next;
+      writeNavGroupState(state);
+    });
+  }
+
+  window.pmInitNavSubmenus = initNavSubmenus;
+
+  // Apply saved sidebar menu order/tree (also applied inline in sidebar for first paint)
   (function applySavedNavOrder() {
     const nav = document.getElementById("sidebar-nav");
     if (!nav) return;
@@ -12,22 +108,47 @@
       const uid = document.body?.dataset?.userId;
       const key = uid ? `pm_nav_order_${uid}` : "pm_nav_order";
       const raw = localStorage.getItem(key);
-      if (!raw) return;
-      const order = JSON.parse(raw);
-      if (!Array.isArray(order) || !order.length) return;
-      const map = new Map(
-        [...nav.querySelectorAll(".nav-item[data-section]")].map((el) => [
-          el.getAttribute("data-section"),
-          el,
-        ])
-      );
-      order.forEach((k) => {
-        const el = map.get(k);
-        if (el) nav.appendChild(el);
-      });
+      if (raw) {
+        const order = JSON.parse(raw);
+        if (Array.isArray(order) && order.length) {
+          const map = new Map(
+            [...nav.querySelectorAll(".nav-item[data-section]")].map((el) => [
+              el.getAttribute("data-section"),
+              el,
+            ])
+          );
+          map.forEach((el) => {
+            el.classList.remove("is-sub", "is-parent", "is-expanded");
+            el.removeAttribute("data-parent");
+            el.removeAttribute("aria-expanded");
+            el.hidden = false;
+          });
+          const used = new Set();
+          const place = (sectionKey, parentKey) => {
+            const el = map.get(sectionKey);
+            if (!el || used.has(sectionKey)) return;
+            if (parentKey) {
+              el.classList.add("is-sub");
+              el.setAttribute("data-parent", parentKey);
+            }
+            nav.appendChild(el);
+            used.add(sectionKey);
+          };
+          order.forEach((node) => {
+            if (typeof node === "string") {
+              place(node, null);
+              return;
+            }
+            if (!node || typeof node !== "object") return;
+            place(node.key, null);
+            (node.children || []).forEach((childKey) => place(childKey, node.key));
+          });
+        }
+      }
     } catch (_) {
       /* ignore */
     }
+    initNavSubmenus();
   })();
 
   // Remove old floating / bar toggles from previous version

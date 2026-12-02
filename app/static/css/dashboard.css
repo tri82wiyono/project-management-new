@@ -261,6 +261,70 @@ body.pm-busy-open .app-shell.sidebar-collapsed > .app-main {
   background: rgba(255,255,255,0.1);
   color: #fff;
 }
+.nav-item.is-parent {
+  position: relative;
+  padding-right: 30px;
+}
+.nav-item .nav-caret {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: rgba(255,255,255,0.72);
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+}
+.nav-item .nav-caret:hover {
+  background: rgba(255,255,255,0.12);
+  color: #fff;
+}
+.nav-item .nav-caret svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+  transition: transform 160ms ease;
+}
+.nav-item.is-parent[aria-expanded="true"] .nav-caret svg {
+  transform: rotate(90deg);
+}
+.nav-item.is-sub {
+  margin-left: 12px;
+  padding-left: 18px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  font-size: calc(var(--text-md) - 1px);
+  font-weight: 550;
+  color: rgba(255,255,255,0.72);
+  position: relative;
+}
+.nav-item.is-sub::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.35);
+  transform: translateY(-50%);
+}
+.nav-item.is-sub[hidden] {
+  display: none !important;
+}
+.app-shell.sidebar-collapsed .nav-item.is-sub,
+.app-shell.sidebar-collapsed .nav-item .nav-caret {
+  display: none !important;
+}
+.app-shell.sidebar-collapsed .nav-item.is-parent {
+  padding-right: 0;
+}
 .nav-item.active {
   background: linear-gradient(180deg, #f6b23a 0%, #ef8f1d 100%);
   color: #fff;

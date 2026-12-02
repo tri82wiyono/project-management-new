@@ -108,14 +108,11 @@ const els = {
   resetFilters: document.getElementById("btn-reset-filters"),
   tableView: document.getElementById("tasks-table-view"),
   kanbanView: document.getElementById("tasks-kanban-view"),
-  ganttView: document.getElementById("tasks-gantt-view"),
-  ganttHost: document.getElementById("tasks-gantt-host"),
   tableBody: document.getElementById("tasks-table-body"),
   pageMeta: document.getElementById("tasks-page-meta"),
   pager: document.getElementById("tasks-pager"),
   btnViewTable: document.getElementById("btn-view-table"),
   btnViewKanban: document.getElementById("btn-view-kanban"),
-  btnViewGantt: document.getElementById("btn-view-gantt"),
   boardTabs: document.querySelector(".tk-board-tabs"),
   search: document.getElementById("tasks-search"),
   topSearch: document.getElementById("global-search") || document.getElementById("top-search"),
@@ -534,14 +531,14 @@ function statusCell(status) {
 
 function normalizeView(view) {
   const key = String(view || "").toLowerCase();
-  if (key === "kanban" || key === "gantt" || key === "table") return key;
+  if (key === "kanban" || key === "table") return key;
   return "table";
 }
 
 function syncViewUrl(view) {
   try {
     const url = new URL(window.location.href);
-    if (view === "kanban" || view === "gantt") url.searchParams.set("view", view);
+    if (view === "kanban") url.searchParams.set("view", "kanban");
     else url.searchParams.delete("view");
     window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
   } catch {
@@ -553,16 +550,12 @@ function setView(view, { persist = true } = {}) {
   state.view = normalizeView(view);
   if (els.tableView) els.tableView.hidden = state.view !== "table";
   if (els.kanbanView) els.kanbanView.hidden = state.view !== "kanban";
-  if (els.ganttView) els.ganttView.hidden = state.view !== "gantt";
   const isTable = state.view === "table";
   const isKanban = state.view === "kanban";
-  const isGantt = state.view === "gantt";
   els.btnViewTable?.classList.toggle("is-active", isTable);
   els.btnViewKanban?.classList.toggle("is-active", isKanban);
-  els.btnViewGantt?.classList.toggle("is-active", isGantt);
   els.btnViewTable?.setAttribute("aria-selected", isTable ? "true" : "false");
   els.btnViewKanban?.setAttribute("aria-selected", isKanban ? "true" : "false");
-  els.btnViewGantt?.setAttribute("aria-selected", isGantt ? "true" : "false");
   if (persist) {
     syncViewUrl(state.view);
     try {
@@ -572,7 +565,6 @@ function setView(view, { persist = true } = {}) {
     }
   }
   if (isKanban) renderBoard();
-  if (isGantt) renderGantt();
 }
 
 function resolveInitialView() {
@@ -585,146 +577,6 @@ function resolveInitialView() {
     /* ignore */
   }
   return "table";
-}
-
-function parseTaskDate(value) {
-  if (!value) return null;
-  const raw = String(value);
-  const isoDay = raw.length >= 10 ? raw.slice(0, 10) : raw;
-  const d = new Date(`${isoDay}T00:00:00`);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
-
-function startOfDay(d) {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-}
-
-function addDays(d, n) {
-  const out = new Date(d);
-  out.setDate(out.getDate() + n);
-  return out;
-}
-
-function daysBetween(a, b) {
-  return Math.round((startOfDay(b) - startOfDay(a)) / 86400000);
-}
-
-function clamp(n, min, max) {
-  return Math.min(max, Math.max(min, n));
-}
-
-function monthWindow(rangeStart, rangeEnd) {
-  const months = [];
-  const cursor = new Date(rangeStart.getFullYear(), rangeStart.getMonth(), 1);
-  const last = new Date(rangeEnd.getFullYear(), rangeEnd.getMonth(), 1);
-  while (cursor <= last) {
-    const start = new Date(cursor);
-    const end = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0);
-    months.push({
-      start,
-      end,
-      label: start.toLocaleDateString("id-ID", { month: "short", year: "2-digit" }),
-    });
-    cursor.setMonth(cursor.getMonth() + 1);
-  }
-  if (!months.length) {
-    const now = startOfDay(new Date());
-    months.push({
-      start: new Date(now.getFullYear(), now.getMonth(), 1),
-      end: new Date(now.getFullYear(), now.getMonth() + 1, 0),
-      label: now.toLocaleDateString("id-ID", { month: "short", year: "2-digit" }),
-    });
-  }
-  return months;
-}
-
-function taskSchedule(task) {
-  const created = parseTaskDate(task.created_at) || startOfDay(new Date());
-  let end = parseTaskDate(task.due_date) || parseTaskDate(task.completed_at) || addDays(created, 3);
-  let start = created;
-  if (end < start) end = start;
-  const today = startOfDay(new Date());
-  const overdue = task.status !== "done" && Boolean(task.due_date) && end < today;
-  return { start, end, overdue };
-}
-
-function renderGantt() {
-  if (!els.ganttHost) return;
-  const items = filteredTasksFlat()
-    .slice()
-    .sort((a, b) => {
-      const sa = taskSchedule(a);
-      const sb = taskSchedule(b);
-      return sa.start - sb.start || String(a.title || "").localeCompare(String(b.title || ""));
-    });
-
-  if (!items.length) {
-    els.ganttHost.innerHTML = `<div class="tk-gantt-empty">Belum ada task untuk ditampilkan di Gantt.</div>`;
-    return;
-  }
-
-  const schedules = items.map((task) => ({ task, ...taskSchedule(task) }));
-  let minStart = schedules.reduce((m, s) => (s.start < m ? s.start : m), schedules[0].start);
-  let maxEnd = schedules.reduce((m, s) => (s.end > m ? s.end : m), schedules[0].end);
-  minStart = addDays(minStart, -3);
-  maxEnd = addDays(maxEnd, 3);
-  const months = monthWindow(minStart, maxEnd);
-  const windowStart = months[0].start;
-  const windowEnd = months[months.length - 1].end;
-  const totalDays = Math.max(daysBetween(windowStart, windowEnd), 1);
-  const today = startOfDay(new Date());
-  const todayPct = clamp((daysBetween(windowStart, today) / totalDays) * 100, 0, 100);
-  const showToday = today >= windowStart && today <= windowEnd;
-
-  const monthHead = months
-    .map((m) => `<div class="tk-gantt-month">${escapeHtml(m.label)}</div>`)
-    .join("");
-
-  const rows = schedules
-    .map(({ task, start, end, overdue }) => {
-      const left = clamp((daysBetween(windowStart, start) / totalDays) * 100, 0, 100);
-      const right = clamp((daysBetween(windowStart, end) / totalDays) * 100, 0, 100);
-      const width = Math.max(right - left, 2.5);
-      const status = task.status || "todo";
-      const tone = overdue ? "overdue" : status;
-      const meta = [
-        STATUS_LABELS[status] || status,
-        task.due_date ? `Due ${formatDueShort(task.due_date)}` : "Tanpa due",
-        task.project_name || "",
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      const barLabel = task.due_date ? formatDueShort(task.due_date) : "";
-      return `
-        <div class="tk-gantt-row" data-task-id="${task.id}">
-          <div class="tk-gantt-label">
-            <button type="button" data-gantt-edit="${task.id}" title="${escapeAttr(task.title || "")}">
-              <strong>${escapeHtml(task.title || "Untitled")}</strong>
-              <span>${escapeHtml(meta)}</span>
-            </button>
-          </div>
-          <div class="tk-gantt-track">
-            ${showToday ? `<i class="tk-gantt-today" style="left:${todayPct}%" aria-hidden="true"></i>` : ""}
-            <button
-              type="button"
-              class="tk-gantt-bar is-${escapeHtml(tone)}"
-              style="left:${left}%;width:${width}%"
-              data-gantt-edit="${task.id}"
-              title="${escapeAttr(`${task.title || ""} · ${meta}`)}"
-            >${escapeHtml(barLabel)}</button>
-          </div>
-        </div>`;
-    })
-    .join("");
-
-  els.ganttHost.innerHTML = `
-    <div class="tk-gantt">
-      <div class="tk-gantt-head">
-        <div class="tk-gantt-axis">Task</div>
-        <div class="tk-gantt-months" style="grid-template-columns:repeat(${months.length},minmax(0,1fr))">${monthHead}</div>
-      </div>
-      ${rows}
-    </div>`;
 }
 
 function renderPager(total, page, pages) {
@@ -1049,7 +901,6 @@ function refreshListViews() {
   renderStats();
   renderTable();
   renderBoard();
-  if (state.view === "gantt" || els.ganttView) renderGantt();
 }
 
 function renderAllViews() {
@@ -1523,13 +1374,6 @@ function wireTableEvents() {
     const btn = e.target.closest("[data-view]");
     if (!btn) return;
     setView(btn.dataset.view || "table");
-  });
-
-  els.ganttHost?.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-gantt-edit]");
-    if (!btn) return;
-    const task = findTask(btn.dataset.ganttEdit);
-    if (task) openModal(task);
   });
 }
 

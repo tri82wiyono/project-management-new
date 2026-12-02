@@ -4,6 +4,7 @@
   const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
   const DAY_PX = 18;
+  const PAGE_SIZE = 12;
 
   const state = {
     year: new Date().getFullYear(),
@@ -11,19 +12,26 @@
     projectId: "",
     status: "",
     pic: "",
+    query: "",
+    page: 1,
     view: "gantt",
     data: null,
+    expanded: {},
   };
 
   const els = {
     project: $("tl-project-filter"),
     status: $("tl-status-filter"),
     pic: $("tl-pic-filter"),
+    search: $("tl-project-search"),
+    reset: $("tl-reset-filters"),
     dateRange: $("tl-date-range"),
     rangeChip: $("tl-range-chip"),
     host: $("tl-view-host"),
     title: $("tl-view-title"),
     meta: $("tl-view-meta"),
+    pageMeta: $("tl-page-meta"),
+    pager: $("tl-pager"),
     summary: $("tl-summary"),
     milestones: $("tl-milestones"),
     activity: $("tl-activity"),
@@ -100,11 +108,66 @@
 
   function filteredProjects() {
     const rows = state.data?.projects || [];
+    const q = String(state.query || "").trim().toLowerCase();
     return rows.filter((p) => {
+      if (state.projectId && String(p.id) !== String(state.projectId)) return false;
       if (state.status && p.health !== state.status) return false;
       if (state.pic && p.pic !== state.pic) return false;
+      if (q) {
+        const hay = `${p.name || ""} ${p.pic || ""} ${p.code || ""} ${p.team || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     });
+  }
+
+  function paginate(items) {
+    const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+    if (state.page > pages) state.page = pages;
+    if (state.page < 1) state.page = 1;
+    const start = (state.page - 1) * PAGE_SIZE;
+    return {
+      items: items.slice(start, start + PAGE_SIZE),
+      total: items.length,
+      page: state.page,
+      pages,
+      start,
+    };
+  }
+
+  function renderPager(total, page, pages) {
+    if (!els.pager) return;
+    if (pages <= 1) {
+      els.pager.innerHTML = "";
+      return;
+    }
+    const btn = (label, target, disabled = false, active = false) =>
+      `<button type="button" class="tl-page-btn${active ? " is-active" : ""}" data-page="${target}" ${
+        disabled ? "disabled" : ""
+      }>${label}</button>`;
+    const bits = [btn("«", 1, page <= 1), btn("‹", Math.max(1, page - 1), page <= 1)];
+    let start = Math.max(1, page - 1);
+    let end = Math.min(pages, start + 2);
+    start = Math.max(1, end - 2);
+    for (let i = start; i <= end; i += 1) bits.push(btn(String(i), i, false, i === page));
+    if (end < pages) {
+      bits.push(`<span class="tl-page-ellipsis">…</span>`);
+      bits.push(btn(String(pages), pages));
+    }
+    bits.push(btn("›", Math.min(pages, page + 1), page >= pages));
+    bits.push(btn("»", pages, page >= pages));
+    els.pager.innerHTML = bits.join("");
+  }
+
+  function renderPageMeta(total, pageItems, start) {
+    if (!els.pageMeta) return;
+    if (!total) {
+      els.pageMeta.textContent = "Tidak ada project";
+      return;
+    }
+    const from = start + 1;
+    const to = start + pageItems.length;
+    els.pageMeta.textContent = `Menampilkan ${from} – ${to} dari ${total} project`;
   }
 
   function barTone(health) {
@@ -210,6 +273,40 @@
     return `${y}-${m}-${day}`;
   }
 
+  function projectTasks(project) {
+    const rows = project.tasks || project.modules || [];
+    return rows.slice().sort((a, b) => String(a.start_date || a.date || "").localeCompare(String(b.start_date || b.date || "")));
+  }
+
+  function isExpanded(projectId) {
+    const key = String(projectId);
+    if (Object.prototype.hasOwnProperty.call(state.expanded, key)) {
+      return Boolean(state.expanded[key]);
+    }
+    return true; // default: show tasks under project
+  }
+
+  function barGeometry(startValue, endValue, windowStart, totalDays) {
+    const start = parseDate(startValue);
+    const end = parseDate(endValue);
+    const leftDays = clamp(daysBetween(windowStart, start), 0, totalDays);
+    const rightDays = clamp(daysBetween(windowStart, end) + 1, 0, totalDays);
+    const widthDays = Math.max(rightDays - leftDays, 1);
+    return { left: leftDays * DAY_PX, width: widthDays * DAY_PX };
+  }
+
+  function taskBarTone(task) {
+    const status = task.status || "todo";
+    if (status === "done") return "done";
+    if (status === "review") return "review";
+    if (status === "in_progress") return "in_progress";
+    if (task.due_date) {
+      const due = parseDate(task.due_date);
+      if (due < startOfDay(new Date())) return "delayed";
+    }
+    return "todo";
+  }
+
   function renderGantt(projects, data) {
     if (!projects.length) {
       els.host.innerHTML = `<div class="tl-empty">Belum ada project pada filter ini.</div>`;
@@ -238,54 +335,92 @@
       )
       .join("");
 
-    const labelRows = projects
-      .map((p) => {
-        const progress = clamp(Number(p.progress || 0), 0, 100);
-        return `
-          <div class="tl-gantt-label-row">
-            <a class="tl-project-label" href="/projects/${p.id}" title="${escapeAttr(p.name)}">
-              <strong>${escapeHtml(p.name)}</strong>
-              <span>${escapeHtml(p.health_label || p.status_label)} · ${Math.round(progress)}%</span>
-            </a>
-          </div>`;
-      })
-      .join("");
+    const labelParts = [];
+    const trackParts = [];
 
-    const trackRows = projects
-      .map((p) => {
-        const start = parseDate(p.start_date);
-        const end = parseDate(p.end_date);
-        const leftDays = clamp(daysBetween(windowStart, start), 0, totalDays);
-        const rightDays = clamp(daysBetween(windowStart, end) + 1, 0, totalDays);
-        const widthDays = Math.max(rightDays - leftDays, 1);
-        const left = leftDays * DAY_PX;
-        const width = widthDays * DAY_PX;
-        const progress = clamp(Number(p.progress || 0), 0, 100);
-        const tone = barTone(p.health);
-        const meta = `${fmtShort(p.start_date)} → ${fmtShort(p.end_date)}`;
-        return `
-          <div class="tl-gantt-track-row">
+    projects.forEach((p) => {
+      const tasks = projectTasks(p);
+      const expanded = isExpanded(p.id);
+      const progress = clamp(Number(p.progress || 0), 0, 100);
+      const projGeo = barGeometry(p.start_date, p.end_date, windowStart, totalDays);
+      const tone = barTone(p.health);
+      const meta = `${fmtShort(p.start_date)} → ${fmtShort(p.end_date)}`;
+      const taskCount = Number(p.task_count ?? tasks.length);
+
+      labelParts.push(`
+        <div class="tl-gantt-label-row is-project">
+          <button type="button" class="tl-expand-btn" data-expand-project="${p.id}" aria-expanded="${expanded ? "true" : "false"}" title="${expanded ? "Sembunyikan task" : "Tampilkan task"}">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" aria-hidden="true"><path d="${expanded ? "M6 9l6 6 6-6" : "M9 6l6 6-6 6"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <a class="tl-project-label" href="/projects/${p.id}" title="${escapeAttr(p.name)}">
+            <strong>${escapeHtml(p.name)}</strong>
+            <span>${escapeHtml(p.health_label || p.status_label)} · ${Math.round(progress)}% · ${taskCount} task</span>
+          </a>
+        </div>`);
+
+      trackParts.push(`
+        <div class="tl-gantt-track-row is-project">
+          <div class="tl-track" style="width:${canvasWidth}px">
+            <a
+              class="tl-bar ${tone}"
+              href="/projects/${p.id}"
+              style="left:${projGeo.left}px;width:${projGeo.width}px"
+              title="${escapeAttr(`${p.name} · ${meta} · ${Math.round(progress)}%`)}"
+            >${Math.round(progress)}%</a>
+          </div>
+        </div>`);
+
+      if (!expanded) return;
+
+      if (!tasks.length) {
+        labelParts.push(`
+          <div class="tl-gantt-label-row is-task is-empty">
+            <span class="tl-task-label"><em>Belum ada task</em></span>
+          </div>`);
+        trackParts.push(`
+          <div class="tl-gantt-track-row is-task is-empty">
+            <div class="tl-track" style="width:${canvasWidth}px"></div>
+          </div>`);
+        return;
+      }
+
+      tasks.forEach((task) => {
+        const startValue = task.start_date || task.date || p.start_date;
+        const endValue = task.end_date || task.due_date || task.date || startValue;
+        const geo = barGeometry(startValue, endValue, windowStart, totalDays);
+        const taskTone = taskBarTone(task);
+        const taskMeta = `${fmtShort(startValue)} → ${fmtShort(endValue)}`;
+        const href = `/tasks?project_id=${p.id}&task_id=${task.id}`;
+        labelParts.push(`
+          <div class="tl-gantt-label-row is-task">
+            <a class="tl-task-label" href="${href}" title="${escapeAttr(task.title || "")}">
+              <strong>${escapeHtml(task.title || "Untitled task")}</strong>
+              <span>${escapeHtml(task.status_label || task.status || "")}${task.due_date ? ` · Due ${escapeHtml(fmtShort(task.due_date))}` : ""}</span>
+            </a>
+          </div>`);
+        trackParts.push(`
+          <div class="tl-gantt-track-row is-task">
             <div class="tl-track" style="width:${canvasWidth}px">
               <a
-                class="tl-bar ${tone}"
-                href="/projects/${p.id}"
-                style="left:${left}px;width:${width}px"
-                title="${escapeAttr(`${p.name} · ${meta} · ${Math.round(progress)}%`)}"
-              >${Math.round(progress)}%</a>
+                class="tl-bar tl-task-bar is-${escapeHtml(taskTone)}"
+                href="${href}"
+                style="left:${geo.left}px;width:${geo.width}px"
+                title="${escapeAttr(`${task.title || ""} · ${taskMeta}`)}"
+              >${escapeHtml(task.status_label || task.status || "")}</a>
             </div>
-          </div>`;
-      })
-      .join("");
+          </div>`);
+      });
+    });
 
     els.host.innerHTML = `
       <div class="tl-gantt">
         <div class="tl-gantt-frame">
           <aside class="tl-gantt-sidebar">
             <div class="tl-gantt-sidebar-head">
-              <span>Project</span>
+              <span>Project / Task</span>
               <small>Tahun / Bulan / Minggu</small>
             </div>
-            ${labelRows}
+            ${labelParts.join("")}
           </aside>
           <div class="tl-gantt-scroll">
             <div class="tl-gantt-canvas" style="width:${canvasWidth}px;min-width:${canvasWidth}px">
@@ -297,12 +432,12 @@
               <div class="tl-gantt-tracks" style="position:relative">
                 <div class="tl-gantt-guides" style="position:absolute;inset:0;display:flex;pointer-events:none;z-index:0">${weekGuides}</div>
                 ${showToday ? `<i class="tl-gantt-today" style="left:${todayLeft}px" title="Hari ini"></i>` : ""}
-                ${trackRows}
+                ${trackParts.join("")}
               </div>
             </div>
           </div>
         </div>
-        <p class="tl-hint">Header: Tahun → Bulan → Minggu (W = minggu ISO). Bar = Start → Target. Garis merah = hari ini. Geser horizontal untuk melihat rentang penuh.</p>
+        <p class="tl-hint">Bar project = Start → Target. Bar task = dibuat → due date. Klik panah untuk buka/tutup task. Garis merah = hari ini.</p>
       </div>`;
   }
 
@@ -455,6 +590,7 @@
 
   function setView(view) {
     state.view = view === "milestone" ? "milestone" : "gantt";
+    state.page = 1;
     els.tabs.forEach((btn) => {
       const active = btn.dataset.view === state.view;
       btn.classList.toggle("is-active", active);
@@ -471,9 +607,12 @@
   function renderMain() {
     if (!state.data) return;
     const projects = filteredProjects();
+    const page = paginate(projects);
     if (els.meta) els.meta.textContent = `${projects.length} project`;
-    if (state.view === "milestone") renderMilestoneView(projects);
-    else renderGantt(projects, state.data);
+    renderPageMeta(page.total, page.items, page.start);
+    renderPager(page.total, page.page, page.pages);
+    if (state.view === "milestone") renderMilestoneView(page.items);
+    else renderGantt(page.items, state.data);
     renderSummary(state.data.summary || {}, projects);
     renderUpcomingMilestones(state.data, projects);
     renderActivity(projects);
@@ -484,7 +623,7 @@
       year: String(state.year),
       month: String(state.month),
     });
-    if (state.projectId) params.set("project_id", state.projectId);
+    // Always load the full schedule once; search/project/status/pic filter client-side.
 
     const res = await fetch(`/api/timeline?${params.toString()}`, { credentials: "same-origin" });
     if (res.status === 401) {
@@ -496,27 +635,72 @@
     state.data = data;
     state.year = data.year;
     state.month = data.month;
+    state.page = 1;
     renderFilters(data);
+    renderMain();
+  }
+
+  function resetFilters() {
+    state.projectId = "";
+    state.status = "";
+    state.pic = "";
+    state.query = "";
+    state.page = 1;
+    if (els.project) els.project.value = "";
+    if (els.status) els.status.value = "";
+    if (els.pic) els.pic.value = "";
+    if (els.search) els.search.value = "";
     renderMain();
   }
 
   function wireEvents() {
     els.project?.addEventListener("change", (e) => {
       state.projectId = e.target.value;
-      loadTimeline().catch((err) => {
-        els.host.innerHTML = `<div class="tl-empty">${escapeHtml(err.message)}</div>`;
-      });
+      state.page = 1;
+      renderMain();
     });
     els.status?.addEventListener("change", (e) => {
       state.status = e.target.value;
+      state.page = 1;
       renderMain();
     });
     els.pic?.addEventListener("change", (e) => {
       state.pic = e.target.value;
+      state.page = 1;
       renderMain();
     });
+
+    let searchTimer;
+    els.search?.addEventListener("input", (e) => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        state.query = e.target.value || "";
+        state.page = 1;
+        renderMain();
+      }, 180);
+    });
+
+    els.reset?.addEventListener("click", resetFilters);
+
+    els.pager?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-page]");
+      if (!btn || btn.disabled) return;
+      state.page = Number(btn.dataset.page) || 1;
+      renderMain();
+    });
+
     els.tabs.forEach((btn) => {
       btn.addEventListener("click", () => setView(btn.dataset.view || "gantt"));
+    });
+
+    els.host?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-expand-project]");
+      if (!btn) return;
+      e.preventDefault();
+      const id = String(btn.dataset.expandProject || "");
+      if (!id) return;
+      state.expanded[id] = !isExpanded(id);
+      renderMain();
     });
   }
 

@@ -39,7 +39,7 @@
     if (kind) el.classList.add(kind);
   }
 
-  // —— Menu Sidebar order ——
+  // —— Menu Sidebar order (top-level + one-level submenu) ——
   const navOrderList = $("nav-order-list");
   const navOrderStatus = $("nav-order-status");
   const navOrderReset = $("btn-nav-order-reset");
@@ -49,88 +49,335 @@
     return uid ? `pm_nav_order_${uid}` : "pm_nav_order";
   }
 
-  function readNavOrder() {
+  function normalizeNavTree(raw) {
+    if (!Array.isArray(raw) || !raw.length) return [];
+    if (typeof raw[0] === "string") {
+      return raw
+        .filter((k) => typeof k === "string" && k)
+        .map((key) => ({ key, children: [] }));
+    }
+    const seen = new Set();
+    const tree = [];
+    raw.forEach((node) => {
+      if (!node || typeof node !== "object") return;
+      const key = String(node.key || "").trim();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      const children = [];
+      (Array.isArray(node.children) ? node.children : []).forEach((childKey) => {
+        const ck = String(childKey || "").trim();
+        if (!ck || seen.has(ck) || ck === key) return;
+        seen.add(ck);
+        children.push(ck);
+      });
+      tree.push({ key, children });
+    });
+    return tree;
+  }
+
+  function readNavTree() {
     try {
       const raw = localStorage.getItem(navOrderStorageKey());
-      const order = raw ? JSON.parse(raw) : null;
-      return Array.isArray(order) ? order.filter((k) => typeof k === "string") : [];
+      return normalizeNavTree(raw ? JSON.parse(raw) : null);
     } catch {
       return [];
     }
   }
 
-  function writeNavOrder(keys) {
+  function writeNavTree(tree) {
     try {
-      localStorage.setItem(navOrderStorageKey(), JSON.stringify(keys));
+      localStorage.setItem(navOrderStorageKey(), JSON.stringify(normalizeNavTree(tree)));
     } catch {
       /* ignore */
     }
   }
 
-  function currentNavKeys() {
-    return [...(navOrderList?.querySelectorAll(".nav-order-item[data-nav-key]") || [])].map(
-      (el) => el.dataset.navKey
-    );
-  }
-
-  function applyOrderToList(order) {
-    if (!navOrderList || !order.length) return;
-    const map = new Map(
-      [...navOrderList.querySelectorAll(".nav-order-item[data-nav-key]")].map((el) => [
+  function navItemMap() {
+    return new Map(
+      [...(navOrderList?.querySelectorAll(".nav-order-item[data-nav-key]") || [])].map((el) => [
         el.dataset.navKey,
         el,
       ])
     );
-    order.forEach((key) => {
-      const el = map.get(key);
-      if (el) navOrderList.appendChild(el);
-    });
   }
 
-  function applyOrderToSidebar(order) {
+  function getBlock(item) {
+    if (!item) return [];
+    const block = [item];
+    if (item.dataset.parent) return block;
+    let next = item.nextElementSibling;
+    while (next && next.dataset.parent === item.dataset.navKey) {
+      block.push(next);
+      next = next.nextElementSibling;
+    }
+    return block;
+  }
+
+  function syncNavItemChrome(item) {
+    if (!item) return;
+    const parent = item.dataset.parent || "";
+    const isChild = Boolean(parent);
+    item.classList.toggle("is-child", isChild);
+    item.classList.toggle("is-parent", !isChild && Boolean(item.nextElementSibling?.dataset.parent === item.dataset.navKey));
+    const badge = item.querySelector("[data-nav-badge]");
+    if (badge) badge.hidden = !isChild;
+  }
+
+  function syncAllNavChrome() {
+    [...(navOrderList?.querySelectorAll(".nav-order-item") || [])].forEach(syncNavItemChrome);
+  }
+
+  function serializeNavTree() {
+    const items = [...(navOrderList?.querySelectorAll(".nav-order-item[data-nav-key]") || [])];
+    const tree = [];
+    let current = null;
+    items.forEach((el) => {
+      const key = el.dataset.navKey;
+      const parent = el.dataset.parent || "";
+      if (!parent) {
+        current = { key, children: [] };
+        tree.push(current);
+        return;
+      }
+      if (current && parent === current.key) {
+        current.children.push(key);
+        return;
+      }
+      // Orphan child → promote
+      el.dataset.parent = "";
+      current = { key, children: [] };
+      tree.push(current);
+    });
+    return tree;
+  }
+
+  function applyTreeToList(tree) {
+    if (!navOrderList || !tree.length) return;
+    const map = navItemMap();
+    const used = new Set();
+    tree.forEach((node) => {
+      const el = map.get(node.key);
+      if (!el) return;
+      el.dataset.parent = "";
+      navOrderList.appendChild(el);
+      used.add(node.key);
+      (node.children || []).forEach((childKey) => {
+        const child = map.get(childKey);
+        if (!child) return;
+        child.dataset.parent = node.key;
+        navOrderList.appendChild(child);
+        used.add(childKey);
+      });
+    });
+    // Keep any leftover items (permission-filtered mismatches) as top-level at end
+    map.forEach((el, key) => {
+      if (used.has(key)) return;
+      el.dataset.parent = "";
+      navOrderList.appendChild(el);
+    });
+    syncAllNavChrome();
+  }
+
+  function applyTreeToSidebar(tree) {
     const nav = document.getElementById("sidebar-nav");
-    if (!nav || !order.length) return;
+    if (!nav || !tree.length) return;
     const map = new Map(
       [...nav.querySelectorAll(".nav-item[data-section]")].map((el) => [
         el.getAttribute("data-section"),
         el,
       ])
     );
-    order.forEach((key) => {
-      const el = map.get(key);
-      if (el) nav.appendChild(el);
+    const used = new Set();
+    tree.forEach((node) => {
+      const el = map.get(node.key);
+      if (!el) return;
+      el.classList.remove("is-sub", "is-parent", "is-expanded");
+      el.removeAttribute("data-parent");
+      el.removeAttribute("aria-expanded");
+      el.hidden = false;
+      nav.appendChild(el);
+      used.add(node.key);
+      (node.children || []).forEach((childKey) => {
+        const child = map.get(childKey);
+        if (!child) return;
+        child.classList.add("is-sub");
+        child.classList.remove("is-parent", "is-expanded");
+        child.setAttribute("data-parent", node.key);
+        child.removeAttribute("aria-expanded");
+        child.hidden = false;
+        nav.appendChild(child);
+        used.add(childKey);
+      });
     });
+    map.forEach((el, key) => {
+      if (used.has(key)) return;
+      el.classList.remove("is-sub", "is-parent", "is-expanded");
+      el.removeAttribute("data-parent");
+      el.removeAttribute("aria-expanded");
+      el.hidden = false;
+      nav.appendChild(el);
+    });
+    if (typeof window.pmInitNavSubmenus === "function") {
+      window.pmInitNavSubmenus();
+    }
   }
 
   function persistNavOrder(message) {
-    const keys = currentNavKeys();
-    writeNavOrder(keys);
-    applyOrderToSidebar(keys);
+    const tree = serializeNavTree();
+    writeNavTree(tree);
+    applyTreeToSidebar(tree);
+    syncAllNavChrome();
     setStatus(navOrderStatus, message || "Urutan menu disimpan.", "ok");
+  }
+
+  function promoteChildrenOf(item) {
+    if (!item || item.dataset.parent) return;
+    const kids = [];
+    let next = item.nextElementSibling;
+    while (next && next.dataset.parent === item.dataset.navKey) {
+      kids.push(next);
+      next = next.nextElementSibling;
+    }
+    kids.forEach((kid) => {
+      kid.dataset.parent = "";
+    });
+  }
+
+  function setAsChild(item, parentItem) {
+    if (!navOrderList || !item || !parentItem || item === parentItem) return false;
+    if (parentItem.dataset.parent) return false; // only one nesting level
+    if (item.dataset.navKey === parentItem.dataset.navKey) return false;
+
+    // Detach children of the dragged item first (flatten), while it is still top-level
+    promoteChildrenOf(item);
+
+    // Capture move targets BEFORE mutating parent attr (getBlock depends on it)
+    const moving = [item];
+    const parentBlock = getBlock(parentItem);
+    const ref = parentBlock[parentBlock.length - 1]?.nextElementSibling || null;
+
+    // Move DOM first, then mark hierarchy
+    moving.forEach((el) => {
+      if (el !== ref) navOrderList.insertBefore(el, ref);
+    });
+    item.dataset.parent = parentItem.dataset.navKey || "";
+    syncNavItemChrome(parentItem);
+    syncNavItemChrome(item);
+    return true;
+  }
+
+  function setAsTopLevel(item, referenceNode = null) {
+    if (!item) return;
+    item.dataset.parent = "";
+    const block = getBlock(item);
+    if (referenceNode) {
+      block.forEach((el) => {
+        if (el !== referenceNode) navOrderList.insertBefore(el, referenceNode);
+      });
+    }
+    syncNavItemChrome(item);
+  }
+
+  function previousTopLevel(item) {
+    let prev = item?.previousElementSibling || null;
+    while (prev && prev.dataset.parent) prev = prev.previousElementSibling;
+    return prev;
   }
 
   function moveNavItem(item, direction) {
     if (!navOrderList || !item) return;
-    if (direction === "up" && item.previousElementSibling) {
-      navOrderList.insertBefore(item, item.previousElementSibling);
+    if (direction === "indent") {
+      const parent = previousTopLevel(item);
+      if (!parent) {
+        setStatus(navOrderStatus, "Tidak ada menu di atasnya untuk dijadikan induk.", "err");
+        return;
+      }
+      if (setAsChild(item, parent)) persistNavOrder(`"${item.querySelector(".nav-order-label")?.textContent || "Menu"}" jadi submenu.`);
+      else setStatus(navOrderStatus, "Tidak bisa dijadikan submenu.", "err");
+      return;
+    }
+    if (direction === "outdent") {
+      if (!item.dataset.parent) {
+        setStatus(navOrderStatus, "Ini sudah menu utama.", "err");
+        return;
+      }
+      const parentKey = item.dataset.parent;
+      const parent = [...navOrderList.querySelectorAll(".nav-order-item")].find(
+        (el) => el.dataset.navKey === parentKey
+      );
+      item.dataset.parent = "";
+      if (parent) {
+        // Place immediately after the parent block
+        let anchor = parent.nextElementSibling;
+        while (anchor && anchor.dataset.parent === parentKey) anchor = anchor.nextElementSibling;
+        navOrderList.insertBefore(item, anchor);
+      }
+      syncAllNavChrome();
+      persistNavOrder("Menu dijadikan menu utama.");
+      return;
+    }
+
+    const block = getBlock(item);
+    if (direction === "up") {
+      let prev = block[0].previousElementSibling;
+      if (!prev) return;
+      if (prev.dataset.parent && prev.dataset.parent === item.dataset.parent) {
+        navOrderList.insertBefore(block[0], prev);
+        // move rest of block after first
+        for (let i = 1; i < block.length; i += 1) {
+          navOrderList.insertBefore(block[i], block[i - 1].nextElementSibling);
+        }
+      } else {
+        // jump before previous top-level block
+        while (prev?.dataset.parent) prev = prev.previousElementSibling;
+        if (!prev) return;
+        const prevBlockStart = prev;
+        block.forEach((el) => navOrderList.insertBefore(el, prevBlockStart));
+      }
       persistNavOrder("Urutan diperbarui.");
-    } else if (direction === "down" && item.nextElementSibling) {
-      navOrderList.insertBefore(item.nextElementSibling, item);
+      return;
+    }
+    if (direction === "down") {
+      const last = block[block.length - 1];
+      let next = last.nextElementSibling;
+      if (!next) return;
+      if (item.dataset.parent) {
+        // among siblings / after next sibling
+        const after = next.dataset.parent === item.dataset.parent ? next.nextElementSibling : next;
+        block.forEach((el) => navOrderList.insertBefore(el, after));
+      } else {
+        const nextBlock = getBlock(next.dataset.parent ? previousTopLevel(next) || next : next);
+        const after = nextBlock[nextBlock.length - 1]?.nextElementSibling || null;
+        block.forEach((el) => navOrderList.insertBefore(el, after));
+      }
       persistNavOrder("Urutan diperbarui.");
     }
   }
 
   if (navOrderList) {
-    const saved = readNavOrder();
-    if (saved.length) applyOrderToList(saved);
+    const saved = readNavTree();
+    if (saved.length) applyTreeToList(saved);
+    else syncAllNavChrome();
 
     let dragEl = null;
+    let dropMode = "before";
+    let nestOver = null;
 
     navOrderList.addEventListener("dragstart", (event) => {
-      const item = event.target.closest(".nav-order-item");
-      if (!item) return;
+      const handle = event.target.closest(".nav-order-handle");
+      if (!handle) {
+        event.preventDefault();
+        return;
+      }
+      const item = handle.closest(".nav-order-item");
+      if (!item) {
+        event.preventDefault();
+        return;
+      }
       dragEl = item;
+      nestOver = null;
       item.classList.add("is-dragging");
+      getBlock(item).forEach((el) => el.classList.add("is-dragging-block"));
       event.dataTransfer.effectAllowed = "move";
       try {
         event.dataTransfer.setData("text/plain", item.dataset.navKey || "");
@@ -141,34 +388,89 @@
 
     navOrderList.addEventListener("dragend", () => {
       dragEl?.classList.remove("is-dragging");
-      navOrderList.querySelectorAll(".nav-order-item.is-over").forEach((el) => {
-        el.classList.remove("is-over");
+      navOrderList.querySelectorAll(".is-dragging-block, .is-over, .is-nest").forEach((el) => {
+        el.classList.remove("is-dragging-block", "is-over", "is-nest");
       });
       dragEl = null;
+      nestOver = null;
+      dropMode = "before";
     });
 
     navOrderList.addEventListener("dragover", (event) => {
       event.preventDefault();
       const over = event.target.closest(".nav-order-item");
-      if (!over || !dragEl || over === dragEl) return;
+      if (!over || !dragEl) return;
+      const block = getBlock(dragEl);
+      if (block.includes(over)) return;
+
       const rect = over.getBoundingClientRect();
-      const before = event.clientY < rect.top + rect.height / 2;
-      navOrderList.insertBefore(dragEl, before ? over : over.nextSibling);
-      navOrderList.querySelectorAll(".nav-order-item.is-over").forEach((el) => {
-        el.classList.remove("is-over");
+      const yRatio = (event.clientY - rect.top) / Math.max(rect.height, 1);
+      const xRatio = (event.clientX - rect.left) / Math.max(rect.width, 1);
+      // Nest when dropping onto the right half of a top-level item
+      const nestTarget = !over.dataset.parent && over !== dragEl && xRatio >= 0.4;
+
+      navOrderList.querySelectorAll(".nav-order-item.is-over, .nav-order-item.is-nest").forEach((el) => {
+        el.classList.remove("is-over", "is-nest");
       });
+
+      if (nestTarget) {
+        dropMode = "into";
+        nestOver = over;
+        over.classList.add("is-nest");
+        return;
+      }
+
+      nestOver = null;
+      dropMode = yRatio < 0.5 ? "before" : "after";
       over.classList.add("is-over");
+
+      // Reorder only; hierarchy changes happen on drop for nest, else keep/adjust parent
+      if (over.dataset.parent) {
+        promoteChildrenOf(dragEl);
+        dragEl.dataset.parent = over.dataset.parent;
+      } else {
+        promoteChildrenOf(dragEl);
+        dragEl.dataset.parent = "";
+      }
+
+      let ref = dropMode === "before" ? over : over.nextElementSibling;
+      if (dropMode === "after" && !over.dataset.parent) {
+        const overBlock = getBlock(over);
+        ref = overBlock[overBlock.length - 1]?.nextElementSibling || null;
+      }
+      block.forEach((el) => {
+        if (el !== ref) navOrderList.insertBefore(el, ref);
+      });
+      for (let i = 1; i < block.length; i += 1) {
+        navOrderList.insertBefore(block[i], block[i - 1].nextElementSibling);
+      }
+      syncNavItemChrome(dragEl);
     });
 
     navOrderList.addEventListener("drop", (event) => {
       event.preventDefault();
+      const over = nestOver || event.target.closest(".nav-order-item");
+      if (dragEl && over && dropMode === "into" && !over.dataset.parent) {
+        setAsChild(dragEl, over);
+        persistNavOrder("Menu dijadikan submenu.");
+        return;
+      }
+      syncAllNavChrome();
       persistNavOrder("Urutan diperbarui.");
+    });
+
+    // Buttons must not start a drag; stop propagation so clicks always work
+    navOrderList.addEventListener("pointerdown", (event) => {
+      if (event.target.closest(".nav-order-btn")) event.stopPropagation();
     });
 
     navOrderList.addEventListener("click", (event) => {
       const btn = event.target.closest("[data-nav-move]");
       if (!btn) return;
+      event.preventDefault();
+      event.stopPropagation();
       const item = btn.closest(".nav-order-item");
+      if (!item) return;
       moveNavItem(item, btn.getAttribute("data-nav-move"));
     });
 
@@ -176,13 +478,18 @@
       const items = [...navOrderList.querySelectorAll(".nav-order-item")].sort(
         (a, b) => Number(a.dataset.defaultIndex) - Number(b.dataset.defaultIndex)
       );
-      items.forEach((el) => navOrderList.appendChild(el));
+      items.forEach((el) => {
+        el.dataset.parent = "";
+        navOrderList.appendChild(el);
+      });
       try {
         localStorage.removeItem(navOrderStorageKey());
       } catch {
         /* ignore */
       }
-      applyOrderToSidebar(items.map((el) => el.dataset.navKey));
+      const tree = items.map((el) => ({ key: el.dataset.navKey, children: [] }));
+      applyTreeToSidebar(tree);
+      syncAllNavChrome();
       setStatus(navOrderStatus, "Urutan dikembalikan ke default.", "ok");
     });
   }

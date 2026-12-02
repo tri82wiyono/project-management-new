@@ -269,158 +269,18 @@
   box-shadow: none;
   background: transparent;
 }
-.tk-board-panel .tasks-kanban-panel,
-.tk-board-panel .tasks-gantt-panel {
+.tk-board-panel .tasks-kanban-panel {
   border: 0;
   border-radius: 0;
   box-shadow: none;
   background: transparent;
   padding: 12px 14px 16px;
 }
-.tk-kanban-hint,
-.tk-gantt-hint {
+.tk-kanban-hint {
   margin: 0 0 10px;
   color: #94a3b8;
   font-size: 0.72rem;
   font-weight: 600;
-}
-
-.tasks-gantt-panel {
-  min-height: 420px;
-}
-
-.tk-gantt-scroll {
-  overflow: auto;
-  max-height: min(70vh, 720px);
-  padding-bottom: 4px;
-}
-
-.tk-gantt {
-  min-width: 760px;
-  display: grid;
-  gap: 8px;
-}
-
-.tk-gantt-head,
-.tk-gantt-row {
-  display: grid;
-  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
-  gap: 10px;
-  align-items: center;
-}
-
-.tk-gantt-axis {
-  font-size: 0.68rem;
-  font-weight: 750;
-  color: #8a94a7;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.tk-gantt-months {
-  display: grid;
-  gap: 0;
-}
-
-.tk-gantt-month {
-  text-align: center;
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: #64748b;
-  padding: 4px 0;
-  border-bottom: 1px solid #eef2f7;
-}
-
-.tk-gantt-label {
-  min-width: 0;
-}
-
-.tk-gantt-label button {
-  display: grid;
-  gap: 2px;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-
-.tk-gantt-label strong {
-  display: block;
-  font-size: 0.82rem;
-  color: #12233f;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tk-gantt-label span {
-  display: block;
-  color: #8a94a7;
-  font-size: 0.68rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.tk-gantt-track {
-  position: relative;
-  height: 34px;
-  background: #f8fafc;
-  border: 1px solid #eef2f7;
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.tk-gantt-bar {
-  position: absolute;
-  top: 8px;
-  height: 18px;
-  border: 0;
-  border-radius: 999px;
-  padding: 0 8px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  color: #fff;
-  font-size: 0.58rem;
-  font-weight: 750;
-  min-width: 28px;
-  max-width: 100%;
-  cursor: pointer;
-  box-shadow: 0 4px 10px rgba(23, 48, 99, 0.12);
-  transition: filter 0.15s ease, transform 0.15s ease;
-}
-
-.tk-gantt-bar:hover {
-  filter: brightness(1.05);
-  transform: translateY(-1px);
-}
-
-.tk-gantt-bar.is-todo { background: linear-gradient(90deg, #94a3b8, #64748b); }
-.tk-gantt-bar.is-in_progress { background: linear-gradient(90deg, #60a5fa, #1f5fd6); }
-.tk-gantt-bar.is-review { background: linear-gradient(90deg, #fb923c, #ea580c); }
-.tk-gantt-bar.is-done { background: linear-gradient(90deg, #34d399, #059669); }
-.tk-gantt-bar.is-overdue { background: linear-gradient(90deg, #f87171, #dc2626); }
-
-.tk-gantt-today {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: rgba(239, 68, 68, 0.7);
-  z-index: 2;
-  pointer-events: none;
-}
-
-.tk-gantt-empty {
-  padding: 28px 12px;
-  text-align: center;
-  color: #94a3b8;
-  font-size: 0.86rem;
 }
 .tk-toolbar .tk-btn-create,
 .tk-toolbar #btn-new-task {
@@ -1300,8 +1160,7 @@
 }
 
 #tasks-kanban-view[hidden],
-#tasks-table-view[hidden],
-#tasks-gantt-view[hidden] {
+#tasks-table-view[hidden] {
   display: none !important;
 }
 

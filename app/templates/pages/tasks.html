@@ -4,7 +4,7 @@
 
 {% block head_extra %}
   <link rel="stylesheet" href="/static/css/projects.css?v=37" />
-  <link rel="stylesheet" href="/static/css/tasks.css?v=36" />
+  <link rel="stylesheet" href="/static/css/tasks.css?v=37" />
   <style>
     .tasks-page { width: min(1200px, 100%); display: grid; gap: 16px; }
     .tk-hero-panel {
@@ -166,7 +166,6 @@
       <div class="tk-board-tabs" role="tablist" aria-label="Tampilan task">
         <button type="button" class="tk-board-tab is-active" id="btn-view-table" role="tab" data-view="table" aria-selected="true">Table</button>
         <button type="button" class="tk-board-tab" id="btn-view-kanban" role="tab" data-view="kanban" aria-selected="false">Kanban</button>
-        <button type="button" class="tk-board-tab" id="btn-view-gantt" role="tab" data-view="gantt" aria-selected="false">Gantt</button>
         <span class="tk-board-tabs-meta" id="tasks-count">0 tasks</span>
       </div>
 
@@ -200,13 +199,6 @@
       <div class="panel kanban-panel tasks-kanban-panel" id="tasks-kanban-view" role="tabpanel" aria-labelledby="btn-view-kanban" hidden>
         <p class="tk-kanban-hint">Drag kartu antar kolom untuk ubah status</p>
         <div id="kanban-board" class="kanban-board"></div>
-      </div>
-
-      <div class="tasks-gantt-panel" id="tasks-gantt-view" role="tabpanel" aria-labelledby="btn-view-gantt" hidden>
-        <p class="tk-gantt-hint">Bar = dibuat → due date. Klik bar untuk edit task. Garis merah = hari ini.</p>
-        <div class="tk-gantt-scroll" id="tasks-gantt-host">
-          <div class="tk-empty-cell">Memuat Gantt…</div>
-        </div>
       </div>
     </section>
 
@@ -371,5 +363,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/tasks.js?v=32" defer></script>
+  <script src="/static/js/tasks.js?v=33" defer></script>
 {% endblock %}

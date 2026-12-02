@@ -190,14 +190,21 @@ def get_timeline_page(
     for p in visible:
         modules = []
         for t in tasks_by_project.get(p.id, []):
-            marker_date = t.due_date or p.end_date
-            if marker_date < range_start or marker_date > range_end:
-                continue
+            created_day = t.created_at.date() if t.created_at is not None else p.start_date
+            completed_day = t.completed_at.date() if t.completed_at is not None else None
+            end_day = t.due_date or completed_day or min(created_day + timedelta(days=3), p.end_date)
+            if end_day < created_day:
+                end_day = created_day
+            marker_date = t.due_date or end_day
             modules.append(
                 {
                     "id": t.id,
                     "title": t.title,
                     "date": marker_date.isoformat(),
+                    "start_date": created_day.isoformat(),
+                    "end_date": end_day.isoformat(),
+                    "due_date": t.due_date.isoformat() if t.due_date else None,
+                    "priority": t.priority,
                     "status": t.status.value,
                     "status_label": TASK_STATUS_LABEL.get(t.status, t.status.value),
                 }
@@ -237,6 +244,8 @@ def get_timeline_page(
                 "start_date": p.start_date.isoformat(),
                 "end_date": p.end_date.isoformat(),
                 "modules": modules,
+                "tasks": modules,
+                "task_count": len(modules),
                 "milestones": [
                     {"date": m["date"], "title": m["title"]} for m in modules[:8]
                 ],
