@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Early Warning · {{ app_name }}{% endblock %}
+
+{% block head_extra %}
+  <link rel="stylesheet" href="/static/css/contracts.css?v=1" />
+{% endblock %}
+
+{% block content %}
+  <div class="contracts-page" id="contracts-page">
+    <section class="contracts-shell" id="contracts-panel" hidden>
+      <div class="contracts-hero">
+        <div class="contracts-hero-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 9v4"/>
+            <path d="M12 17h.01"/>
+            <path d="M10.3 4.9 2.8 18a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.9a2 2 0 0 0-3.4 0Z"/>
+          </svg>
+        </div>
+        <div class="contracts-hero-copy">
+          <h2>Early Warning Kontrak</h2>
+          <p id="contracts-sub">Pantau kontrak berjalan, mendekati JTO, dan jatuh tempo.</p>
+        </div>
+        <button type="button" class="btn btn-ghost contracts-manage-btn" id="btn-contract-viewers" hidden>
+          Kelola akses
+        </button>
+      </div>
+
+      <div class="contracts-tabs" id="contracts-tabs" role="tablist" aria-label="Status kontrak">
+        <button type="button" class="contracts-tab is-active" data-contract-tab="active" role="tab" aria-selected="true">
+          Berjalan <span class="count" id="contract-count-active">(0)</span>
+        </button>
+        <button type="button" class="contracts-tab" data-contract-tab="near" role="tab" aria-selected="false">
+          Mendekati JTO <span class="count" id="contract-count-near">(0)</span>
+        </button>
+        <button type="button" class="contracts-tab" data-contract-tab="overdue" role="tab" aria-selected="false">
+          JTO <span class="count" id="contract-count-overdue">(0)</span>
+        </button>
+      </div>
+
+      <div class="contracts-table-wrap">
+        <table class="contracts-table" id="contracts-table">
+          <thead>
+            <tr>
+              <th>Kontrak</th>
+              <th>Divisi</th>
+              <th>PIC</th>
+              <th>Mulai</th>
+              <th>JTO</th>
+              <th>Sisa Hari</th>
+              <th>Status</th>
+              <th>Progress</th>
+            </tr>
+          </thead>
+          <tbody id="contracts-body">
+            <tr><td colspan="8" class="muted">Memuat…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="contracts-manage-only" id="contracts-manage-only" hidden>
+      <article class="contracts-manage-panel">
+        <div>
+          <h2>Akses Early Warning Kontrak</h2>
+          <p>Menu Early Warning hanya tampil untuk user yang dicentang. Anda dapat mengelola daftar akses.</p>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-contract-viewers-manage-only">Kelola akses</button>
+      </article>
+    </section>
+
+    <div class="modal-backdrop" id="contract-viewers-modal" hidden>
+      <div class="modal-card contracts-modal" role="dialog" aria-modal="true" aria-labelledby="contract-viewers-title">
+        <div class="contracts-modal-head">
+          <div>
+            <h2 id="contract-viewers-title">Akses Early Warning Kontrak</h2>
+            <p>Hanya user yang dicentang yang dapat melihat menu Early Warning Kontrak.</p>
+          </div>
+          <button type="button" class="contracts-link" id="btn-close-contract-viewers">Tutup</button>
+        </div>
+        <label class="contracts-field">
+          <span>Divisi</span>
+          <select id="contract-viewer-division"></select>
+        </label>
+        <div class="contracts-viewer-list" id="contract-viewer-candidates">
+          <p class="muted">Pilih divisi terlebih dahulu.</p>
+        </div>
+        <p class="form-error" id="contract-viewers-error" hidden></p>
+        <div class="form-page-actions" style="padding-top:12px">
+          <button type="button" class="btn btn-ghost" id="btn-cancel-contract-viewers">Batal</button>
+          <button type="button" class="btn btn-primary" id="btn-save-contract-viewers">Simpan akses</button>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="/static/js/contracts.js?v=1" defer></script>
+{% endblock %}

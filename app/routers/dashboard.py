@@ -131,6 +131,21 @@ class ContractViewersUpdate(BaseModel):
     user_ids: list[int] = Field(default_factory=list)
 
 
+@router.get("/contracts")
+def contracts_early_warning(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("dashboard.view")),
+) -> dict:
+    """Early Warning Kontrak — payload untuk halaman /contracts."""
+    data = svc.get_contract_early_warning(db, user=user)
+    if not (data.get("can_view") or data.get("can_manage")):
+        raise HTTPException(
+            status_code=403,
+            detail="Tidak berhak melihat Early Warning Kontrak",
+        )
+    return data
+
+
 @router.get("/contracts/viewers")
 def contract_viewers(
     division_id: int = Query(...),

@@ -314,10 +314,15 @@ def _page_context(
     page_subtitle: str,
     extra: dict | None = None,
 ) -> dict:
+    from app.services.dashboard import (
+        can_manage_contract_viewers,
+        can_view_contract_early_warning,
+    )
+
     user = get_optional_user(request, db)
     current = _user_context(request, db)
     perms = _allowed_permissions(db, user)
-    return build_page_context(
+    context = build_page_context(
         active_page=active_page,
         page_title=page_title,
         page_subtitle=page_subtitle,
@@ -325,6 +330,19 @@ def _page_context(
         extra=extra,
         allowed_permissions=perms,
     )
+    # Early Warning menu: checklist viewers (+ Admin) or managers who kelola akses.
+    show_contracts = bool(
+        user
+        and (
+            can_view_contract_early_warning(db, user)
+            or can_manage_contract_viewers(db, user)
+        )
+    )
+    if not show_contracts:
+        context["nav_items"] = [
+            item for item in (context.get("nav_items") or []) if item.get("key") != "contracts"
+        ]
+    return context
 
 
 def _require_page_permission(request: Request, db: Session, *permissions: str):
@@ -540,6 +558,31 @@ def calendar_page(request: Request, db: Session = Depends(get_db)) -> HTMLRespon
         page_subtitle="Kelola agenda, deadline, dan jadwal project dalam satu kalender.",
     )
     return templates.TemplateResponse(request, "pages/calendar.html", context)
+
+
+@app.get("/contracts", response_class=HTMLResponse)
+def contracts_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
+    from app.services.dashboard import (
+        can_manage_contract_viewers,
+        can_view_contract_early_warning,
+    )
+
+    denied = _require_page_permission(request, db, "dashboard.view")
+    if denied:
+        return denied
+    user = get_optional_user(request, db)
+    if not user or not (
+        can_view_contract_early_warning(db, user) or can_manage_contract_viewers(db, user)
+    ):
+        return HTMLResponse(FORBIDDEN_PAGE_HTML, status_code=403)
+    context = _page_context(
+        request,
+        db,
+        active_page="contracts",
+        page_title="Early Warning Kontrak",
+        page_subtitle="Pantau kontrak berjalan, mendekati JTO, dan jatuh tempo.",
+    )
+    return templates.TemplateResponse(request, "pages/contracts.html", context)
 
 
 @app.get("/tasks", response_class=HTMLResponse)

@@ -62,6 +62,15 @@ NAV_ITEMS = [
         "permissions": ["calendar.view", "dashboard.view"],
     },
     {
+        "key": "contracts",
+        "label": "Early Warning",
+        "icon": "⚠",
+        "href": "/contracts",
+        # Visibility further gated by checklist in _page_context (contract_ew).
+        "permissions": ["dashboard.view"],
+        "gate": "contract_ew",
+    },
+    {
         "key": "settings",
         "label": "Settings",
         "icon": "⚙",

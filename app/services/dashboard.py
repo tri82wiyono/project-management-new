@@ -1335,7 +1335,6 @@ def get_home_overview(db: Session, user: User | None = None) -> dict:
         "activity": activity[:8],
         "sprints": sprint_rows,
         "deadlines": deadlines,
-        "contracts": get_contract_early_warning(db, user=user),
     }
 
 
@@ -1353,7 +1352,6 @@ def get_dashboard_summary(db: Session, user: User | None = None) -> dict:
         "overdue": get_overdue_alert(db, user=user),
         "sprints": get_sprint_overview(db, user=user),
         "classifications": get_classification_overview(db, user=user),
-        "contracts": get_contract_early_warning(db, user=user),
     }
 
 

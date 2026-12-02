@@ -17,38 +17,6 @@
     .home-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
     .home-panel-head h2 { margin: 0; font-size: 13px; font-weight: 750; color: #12233f; }
     .home-bottom { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.85fr) minmax(260px, 0.85fr); gap: 14px; }
-    .home-contracts { width: 100%; }
-    .home-contracts[hidden] { display: none !important; }
-    .home-contracts-sub { margin: 4px 0 0; color: #8a94a7; font-size: 11px; font-weight: 600; }
-    .home-contract-head-right { display: grid; justify-items: end; gap: 8px; }
-    .home-contract-tabs { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-    #contract-viewers-modal.modal-backdrop {
-      position: fixed; inset: 0; z-index: 200; display: grid; place-items: center;
-      padding: 16px; background: rgba(24, 34, 51, 0.34); backdrop-filter: blur(6px);
-    }
-    #contract-viewers-modal.modal-backdrop[hidden] { display: none !important; }
-    .home-contract-modal { width: min(560px, 100%); background: #fff; border-radius: 14px; padding: 16px; box-shadow: 0 24px 60px rgba(24,34,51,.18); }
-    .home-contract-field { display: grid; gap: 6px; margin: 12px 0; font-size: 12px; font-weight: 650; color: #64748b; }
-    .home-contract-field select { border: 1px solid #e2e8f0; border-radius: 10px; padding: 9px 11px; font: inherit; color: #12233f; background: #fff; }
-    .home-contract-viewer-list { max-height: 280px; overflow: auto; border: 1px solid #eef2f7; border-radius: 12px; padding: 8px; background: #fbfcfe; }
-    .home-contract-viewer-item { display: flex; align-items: flex-start; gap: 10px; padding: 8px; border-radius: 8px; cursor: pointer; }
-    .home-contract-viewer-item:hover { background: #f3f7ff; }
-    .home-contract-viewer-item input { width: 16px; height: 16px; margin-top: 2px; accent-color: #1f5fd6; flex: 0 0 auto; }
-    .home-contract-viewer-item strong { display: block; color: #12233f; font-size: 13px; }
-    .home-contract-viewer-item small { color: #8a94a7; font-size: 11px; }
-    .home-contract-tab {
-      border: 0; background: transparent; color: #94a3b8; font: inherit; font-size: 12px; font-weight: 750;
-      padding: 8px 10px; border-bottom: 2px solid transparent; cursor: pointer;
-    }
-    .home-contract-tab.is-active { color: #1f5fd6; border-bottom-color: #1f5fd6; }
-    .home-contract-tab .count { margin-left: 4px; color: inherit; opacity: 0.8; }
-    .home-contract-badge {
-      display: inline-flex; align-items: center; border-radius: 999px; padding: 2px 8px;
-      font-size: 11px; font-weight: 700; white-space: nowrap;
-    }
-    .home-contract-badge.ok { background: #ecfdf5; color: #047857; }
-    .home-contract-badge.warn { background: #fff7ed; color: #c2410c; }
-    .home-contract-badge.danger { background: #fef2f2; color: #b91c1c; }
     @media (max-width: 1280px) {
       .home-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .home-charts, .home-bottom { grid-template-columns: 1fr 1fr; }
@@ -213,72 +181,10 @@
         </ul>
       </article>
     </section>
-
-    <section class="home-contracts" id="home-contracts" aria-label="Early warning kontrak" hidden>
-      <article class="home-panel">
-        <div class="home-panel-head">
-          <div>
-            <h2>Early Warning Kontrak</h2>
-            <p class="home-contracts-sub" id="home-contracts-sub">Pantau kontrak berjalan, mendekati JTO, dan jatuh tempo</p>
-          </div>
-          <div class="home-contract-head-right">
-            <button type="button" class="home-link" id="btn-contract-viewers" hidden>Kelola akses</button>
-            <div class="home-contract-tabs" id="home-contract-tabs" role="tablist" aria-label="Status kontrak">
-              <button type="button" class="home-contract-tab is-active" data-contract-tab="active" role="tab" aria-selected="true">Berjalan <span class="count" id="contract-count-active">(0)</span></button>
-              <button type="button" class="home-contract-tab" data-contract-tab="near" role="tab" aria-selected="false">Mendekati JTO <span class="count" id="contract-count-near">(0)</span></button>
-              <button type="button" class="home-contract-tab" data-contract-tab="overdue" role="tab" aria-selected="false">JTO <span class="count" id="contract-count-overdue">(0)</span></button>
-            </div>
-          </div>
-        </div>
-        <div class="home-table-wrap">
-          <table class="home-table" id="home-contracts-table">
-            <thead>
-              <tr>
-                <th>Kontrak</th>
-                <th>Divisi</th>
-                <th>PIC</th>
-                <th>Mulai</th>
-                <th>JTO</th>
-                <th>Sisa Hari</th>
-                <th>Status</th>
-                <th>Progress</th>
-              </tr>
-            </thead>
-            <tbody id="home-contracts-body">
-              <tr><td colspan="8" class="muted">Memuat…</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </article>
-    </section>
-
-    <div class="modal-backdrop" id="contract-viewers-modal" hidden>
-      <div class="modal-card home-contract-modal" role="dialog" aria-modal="true" aria-labelledby="contract-viewers-title">
-        <div class="home-panel-head">
-          <div>
-            <h2 id="contract-viewers-title">Akses Early Warning Kontrak</h2>
-            <p class="home-contracts-sub">Hanya user yang dicentang yang dapat melihat kartu Early Warning Kontrak.</p>
-          </div>
-          <button type="button" class="home-link" id="btn-close-contract-viewers">Tutup</button>
-        </div>
-        <label class="home-contract-field">
-          <span>Divisi</span>
-          <select id="contract-viewer-division"></select>
-        </label>
-        <div class="home-contract-viewer-list" id="contract-viewer-candidates">
-          <p class="muted">Pilih divisi terlebih dahulu.</p>
-        </div>
-        <p class="form-error" id="contract-viewers-error" hidden></p>
-        <div class="form-page-actions" style="padding-top:12px">
-          <button type="button" class="btn btn-ghost" id="btn-cancel-contract-viewers">Batal</button>
-          <button type="button" class="btn btn-primary" id="btn-save-contract-viewers">Simpan akses</button>
-        </div>
-      </div>
-    </div>
   </div>
 {% endblock %}
 
 {% block scripts %}
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
-  <script src="/static/js/dashboard.js?v=49" defer></script>
+  <script src="/static/js/dashboard.js?v=50" defer></script>
 {% endblock %}
