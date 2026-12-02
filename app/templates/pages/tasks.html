@@ -3,8 +3,8 @@
 {% block title %}Tasks · {{ app_name }}{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="/static/css/projects.css?v=35" />
-  <link rel="stylesheet" href="/static/css/tasks.css?v=33" />
+  <link rel="stylesheet" href="/static/css/projects.css?v=37" />
+  <link rel="stylesheet" href="/static/css/tasks.css?v=35" />
   <style>
     .tasks-page { width: min(1200px, 100%); display: grid; gap: 16px; }
     .tk-hero-panel {
@@ -17,24 +17,6 @@
       backdrop-filter: blur(8px);
     }
     .tk-hero-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-    .tk-kpi {
-      display: flex; align-items: center; gap: 12px; padding: 14px 14px; border-radius: 16px;
-      background: rgba(255,255,255,0.92); border: 1px solid #e8eef8;
-      box-shadow: 0 4px 14px rgba(23, 48, 99, 0.04);
-      font: inherit; color: inherit; text-align: left; cursor: pointer; min-width: 0;
-    }
-    .tk-kpi-ico {
-      width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center;
-      flex: 0 0 auto;
-    }
-    .tk-kpi-ico svg { width: 18px; height: 18px; display: block; }
-    .tk-kpi-ico.blue { background: #e8f0ff; color: #1f5fd6; }
-    .tk-kpi-ico.green { background: #e8f8ee; color: #16a34a; }
-    .tk-kpi-ico.sky { background: #e0f2fe; color: #0284c7; }
-    .tk-kpi-ico.amber { background: #fff4e6; color: #ea580c; }
-    .tk-kpi-ico.mint { background: #ecfdf5; color: #059669; }
-    .tk-kpi span span { display: block; color: #7b879c; font-size: 0.7rem; font-weight: 650; }
-    .tk-kpi strong { display: block; margin-top: 3px; font-size: 1.28rem; font-weight: 750; letter-spacing: -0.02em; color: #0f172a; }
     .tk-hero-art { display: grid; place-items: end center; align-self: end; }
     .tk-task-illu { width: 180px !important; max-width: 100% !important; height: auto !important; display: block; filter: drop-shadow(0 10px 16px rgba(31,95,214,.14)); }
     .tk-btn-create {

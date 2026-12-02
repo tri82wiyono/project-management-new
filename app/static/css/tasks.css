@@ -1164,10 +1164,7 @@
   display: none !important;
 }
 
-.tk-kpi.is-active {
-  border-color: #9db4ff;
-  box-shadow: 0 0 0 3px rgba(31, 95, 214, 0.12);
-}
+/* .tk-kpi.is-active handled by /static/css/kpi-cards.css */
 
 .tk-task-name {
   display: grid;

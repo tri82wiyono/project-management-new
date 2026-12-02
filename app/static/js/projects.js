@@ -368,26 +368,32 @@ function setSelectedPicsFromNames(picText) {
 
 function renderStats(stats) {
   els.stats.innerHTML = `
-    <article class="stat-card">
+    <article class="stat-card" data-tone="purple">
+      <span class="stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h7l2 2h9v8a2 2 0 0 1-2 2H3z"/><path d="M3 7V5a2 2 0 0 1 2-2h4l2 2"/></svg>
+      </span>
       <div>
         <span>Total Projects</span>
         <strong>${stats.total}</strong>
       </div>
-      <div class="stat-icon purple">▣</div>
     </article>
-    <article class="stat-card">
+    <article class="stat-card" data-tone="sky">
+      <span class="stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      </span>
       <div>
         <span>In Progress</span>
         <strong>${stats.in_progress}</strong>
       </div>
-      <div class="stat-icon green">⏱</div>
     </article>
-    <article class="stat-card">
+    <article class="stat-card" data-tone="green">
+      <span class="stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+      </span>
       <div>
         <span>Release</span>
         <strong>${stats.completed}</strong>
       </div>
-      <div class="stat-icon blue">✓</div>
     </article>
   `;
 }
@@ -1072,29 +1078,37 @@ function renderWorkspaceHeroStats() {
   const completed = Number(s.completed || 0);
   const review = Number(s.planning || 0);
   els.workspaceHeroStats.innerHTML = `
-    <article class="ws-kpi">
-      <div class="ws-kpi-ico blue" aria-hidden="true">▣</div>
+    <article class="ws-kpi" data-tone="blue">
+      <span class="ws-kpi-ico blue" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h7l2 2h9v8a2 2 0 0 1-2 2H3z"/><path d="M3 7V5a2 2 0 0 1 2-2h4l2 2"/></svg>
+      </span>
       <div>
         <span>Total Project</span>
         <strong>${total}</strong>
       </div>
     </article>
-    <article class="ws-kpi">
-      <div class="ws-kpi-ico sky" aria-hidden="true">▶</div>
+    <article class="ws-kpi" data-tone="sky">
+      <span class="ws-kpi-ico sky" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+      </span>
       <div>
         <span>On Progress</span>
         <strong>${inProgress}</strong>
       </div>
     </article>
-    <article class="ws-kpi">
-      <div class="ws-kpi-ico green" aria-hidden="true">✓</div>
+    <article class="ws-kpi" data-tone="green">
+      <span class="ws-kpi-ico green" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+      </span>
       <div>
         <span>Selesai</span>
         <strong>${completed}</strong>
       </div>
     </article>
-    <article class="ws-kpi">
-      <div class="ws-kpi-ico amber" aria-hidden="true">!</div>
+    <article class="ws-kpi" data-tone="amber">
+      <span class="ws-kpi-ico amber" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="m10.3 4.3-7.5 13A2 2 0 0 0 4.5 20h15a2 2 0 0 0 1.7-2.7l-7.5-13a2 2 0 0 0-3.4 0z"/></svg>
+      </span>
       <div>
         <span>Review</span>
         <strong>${review}</strong>

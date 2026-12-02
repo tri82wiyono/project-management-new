@@ -3,7 +3,7 @@
 {% block title %}Sprints · {{ app_name }}{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="/static/css/sprints.css?v=21" />
+  <link rel="stylesheet" href="/static/css/sprints.css?v=22" />
   {# Critical fallback if stale immutable CSS cache still serves an older ?v= #}
   <style>
     .sprints-page { width: min(1180px, 100%); display: grid; gap: 14px; }
@@ -21,48 +21,6 @@
       box-shadow: 0 10px 28px rgba(23, 48, 99, 0.06);
     }
     .sp-hero-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-    .sp-kpi {
-      --kpi-accent: #1f5fd6;
-      --kpi-soft: #dbe7ff;
-      position: relative; display: block; padding: 12px 48px 12px 14px;
-      border-radius: 14px; background: #fff;
-      border: 1px solid color-mix(in srgb, var(--kpi-accent) 18%, #e8eef8);
-      box-shadow: 0 6px 16px rgba(23, 48, 99, 0.05); overflow: hidden; min-width: 0;
-      font: inherit; color: inherit; cursor: pointer; text-align: left;
-      transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease, background-color .18s ease;
-    }
-    .sp-kpi::before {
-      content: ""; position: absolute; right: -18px; top: -24px; bottom: -24px; width: 86px;
-      border-radius: 50%; background: var(--kpi-soft); opacity: .95; pointer-events: none;
-    }
-    .sp-kpi-ico {
-      position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
-      width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center;
-      background: color-mix(in srgb, var(--kpi-accent) 16%, #fff); color: var(--kpi-accent);
-      z-index: 1; pointer-events: none; flex: 0 0 auto;
-    }
-    .sp-kpi-ico svg { width: 16px; height: 16px; display: block; }
-    .sp-kpi-ico.blue, .sp-kpi-ico.green, .sp-kpi-ico.amber, .sp-kpi-ico.purple {
-      background: color-mix(in srgb, var(--kpi-accent) 16%, #fff); color: var(--kpi-accent);
-    }
-    .sp-kpi > span:last-child { position: relative; z-index: 1; display: block; }
-    .sp-kpi span span { display: block; color: #64748b; font-size: 0.68rem; font-weight: 650; }
-    .sp-kpi strong { display: block; margin-top: 4px; font-size: 1.25rem; font-weight: 800; line-height: 1.1; color: #12263f; }
-    .sp-kpi[data-kpi-status=""] { --kpi-accent: #1f5fd6; --kpi-soft: #dbe7ff; }
-    .sp-kpi[data-kpi-status="active"] { --kpi-accent: #059669; --kpi-soft: #d8f5e8; }
-    .sp-kpi[data-kpi-status="planned"] { --kpi-accent: #ea580c; --kpi-soft: #ffe6d4; }
-    .sp-kpi[data-kpi-status="done"] { --kpi-accent: #7c3aed; --kpi-soft: #ede4ff; }
-    .sp-kpi:hover {
-      border-color: color-mix(in srgb, var(--kpi-accent) 42%, #e8eef8);
-      background: color-mix(in srgb, var(--kpi-soft) 35%, #fff);
-      transform: translateY(-1px);
-      box-shadow: 0 10px 20px rgba(23, 48, 99, 0.08);
-    }
-    .sp-kpi.is-active {
-      border-color: color-mix(in srgb, var(--kpi-accent) 55%, #bfd0f5);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--kpi-accent) 18%, transparent);
-      background: color-mix(in srgb, var(--kpi-soft) 45%, #fff);
-    }
     .sp-hero-art { display: grid; place-items: center end; }
     .sp-cal-illu { width: 180px !important; max-width: 100% !important; height: auto !important; display: block; }
     .sp-section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
