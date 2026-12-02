@@ -1051,8 +1051,8 @@
 .tk-muted { color: #94a3b8; }
 .tkm-tab em { font-style: normal; font-weight: 750; }
 .tkm-kpi.is-active {
-  border-color: #ffb16a;
-  box-shadow: 0 0 0 3px rgba(255, 122, 0, 0.12);
+  border-color: color-mix(in srgb, var(--kpi-accent, #ff7a00) 55%, #ffb16a);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kpi-accent, #ff7a00) 18%, transparent);
 }
 
 
