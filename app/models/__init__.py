@@ -8,6 +8,7 @@ from app.models.models import (
     SecuritySetting,
     SmtpSetting,
     Sprint,
+    SystemParameterOption,
     Task,
     TeamMember,
     User,
@@ -26,6 +27,7 @@ __all__ = [
     "Role",
     "AuditLog",
     "SecuritySetting",
+    "SystemParameterOption",
     "Division",
     "Bidang",
 ]

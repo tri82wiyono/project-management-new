@@ -47,6 +47,18 @@
     non_development: "Non Development",
   };
 
+  async function loadWorkTypeLabels() {
+    try {
+      const data = await api("/api/settings/lookups/work-types?include_inactive=true");
+      const items = Array.isArray(data.items) ? data.items : [];
+      items.forEach((item) => {
+        if (item?.value) WORK_TYPE_LABEL[item.value] = item.label || item.value;
+      });
+    } catch {
+      // Keep built-in fallback labels.
+    }
+  }
+
   const WORK_CATEGORY_LABEL = {
     business_support: "Business Support",
     supporting: "Supporting",
@@ -544,7 +556,7 @@
                   ${renderPicStack(p)}
                 </div>
                 <div class="pw-overview-item"><span>Kepemilikan</span><strong>${escapeHtml(ownershipLabel(p))}</strong></div>
-                <div class="pw-overview-item"><span>Dikembangkan oleh</span><strong>${escapeHtml(DEVELOPED_BY_LABEL[p.developed_by] || p.developed_by || "—")}</strong></div>
+                <div class="pw-overview-item"><span>Dikerjakan oleh</span><strong>${escapeHtml(DEVELOPED_BY_LABEL[p.developed_by] || p.developed_by || "—")}</strong></div>
                 <div class="pw-overview-item"><span>Jenis Pekerjaan</span><strong>${escapeHtml(WORK_TYPE_LABEL[p.work_type] || p.work_type || "—")}</strong></div>
                 <div class="pw-overview-item"><span>Klasifikasi Project</span><strong>${escapeHtml(
                   (Array.isArray(p.work_categories) ? p.work_categories : [])
@@ -1191,6 +1203,7 @@
         api(`/api/projects/${state.projectId}/notes`),
         api("/api/team?active_only=true"),
         api(`/api/projects/${state.projectId}/discussion?limit=80`),
+        loadWorkTypeLabels(),
       ]);
       state.project = project;
       state.tasks = Array.isArray(tasks) ? tasks : [];

@@ -90,6 +90,28 @@ class AppIdentity(Base):
     )
 
 
+class SystemParameterOption(Base):
+    """Configurable dropdown/lookup values managed from Settings (e.g. work_type)."""
+
+    __tablename__ = "system_parameter_options"
+    __table_args__ = (
+        UniqueConstraint("group_key", "value", name="uq_system_parameter_group_value"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_key: Mapped[str] = mapped_column(String(60), nullable=False, index=True)
+    value: Mapped[str] = mapped_column(String(80), nullable=False)
+    label: Mapped[str] = mapped_column(String(160), nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
 class SecuritySetting(Base):
     """Singleton security policy (lockout + session timeout) editable by admin."""
 

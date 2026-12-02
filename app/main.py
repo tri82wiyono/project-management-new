@@ -83,6 +83,9 @@ async def lifespan(_: FastAPI):
         ensure_smtp_profiles(db)
         get_or_create_app_identity(db)
         get_or_create_security_settings(db)
+        from app.services.system_parameters import ensure_default_work_types
+
+        ensure_default_work_types(db)
         ensure_default_roles(db)
         ensure_default_admin(db)
         # KKS-PM-06: keep device confirmation aligned with production security posture.

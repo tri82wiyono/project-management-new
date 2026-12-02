@@ -5,6 +5,7 @@
   const panels = {
     identity: $("panel-identity"),
     security: $("panel-security"),
+    parameters: $("panel-parameters"),
     menu: $("panel-menu"),
     email: $("panel-email"),
   };
@@ -856,7 +857,315 @@
     }
   });
 
+  // —— Parameter: Jenis Pekerjaan ——
+  const workTypeList = $("work-type-param-list");
+  const workTypeStatus = $("work-type-save-status");
+  const workTypeAddBtn = $("btn-work-type-add");
+  const workTypeModal = $("work-type-modal");
+  const workTypeForm = $("work-type-form");
+  const workTypeFormLabel = $("work-type-form-label");
+  const workTypeFormValue = $("work-type-form-value");
+  const workTypeFormActive = $("work-type-form-active");
+  const workTypeFormIdx = $("work-type-edit-idx");
+  const workTypeFormError = $("work-type-form-error");
+  const workTypeModalTitle = $("work-type-modal-title");
+  const workTypeModalDesc = $("work-type-modal-desc");
+  const workTypeFormSaveBtn = $("btn-work-type-form-save");
+  let workTypeItems = [];
+  let workTypeSaving = false;
+
+  function slugifyWorkType(label) {
+    return String(label || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[-\s]+/g, "_")
+      .replace(/[^a-z0-9_]+/g, "")
+      .replace(/_+/g, "_")
+      .replace(/^_|_$/g, "")
+      .slice(0, 40);
+  }
+
+  function escapeHtml(value) {
+    return String(value || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function uniqueWorkTypeValue(base, skipIdx = -1) {
+    let value = slugifyWorkType(base) || `item_${workTypeItems.length + 1}`;
+    const used = new Set(
+      workTypeItems
+        .map((item, idx) => (idx === skipIdx ? null : item.value))
+        .filter(Boolean)
+    );
+    if (!used.has(value)) return value;
+    let n = 2;
+    let candidate = value;
+    while (used.has(candidate)) {
+      const suffix = `_${n}`;
+      candidate = `${value.slice(0, Math.max(1, 40 - suffix.length))}${suffix}`;
+      n += 1;
+    }
+    return candidate;
+  }
+
+  function renderWorkTypes() {
+    if (!workTypeList) return;
+    if (!workTypeItems.length) {
+      workTypeList.innerHTML = `
+        <tr>
+          <td colspan="5"><p class="param-empty">Belum ada data. Klik Tambah untuk membuat jenis pekerjaan.</p></td>
+        </tr>`;
+      return;
+    }
+    workTypeList.innerHTML = workTypeItems
+      .map((item, idx) => {
+        const active = item.is_active !== false;
+        return `
+          <tr data-idx="${idx}">
+            <td>${idx + 1}</td>
+            <td>${escapeHtml(item.label || "")}</td>
+            <td><code class="param-code">${escapeHtml(item.value || "")}</code></td>
+            <td>
+              <span class="param-badge ${active ? "is-active" : "is-inactive"}">
+                ${active ? "Aktif" : "Nonaktif"}
+              </span>
+            </td>
+            <td class="param-col-actions">
+              <div class="param-row-actions">
+                <button type="button" class="param-action param-action-edit" data-action="edit">Edit</button>
+                <button type="button" class="param-action param-action-delete" data-action="remove">Hapus</button>
+                <button type="button" class="param-action param-action-order" data-action="up" title="Naikkan" aria-label="Naikkan" ${idx === 0 ? "disabled" : ""}>↑</button>
+                <button type="button" class="param-action param-action-order" data-action="down" title="Turunkan" aria-label="Turunkan" ${idx === workTypeItems.length - 1 ? "disabled" : ""}>↓</button>
+              </div>
+            </td>
+          </tr>`;
+      })
+      .join("");
+  }
+
+  function openWorkTypeModal(mode, idx = -1) {
+    if (!workTypeModal || !workTypeForm) return;
+    const editing = mode === "edit" && idx >= 0 && workTypeItems[idx];
+    if (workTypeModalTitle) {
+      workTypeModalTitle.textContent = editing ? "Edit Jenis Pekerjaan" : "Tambah Jenis Pekerjaan";
+    }
+    if (workTypeModalDesc) {
+      workTypeModalDesc.textContent = editing
+        ? "Ubah label atau status opsi dropdown."
+        : "Isi label yang akan tampil di form project.";
+    }
+    if (workTypeFormIdx) workTypeFormIdx.value = editing ? String(idx) : "";
+    if (workTypeFormLabel) workTypeFormLabel.value = editing ? workTypeItems[idx].label || "" : "";
+    if (workTypeFormValue) {
+      workTypeFormValue.value = editing ? workTypeItems[idx].value || "" : "";
+      workTypeFormValue.placeholder = editing ? "kode tersimpan" : "otomatis dari label";
+    }
+    if (workTypeFormActive) {
+      workTypeFormActive.checked = editing ? workTypeItems[idx].is_active !== false : true;
+    }
+    setStatus(workTypeFormError, "");
+    workTypeModal.hidden = false;
+    document.body.classList.add("modal-open");
+    workTypeFormLabel?.focus();
+  }
+
+  function closeWorkTypeModal() {
+    if (!workTypeModal) return;
+    workTypeModal.hidden = true;
+    document.body.classList.remove("modal-open");
+    setStatus(workTypeFormError, "");
+    workTypeForm?.reset();
+    if (workTypeFormIdx) workTypeFormIdx.value = "";
+    if (workTypeFormActive) workTypeFormActive.checked = true;
+  }
+
+  async function persistWorkTypes(successMessage) {
+    if (!workTypeItems.length) {
+      setStatus(workTypeStatus, "Minimal satu jenis pekerjaan diperlukan", "err");
+      return false;
+    }
+    if (workTypeSaving) return false;
+    workTypeSaving = true;
+    setStatus(workTypeStatus, "Menyimpan…");
+    try {
+      const res = await fetch("/api/settings/parameters/work-types", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: workTypeItems }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Gagal menyimpan parameter");
+      workTypeItems = Array.isArray(data.items)
+        ? data.items.map((item) => ({
+            value: item.value,
+            label: item.label,
+            is_active: item.is_active !== false,
+          }))
+        : workTypeItems;
+      renderWorkTypes();
+      setStatus(workTypeStatus, successMessage || "Tersimpan.", "ok");
+      return true;
+    } catch (err) {
+      setStatus(workTypeStatus, err.message || "Gagal menyimpan", "err");
+      return false;
+    } finally {
+      workTypeSaving = false;
+    }
+  }
+
+  workTypeList?.addEventListener("click", async (event) => {
+    const btn = event.target.closest("[data-action]");
+    if (!btn || !workTypeList.contains(btn) || workTypeSaving) return;
+    const row = btn.closest("tr[data-idx]");
+    const idx = Number(row?.dataset.idx);
+    if (!Number.isFinite(idx) || !workTypeItems[idx]) return;
+    const action = btn.dataset.action;
+    if (action === "edit") {
+      openWorkTypeModal("edit", idx);
+      return;
+    }
+    if (action === "remove") {
+      const label = workTypeItems[idx].label || workTypeItems[idx].value;
+      const confirmed = window.pmConfirm
+        ? await window.pmConfirm({
+            title: "Hapus jenis pekerjaan?",
+            message:
+              "Opsi ini akan dihapus dari parameter. Project lama yang memakai nilai ini tetap tersimpan.",
+            meta: label,
+            tone: "danger",
+            icon: "!",
+            okText: "Hapus",
+            cancelText: "Batal",
+          })
+        : window.confirm(`Hapus jenis pekerjaan “${label}”?`);
+      if (!confirmed) return;
+      const snapshot = workTypeItems.slice();
+      workTypeItems.splice(idx, 1);
+      renderWorkTypes();
+      const ok = await persistWorkTypes("Jenis pekerjaan dihapus.");
+      if (!ok) {
+        workTypeItems = snapshot;
+        renderWorkTypes();
+      }
+      return;
+    }
+    if (action === "up" && idx > 0) {
+      const snapshot = workTypeItems.slice();
+      const tmp = workTypeItems[idx - 1];
+      workTypeItems[idx - 1] = workTypeItems[idx];
+      workTypeItems[idx] = tmp;
+      renderWorkTypes();
+      const ok = await persistWorkTypes("Urutan diperbarui.");
+      if (!ok) {
+        workTypeItems = snapshot;
+        renderWorkTypes();
+      }
+      return;
+    }
+    if (action === "down" && idx < workTypeItems.length - 1) {
+      const snapshot = workTypeItems.slice();
+      const tmp = workTypeItems[idx + 1];
+      workTypeItems[idx + 1] = workTypeItems[idx];
+      workTypeItems[idx] = tmp;
+      renderWorkTypes();
+      const ok = await persistWorkTypes("Urutan diperbarui.");
+      if (!ok) {
+        workTypeItems = snapshot;
+        renderWorkTypes();
+      }
+    }
+  });
+
+  workTypeAddBtn?.addEventListener("click", () => openWorkTypeModal("add"));
+  $("btn-work-type-modal-close")?.addEventListener("click", closeWorkTypeModal);
+  $("btn-work-type-modal-cancel")?.addEventListener("click", closeWorkTypeModal);
+  workTypeModal?.addEventListener("click", (event) => {
+    if (event.target === workTypeModal) closeWorkTypeModal();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && workTypeModal && !workTypeModal.hidden) {
+      closeWorkTypeModal();
+    }
+  });
+
+  workTypeForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const label = (workTypeFormLabel?.value || "").trim();
+    if (!label) {
+      setStatus(workTypeFormError, "Label wajib diisi", "err");
+      workTypeFormLabel?.focus();
+      return;
+    }
+    const editRaw = workTypeFormIdx?.value ?? "";
+    const editIdx = editRaw === "" ? -1 : Number(editRaw);
+    const editing = Number.isFinite(editIdx) && editIdx >= 0 && workTypeItems[editIdx];
+    const manualValue = slugifyWorkType(workTypeFormValue?.value || "");
+    const value = editing
+      ? manualValue || workTypeItems[editIdx].value
+      : uniqueWorkTypeValue(manualValue || label);
+    if (!value) {
+      setStatus(workTypeFormError, "Kode tidak valid", "err");
+      return;
+    }
+    const duplicate = workTypeItems.some(
+      (item, idx) => item.value === value && (!editing || idx !== editIdx)
+    );
+    if (duplicate) {
+      setStatus(workTypeFormError, "Kode sudah dipakai jenis lain", "err");
+      return;
+    }
+    const nextItem = {
+      value,
+      label,
+      is_active: workTypeFormActive ? Boolean(workTypeFormActive.checked) : true,
+    };
+    const snapshot = workTypeItems.slice();
+    if (editing) {
+      workTypeItems[editIdx] = nextItem;
+    } else {
+      workTypeItems.push(nextItem);
+    }
+    if (workTypeFormSaveBtn) workTypeFormSaveBtn.disabled = true;
+    setStatus(workTypeFormError, "Menyimpan…");
+    const ok = await persistWorkTypes(
+      editing ? "Jenis pekerjaan diperbarui." : "Jenis pekerjaan ditambahkan."
+    );
+    if (workTypeFormSaveBtn) workTypeFormSaveBtn.disabled = false;
+    if (!ok) {
+      workTypeItems = snapshot;
+      renderWorkTypes();
+      setStatus(workTypeFormError, workTypeStatus?.textContent || "Gagal menyimpan", "err");
+      return;
+    }
+    closeWorkTypeModal();
+  });
+
+  async function loadWorkTypes() {
+    if (!workTypeList) return;
+    setStatus(workTypeStatus, "Memuat parameter…");
+    try {
+      const res = await fetch("/api/settings/parameters/work-types");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Gagal memuat parameter");
+      workTypeItems = Array.isArray(data.items)
+        ? data.items.map((item) => ({
+            value: item.value,
+            label: item.label,
+            is_active: item.is_active !== false,
+          }))
+        : [];
+      renderWorkTypes();
+      setStatus(workTypeStatus, "");
+    } catch (err) {
+      setStatus(workTypeStatus, err.message || "Gagal memuat parameter", "err");
+    }
+  }
+
   loadIdentity();
   loadSecurity();
+  loadWorkTypes();
   loadSmtp();
 })();

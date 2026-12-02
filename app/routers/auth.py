@@ -306,6 +306,30 @@ def auth_me(request: Request, db: Session = Depends(get_db)) -> dict:
     owner_type, owner_division_id, owner_bidang_id = org_scope.ownership_from_user_placement(
         db, user
     )
+    owner_division_name = ""
+    owner_bidang_name = ""
+    if owner_bidang_id:
+        from sqlalchemy.orm import joinedload
+        from sqlalchemy import select
+
+        from app.models.models import Bidang
+
+        bidang = db.scalar(
+            select(Bidang)
+            .options(joinedload(Bidang.division))
+            .where(Bidang.id == int(owner_bidang_id))
+            .limit(1)
+        )
+        if bidang:
+            owner_bidang_name = bidang.name or ""
+            if bidang.division:
+                owner_division_name = bidang.division.name or ""
+    elif owner_division_id:
+        from app.models.models import Division
+
+        division = db.get(Division, int(owner_division_id))
+        if division:
+            owner_division_name = division.name or ""
     return {
         "id": user.id,
         "name": user.name,
@@ -325,6 +349,8 @@ def auth_me(request: Request, db: Session = Depends(get_db)) -> dict:
             "owner_type": owner_type,
             "owner_division_id": owner_division_id,
             "owner_bidang_id": owner_bidang_id,
+            "owner_division_name": owner_division_name,
+            "owner_bidang_name": owner_bidang_name,
         },
     }
 

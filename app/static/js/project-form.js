@@ -30,7 +30,7 @@
   const mode = page?.dataset.mode || "create";
   const projectId = page?.dataset.projectId || "";
 
-  const TOTAL_STEPS = 4;
+  const TOTAL_STEPS = 3;
 
   const state = {
     users: [],
@@ -40,8 +40,6 @@
     picSearch: "",
     pendingDocs: [],
     existingDocs: [],
-    divisions: [],
-    bidangsByDivision: {},
     defaultOwnership: null,
     step: 1,
   };
@@ -59,8 +57,9 @@
     ownerType: document.getElementById("field-owner-type"),
     ownerDivision: document.getElementById("field-owner-division"),
     ownerBidang: document.getElementById("field-owner-bidang"),
-    ownerDivisionField: document.getElementById("owner-division-field"),
-    ownerBidangField: document.getElementById("owner-bidang-field"),
+    ownershipDivisionLabel: document.getElementById("ownership-division-label"),
+    ownershipBidangLabel: document.getElementById("ownership-bidang-label"),
+    ownershipHint: document.getElementById("ownership-summary-hint"),
     budgetDisplay: document.getElementById("field-budget"),
     budgetValue: document.getElementById("field-budget-value"),
     description: document.getElementById("field-description"),
@@ -501,22 +500,6 @@
     state.users = await api("/api/team?active_only=true");
   }
 
-  async function loadOrganizationOptions() {
-    try {
-      const data = await api("/api/organization/ownership-options");
-      state.divisions = Array.isArray(data.divisions) ? data.divisions : [];
-      state.bidangsByDivision = {};
-      for (const b of Array.isArray(data.bidangs) ? data.bidangs : []) {
-        const key = String(b.division_id);
-        if (!state.bidangsByDivision[key]) state.bidangsByDivision[key] = [];
-        state.bidangsByDivision[key].push(b);
-      }
-    } catch {
-      state.divisions = [];
-      state.bidangsByDivision = {};
-    }
-  }
-
   async function loadDefaultOwnership() {
     try {
       const me = await api("/api/auth/me");
@@ -526,94 +509,96 @@
     }
   }
 
-  function readWorkspaceBidangId() {
-    const raw = new URLSearchParams(window.location.search).get("workspace");
-    const id = Number(raw);
-    return Number.isFinite(id) && id > 0 ? id : null;
-  }
+  function setOwnershipSummary({
+    ownerType = "unassigned",
+    divisionId = null,
+    bidangId = null,
+    divisionName = "",
+    bidangName = "",
+  } = {}) {
+    const kind = ownerType || "unassigned";
+    if (els.ownerType) els.ownerType.value = kind;
+    if (els.ownerDivision) els.ownerDivision.value = divisionId ? String(divisionId) : "";
+    if (els.ownerBidang) els.ownerBidang.value = bidangId ? String(bidangId) : "";
 
-  function findBidangMeta(bidangId) {
-    if (!bidangId) return null;
-    for (const [divisionId, items] of Object.entries(state.bidangsByDivision)) {
-      const found = (items || []).find((b) => Number(b.id) === Number(bidangId));
-      if (found) return { ...found, division_id: Number(divisionId) };
+    const hasDivision = Boolean(divisionName || divisionId);
+    const hasBidang = Boolean(bidangName || bidangId);
+    if (els.ownershipDivisionLabel) {
+      els.ownershipDivisionLabel.textContent = divisionName || (hasDivision ? `Divisi #${divisionId}` : "—");
     }
-    return null;
-  }
-
-  function syncOwnershipFields() {
-    const kind = els.ownerType?.value || "unassigned";
-    if (els.ownerDivisionField) els.ownerDivisionField.hidden = kind === "unassigned";
-    if (els.ownerBidangField) els.ownerBidangField.hidden = kind !== "bidang";
-    if (kind === "unassigned") {
-      if (els.ownerDivision) els.ownerDivision.value = "";
-      if (els.ownerBidang) els.ownerBidang.value = "";
+    if (els.ownershipBidangLabel) {
+      els.ownershipBidangLabel.textContent = bidangName || (hasBidang ? `Bidang #${bidangId}` : "—");
     }
-    if (kind === "division" && els.ownerBidang) els.ownerBidang.value = "";
-  }
-
-  function fillDivisionOptions(selectedId = "") {
-    if (!els.ownerDivision) return;
-    els.ownerDivision.innerHTML =
-      `<option value="">— Pilih Divisi —</option>` +
-      state.divisions
-        .map(
-          (d) =>
-            `<option value="${d.id}" ${String(d.id) === String(selectedId) ? "selected" : ""}>${escapeHtml(d.name)}</option>`
-        )
-        .join("");
-  }
-
-  async function loadBidangsForDivision(divisionId, selectedBidangId = "") {
-    if (!els.ownerBidang) return;
-    if (!divisionId) {
-      els.ownerBidang.innerHTML = `<option value="">— Pilih Bidang —</option>`;
-      return;
-    }
-    let items = state.bidangsByDivision[divisionId] || state.bidangsByDivision[String(divisionId)];
-    if (!items) {
-      await loadOrganizationOptions();
-      items = state.bidangsByDivision[divisionId] || state.bidangsByDivision[String(divisionId)] || [];
-    }
-    els.ownerBidang.innerHTML =
-      `<option value="">— Pilih Bidang —</option>` +
-      (items || [])
-        .map(
-          (b) =>
-            `<option value="${b.id}" ${String(b.id) === String(selectedBidangId) ? "selected" : ""}>${escapeHtml(b.name)}</option>`
-        )
-        .join("");
-  }
-
-  async function applyOwnershipToForm(project = null) {
-    let kind = project?.owner_type || null;
-    let divisionId = project?.owner_division_id || null;
-    let bidangId = project?.owner_bidang_id || null;
-
-    if (!project) {
-      const workspaceBidangId = readWorkspaceBidangId();
-      const workspaceMeta = findBidangMeta(workspaceBidangId);
-      if (workspaceMeta) {
-        kind = "bidang";
-        divisionId = workspaceMeta.division_id;
-        bidangId = workspaceMeta.id;
-      } else if (state.defaultOwnership) {
-        kind = state.defaultOwnership.owner_type || "unassigned";
-        divisionId = state.defaultOwnership.owner_division_id || null;
-        bidangId = state.defaultOwnership.owner_bidang_id || null;
+    if (els.ownershipHint) {
+      if (kind === "unassigned" || (!hasDivision && !hasBidang)) {
+        els.ownershipHint.hidden = false;
+        els.ownershipHint.textContent =
+          "Penempatan Divisi/Bidang belum terdaftar pada akun Anda. Lengkapi penempatan user di menu Organisasi/Users, atau hubungi admin.";
       } else {
-        kind = "unassigned";
+        els.ownershipHint.hidden = true;
+        els.ownershipHint.textContent = "";
       }
     }
+  }
 
-    if (els.ownerType) els.ownerType.value = kind || "unassigned";
-    fillDivisionOptions(divisionId || "");
-    syncOwnershipFields();
-    if ((kind || "unassigned") === "bidang") {
-      await loadBidangsForDivision(divisionId || "", bidangId || "");
-    } else if (els.ownerBidang) {
-      els.ownerBidang.innerHTML = `<option value="">— Pilih Bidang —</option>`;
+  function applyOwnershipToForm(project = null) {
+    if (project) {
+      setOwnershipSummary({
+        ownerType: project.owner_type || "unassigned",
+        divisionId: project.owner_division_id || null,
+        bidangId: project.owner_bidang_id || null,
+        divisionName: project.owner_division_name || "",
+        bidangName: project.owner_bidang_name || "",
+      });
+      return;
     }
+    const ownership = state.defaultOwnership || {};
+    setOwnershipSummary({
+      ownerType: ownership.owner_type || "unassigned",
+      divisionId: ownership.owner_division_id || null,
+      bidangId: ownership.owner_bidang_id || null,
+      divisionName: ownership.owner_division_name || "",
+      bidangName: ownership.owner_bidang_name || "",
+    });
+  }
+
+  function escapeOptionText(value) {
+    return String(value || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  async function loadWorkTypeOptions(selectedValue = "") {
+    if (!els.workType) return;
+    const current = selectedValue || els.workType.value || "";
+    let items = [];
+    try {
+      const data = await api("/api/settings/lookups/work-types");
+      items = Array.isArray(data.items) ? data.items : [];
+    } catch {
+      items = [];
+    }
+    const options = ['<option value="">Pilih jenis pekerjaan</option>'];
+    const seen = new Set();
+    items.forEach((item) => {
+      const value = String(item.value || "").trim();
+      if (!value || seen.has(value)) return;
+      seen.add(value);
+      const label = String(item.label || value).trim() || value;
+      options.push(
+        `<option value="${escapeOptionText(value)}">${escapeOptionText(label)}</option>`
+      );
+    });
+    if (current && !seen.has(current)) {
+      const fallback = current.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      options.push(
+        `<option value="${escapeOptionText(current)}">${escapeOptionText(fallback)}</option>`
+      );
+    }
+    els.workType.innerHTML = options.join("");
+    if (current) els.workType.value = current;
   }
 
   async function populateForm(project = null) {
@@ -624,6 +609,8 @@
     state.pendingDocs = [];
     state.existingDocs = [];
     setDocMode("file");
+
+    await loadWorkTypeOptions(project?.work_type || "");
 
     if (project) {
       document.getElementById("project-id").value = project.id;
@@ -726,7 +713,7 @@
       const end = document.getElementById("field-end")?.value || "";
       const missing = [];
       if (!name) missing.push("nama");
-      if (!developedBy) missing.push("dikembangkan oleh");
+      if (!developedBy) missing.push("dikerjakan oleh");
       if (!workType) missing.push("jenis pekerjaan");
       if (!start || !end) missing.push("tanggal");
       if (missing.length) {
@@ -737,23 +724,20 @@
         showFormError("Target date must be on or after start date.");
         return false;
       }
+      if (mode === "create") {
+        const ownerType = (els.ownerType?.value || "unassigned").trim();
+        const ownerDivisionId = els.ownerDivision?.value ? Number(els.ownerDivision.value) : null;
+        const ownerBidangId = els.ownerBidang?.value ? Number(els.ownerBidang.value) : null;
+        if (ownerType === "unassigned" || !ownerDivisionId || !ownerBidangId) {
+          showFormError(
+            "Kepemilikan Divisi/Bidang belum tersedia dari penempatan akun. Lengkapi penempatan user terlebih dahulu."
+          );
+          return false;
+        }
+      }
       return true;
     }
     if (step === 3) {
-      const ownerType = (els.ownerType?.value || "unassigned").trim();
-      const ownerDivisionId = els.ownerDivision?.value ? Number(els.ownerDivision.value) : null;
-      const ownerBidangId = els.ownerBidang?.value ? Number(els.ownerBidang.value) : null;
-      if (ownerType === "division" && !ownerDivisionId) {
-        showFormError("Pilih divisi pemilik project.");
-        return false;
-      }
-      if (ownerType === "bidang" && (!ownerDivisionId || !ownerBidangId)) {
-        showFormError("Pilih divisi dan bidang pemilik project.");
-        return false;
-      }
-      return true;
-    }
-    if (step === 4) {
       if (!state.selectedPicIds.length) commitPendingPicSearch();
       syncPicField();
       if (!els.fieldPic?.value.trim() || !state.selectedPicIds.length) {
@@ -806,10 +790,9 @@
       rbb_program_ref: null,
       budget,
       member_ids: state.selectedPicIds.slice(),
-      owner_type: ownerType,
-      owner_division_id:
-        ownerType === "division" || ownerType === "bidang" ? ownerDivisionId : null,
-      owner_bidang_id: ownerType === "bidang" ? ownerBidangId : null,
+      owner_type: ownerType === "unassigned" ? "unassigned" : "bidang",
+      owner_division_id: ownerDivisionId,
+      owner_bidang_id: ownerBidangId,
     };
 
     if (els.btnSave) els.btnSave.disabled = true;
@@ -981,19 +964,23 @@
     wireDocEvents();
     els.budgetDisplay?.addEventListener("input", syncBudgetFromDisplay);
     els.budgetDisplay?.addEventListener("blur", syncBudgetFromDisplay);
-    els.ownerType?.addEventListener("change", async () => {
-      syncOwnershipFields();
-      if ((els.ownerType?.value || "") === "bidang") {
-        await loadBidangsForDivision(els.ownerDivision?.value || "");
+    document.getElementById("budget-info-btn")?.addEventListener("click", async () => {
+      if (window.pmNotice) {
+        await window.pmNotice({
+          title: "Informasi Anggaran",
+          message:
+            "Kolom ini untuk perkiraan anggaran (HPS). Pengisian bersifat opsional dan tidak wajib diisi saat membuat project.",
+          tone: "warn",
+          icon: "!",
+          okText: "Mengerti",
+        });
+        return;
       }
+      window.alert(
+        "Kolom ini untuk perkiraan anggaran (HPS). Pengisian bersifat opsional."
+      );
     });
-    els.ownerDivision?.addEventListener("change", async () => {
-      if ((els.ownerType?.value || "") === "bidang") {
-        await loadBidangsForDivision(els.ownerDivision.value || "");
-      }
-    });
-
-    await Promise.all([loadUsers(), loadOrganizationOptions(), loadDefaultOwnership()]);
+    await Promise.all([loadUsers(), loadDefaultOwnership()]);
 
     if (mode === "edit" && projectId) {
       const project = await api(`/api/projects/${projectId}`);

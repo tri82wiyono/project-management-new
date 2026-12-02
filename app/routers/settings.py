@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.models import User
-from app.services.auth import require_permission
+from app.services.auth import require_permission, require_user
 from app.services.email import (
     SMTP_PROVIDERS,
     activate_smtp_provider,
@@ -21,6 +21,12 @@ from app.services.security_settings import (
     get_or_create_security_settings,
     invalidate_security_settings_cache,
     security_to_dict,
+)
+from app.services.system_parameters import (
+    GROUP_WORK_TYPE,
+    list_parameter_options,
+    option_to_dict,
+    replace_work_types,
 )
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
@@ -67,6 +73,61 @@ class SmtpTestRequest(BaseModel):
     to_email: str = Field(min_length=3, max_length=180)
     template: str = Field(default="welcome")  # welcome | reset_password | plain
     name: str = Field(default="Pengguna Uji")
+
+
+class WorkTypeParamItem(BaseModel):
+    value: str = Field(default="", max_length=40)
+    label: str = Field(min_length=1, max_length=160)
+    is_active: bool = True
+
+
+class WorkTypesUpdate(BaseModel):
+    items: list[WorkTypeParamItem] = Field(min_length=1)
+
+
+@router.get("/parameters/work-types")
+def get_work_type_parameters(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("settings.manage")),
+) -> dict:
+    rows = list_parameter_options(db, group_key=GROUP_WORK_TYPE, active_only=False)
+    return {"items": [option_to_dict(row) for row in rows]}
+
+
+@router.put("/parameters/work-types")
+def update_work_type_parameters(
+    payload: WorkTypesUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("settings.manage")),
+) -> dict:
+    try:
+        rows = replace_work_types(
+            db,
+            [item.model_dump() for item in payload.items],
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"items": [option_to_dict(row) for row in rows]}
+
+
+@router.get("/lookups/work-types")
+def lookup_work_types(
+    include_inactive: bool = False,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_user),
+) -> dict:
+    """Active work-type options for project forms (any authenticated user)."""
+    rows = list_parameter_options(
+        db,
+        group_key=GROUP_WORK_TYPE,
+        active_only=not include_inactive,
+    )
+    return {
+        "items": [
+            {"value": row.value, "label": row.label, "is_active": bool(row.is_active)}
+            for row in rows
+        ]
+    }
 
 
 @router.get("/identity")

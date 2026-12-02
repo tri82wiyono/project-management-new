@@ -605,3 +605,38 @@ def ensure_schema() -> None:
                 """
             )
         )
+        conn.execute(
+            text(
+                """
+    CREATE TABLE IF NOT EXISTS system_parameter_options (
+      id SERIAL PRIMARY KEY,
+      group_key VARCHAR(60) NOT NULL,
+      value VARCHAR(80) NOT NULL,
+      label VARCHAR(160) NOT NULL,
+      sort_order INTEGER DEFAULT 0,
+      is_active BOOLEAN DEFAULT TRUE,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      updated_at TIMESTAMPTZ DEFAULT NOW(),
+      CONSTRAINT uq_system_parameter_group_value UNIQUE (group_key, value)
+    );
+    CREATE INDEX IF NOT EXISTS ix_system_parameter_options_group_key
+      ON system_parameter_options(group_key);
+
+    INSERT INTO system_parameter_options (group_key, value, label, sort_order, is_active)
+    SELECT v.group_key, v.value, v.label, v.sort_order, TRUE
+    FROM (
+      VALUES
+        ('work_type', 'new_development', 'New Development', 0),
+        ('work_type', 'enhancement', 'Enhancement', 1),
+        ('work_type', 'bug_fix', 'Bug Fix', 2),
+        ('work_type', 'maintenance', 'Maintenance', 3),
+        ('work_type', 'infrastructure', 'Infrastructure', 4),
+        ('work_type', 'security', 'Security', 5),
+        ('work_type', 'non_development', 'Non Development', 6)
+    ) AS v(group_key, value, label, sort_order)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM system_parameter_options s WHERE s.group_key = 'work_type'
+    );
+                """
+            )
+        )

@@ -4,7 +4,7 @@
 
 {% block head_extra %}
   <link rel="stylesheet" href="/static/css/projects.css?v=32" />
-  <link rel="stylesheet" href="/static/css/project-form.css?v=12" />
+  <link rel="stylesheet" href="/static/css/project-form.css?v=14" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" />
 {% endblock %}
 
@@ -36,13 +36,6 @@
         </button>
         <button type="button" class="form-step" data-step="3">
           <span class="form-step-num">3</span>
-          <span class="form-step-copy">
-            <strong>Kepemilikan</strong>
-            <small>Divisi / Bidang</small>
-          </span>
-        </button>
-        <button type="button" class="form-step" data-step="4">
-          <span class="form-step-num">4</span>
           <span class="form-step-copy">
             <strong>PIC</strong>
             <small>Project manager</small>
@@ -145,7 +138,7 @@
 
           <div class="field-row">
             <label class="field">
-              <span>Dikembangkan oleh <em>*</em></span>
+              <span>Dikerjakan oleh <em>*</em></span>
               <select id="field-developed-by" name="developed_by" required>
                 <option value="">— Pilih —</option>
                 <option value="internal">Internal Bank</option>
@@ -157,20 +150,22 @@
               <span>Jenis Pekerjaan <em>*</em></span>
               <select id="field-work-type" name="work_type" required>
                 <option value="">Pilih jenis pekerjaan</option>
-                <option value="new_development">New Development</option>
-                <option value="enhancement">Enhancement</option>
-                <option value="bug_fix">Bug Fix</option>
-                <option value="maintenance">Maintenance</option>
-                <option value="infrastructure">Infrastructure</option>
-                <option value="security">Security</option>
-                <option value="non_development">Non Development</option>
               </select>
             </label>
           </div>
 
           <div class="field-row">
-            <label class="field">
-              <span>Anggaran (Rp)</span>
+            <div class="field">
+              <div class="field-label-with-info">
+                <label for="field-budget"><span>Anggaran (Rp)</span></label>
+                <button
+                  type="button"
+                  class="field-info-btn"
+                  id="budget-info-btn"
+                  title="Informasi anggaran"
+                  aria-label="Informasi anggaran"
+                >!</button>
+              </div>
               <input
                 id="field-budget"
                 name="budget_display"
@@ -181,7 +176,7 @@
               />
               <input type="hidden" id="field-budget-value" name="budget" value="" />
               <small class="field-hint">Angka otomatis memakai pemisah ribuan (contoh: 1.000.000).</small>
-            </label>
+            </div>
           </div>
 
           <div class="field">
@@ -243,42 +238,31 @@
           <p class="field-hint status-derived-hint">
             Status project mengikuti progress task (Backlog → Dev → … → Release). Tidak perlu dipilih di form ini.
           </p>
+
+          <div class="ownership-summary" id="ownership-summary">
+            <div class="ownership-summary-head">
+              <h3>Kepemilikan Organisasi</h3>
+              <p>Otomatis dari penempatan akun yang login. Tidak perlu dipilih manual.</p>
+            </div>
+            <div class="field-row ownership-summary-grid">
+              <div class="field">
+                <span>Divisi</span>
+                <div class="ownership-readonly" id="ownership-division-label">—</div>
+              </div>
+              <div class="field">
+                <span>Bidang</span>
+                <div class="ownership-readonly" id="ownership-bidang-label">—</div>
+              </div>
+            </div>
+            <p class="field-hint ownership-summary-hint" id="ownership-summary-hint" hidden></p>
+            <input type="hidden" id="field-owner-type" name="owner_type" value="unassigned" />
+            <input type="hidden" id="field-owner-division" name="owner_division_id" value="" />
+            <input type="hidden" id="field-owner-bidang" name="owner_bidang_id" value="" />
+          </div>
         </div>
       </section>
 
       <section class="form-section form-step-panel" data-step-panel="3" hidden>
-        <div class="form-section-head">
-          <h2>Kepemilikan Organisasi</h2>
-          <p>Tentukan Divisi/Bidang pemilik project. Boleh berbeda dari Bidang yang login jika project dikerjakan unit lain.</p>
-        </div>
-        <div class="form-section-body">
-          <div class="field-row">
-            <label class="field">
-              <span>Jenis kepemilikan <em>*</em></span>
-              <select id="field-owner-type" name="owner_type" required>
-                <option value="bidang">Bidang</option>
-                <option value="division">Divisi</option>
-                <option value="unassigned">Belum diklasifikasi</option>
-              </select>
-            </label>
-            <label class="field" id="owner-division-field">
-              <span>Divisi <em>*</em></span>
-              <select id="field-owner-division" name="owner_division_id">
-                <option value="">— Pilih Divisi —</option>
-              </select>
-            </label>
-          </div>
-          <label class="field" id="owner-bidang-field">
-            <span>Bidang <em>*</em></span>
-            <select id="field-owner-bidang" name="owner_bidang_id">
-              <option value="">— Pilih Bidang —</option>
-            </select>
-            <small class="field-hint">Default mengikuti penempatan Anda; ubah jika project milik Bidang lain.</small>
-          </label>
-        </div>
-      </section>
-
-      <section class="form-section form-step-panel" data-step-panel="4" hidden>
         <div class="form-section-head">
           <h2>Project Manager (PIC)</h2>
           <p>Tunjuk PIC project. Kolaborasi lintas unit tetap lewat penambahan anggota di sini.</p>
@@ -326,5 +310,5 @@
 
 {% block scripts %}
   <script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
-  <script src="/static/js/project-form.js?v=15" defer></script>
+  <script src="/static/js/project-form.js?v=19" defer></script>
 {% endblock %}

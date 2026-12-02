@@ -44,6 +44,7 @@ from app.services.audit import write_audit_log
 from app.services import org_scope
 from app.services.project_invites import invite_emails_to_project, normalize_invite_emails
 from app.services.project_progress import recalculate_project_progress
+from app.services.system_parameters import allowed_work_type_values
 from fastapi import Form, Request
 import json
 
@@ -72,15 +73,6 @@ def _task_count_map(db: Session, project_ids: list[int]) -> dict[int, int]:
     return {int(pid): int(count) for pid, count in rows}
 
 
-ALLOWED_WORK_TYPES = {
-    "new_development",
-    "enhancement",
-    "bug_fix",
-    "maintenance",
-    "infrastructure",
-    "security",
-    "non_development",
-}
 # Current project classification options (stored in work_categories, single value).
 ALLOWED_WORK_CATEGORIES = {
     "business_support",
@@ -101,15 +93,22 @@ LEGACY_WORK_CATEGORIES = {
 
 
 def _normalize_work_classification(
+    db: Session,
     *,
     work_type: str | None,
     work_categories: list[str] | None,
     rbb_year: int | None,
     rbb_program_ref: str | None,
     require_complete: bool = False,
+    allow_extra_work_types: set[str] | None = None,
 ) -> tuple[str | None, list[str], int | None, str | None]:
     wt = (work_type or "").strip() or None
-    if wt and wt not in ALLOWED_WORK_TYPES:
+    allowed_types = allowed_work_type_values(
+        db,
+        active_only=True,
+        extra=allow_extra_work_types,
+    )
+    if wt and wt not in allowed_types:
         raise HTTPException(status_code=400, detail="Jenis pekerjaan tidak valid")
 
     cats_raw = work_categories if work_categories is not None else []
@@ -721,6 +720,7 @@ def create_project(
         raise HTTPException(status_code=400, detail="Nilai developed_by tidak valid")
 
     work_type, work_categories, rbb_year, rbb_program_ref = _normalize_work_classification(
+        db,
         work_type=payload.work_type,
         work_categories=payload.work_categories,
         rbb_year=payload.rbb_year,
@@ -847,12 +847,15 @@ def update_project(
             if "rbb_program_ref" in data
             else getattr(project, "rbb_program_ref", None)
         )
+        current_wt = (getattr(project, "work_type", None) or "").strip() or None
         work_type, work_categories, rbb_year, rbb_program_ref = _normalize_work_classification(
+            db,
             work_type=next_work_type,
             work_categories=next_categories,
             rbb_year=next_rbb_year,
             rbb_program_ref=next_rbb_ref,
             require_complete=True,
+            allow_extra_work_types={current_wt} if current_wt else None,
         )
         data["work_type"] = work_type
         data["work_categories"] = work_categories

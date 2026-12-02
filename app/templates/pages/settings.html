@@ -3,7 +3,7 @@
 {% block title %}Settings · {{ app_name }}{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="/static/css/settings.css?v=10" />
+  <link rel="stylesheet" href="/static/css/settings.css?v=14" />
 {% endblock %}
 
 
@@ -12,7 +12,7 @@
     <section class="settings-hero">
       <div>
         <h2 class="settings-title">Pengaturan Sistem</h2>
-        <p class="settings-subtitle">Kelola identitas, keamanan login/sesi, urutan menu, dan notifikasi email SMTP.</p>
+        <p class="settings-subtitle">Kelola identitas, keamanan, parameter dropdown, urutan menu, dan email SMTP.</p>
       </div>
     </section>
 
@@ -22,6 +22,9 @@
       </button>
       <button type="button" class="settings-tab" role="tab" aria-selected="false" data-tab="security" id="tab-security">
         Keamanan
+      </button>
+      <button type="button" class="settings-tab" role="tab" aria-selected="false" data-tab="parameters" id="tab-parameters">
+        Parameter
       </button>
       <button type="button" class="settings-tab" role="tab" aria-selected="false" data-tab="menu" id="tab-menu">
         Menu Sidebar
@@ -148,6 +151,72 @@
           </div>
         </form>
       </section>
+    </div>
+
+    <!-- Tab: Parameter -->
+    <div class="settings-tab-panel" id="panel-parameters" role="tabpanel" aria-labelledby="tab-parameters" hidden>
+      <section class="settings-panel">
+        <div class="param-panel-head">
+          <div>
+            <h3 class="settings-panel-title">Jenis Pekerjaan</h3>
+            <p class="settings-panel-desc">
+              Opsi dropdown <b>Jenis Pekerjaan</b> pada form project. Nonaktifkan untuk menyembunyikan dari form baru
+              (nilai lama pada project tetap tersimpan).
+            </p>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-work-type-add">Tambah</button>
+        </div>
+        <div class="table-wrap param-table-wrap">
+          <table class="param-table" id="work-type-table" aria-label="Daftar jenis pekerjaan">
+            <thead>
+              <tr>
+                <th scope="col" class="param-col-no">No</th>
+                <th scope="col">Label</th>
+                <th scope="col" class="param-col-code">Kode</th>
+                <th scope="col" class="param-col-status">Status</th>
+                <th scope="col" class="param-col-actions">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="work-type-param-list"></tbody>
+          </table>
+        </div>
+        <div class="settings-actions">
+          <span class="settings-status" id="work-type-save-status" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <div class="modal-backdrop" id="work-type-modal" hidden>
+        <div class="modal-card param-modal-card" role="dialog" aria-modal="true" aria-labelledby="work-type-modal-title">
+          <div class="modal-head">
+            <div>
+              <h3 id="work-type-modal-title">Tambah Jenis Pekerjaan</h3>
+              <p id="work-type-modal-desc">Isi label yang akan tampil di form project.</p>
+            </div>
+            <button type="button" class="modal-close" id="btn-work-type-modal-close" aria-label="Tutup">×</button>
+          </div>
+          <form id="work-type-form" class="identity-form" novalidate>
+            <input type="hidden" id="work-type-edit-idx" value="" />
+            <label class="field">
+              <span>Label <em>*</em></span>
+              <input id="work-type-form-label" type="text" required maxlength="160" placeholder="Contoh: New Development" />
+            </label>
+            <label class="field">
+              <span>Kode</span>
+              <input id="work-type-form-value" type="text" maxlength="40" placeholder="otomatis dari label" />
+              <small class="field-hint">Dipakai di database. Kosongkan agar dibuat otomatis dari label. Tidak diubah saat edit kecuali diisi manual.</small>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="work-type-form-active" checked />
+              <span>Aktif (tampil di form project)</span>
+            </label>
+            <p class="settings-status" id="work-type-form-error" aria-live="polite"></p>
+            <div class="settings-actions modal-form-actions">
+              <button type="button" class="btn btn-ghost" id="btn-work-type-modal-cancel">Batal</button>
+              <button type="submit" class="btn btn-primary" id="btn-work-type-form-save">Simpan</button>
+            </div>
+          </form>
+        </div>
+      </div>
     </div>
 
     <!-- Tab: Menu Sidebar -->
@@ -320,5 +389,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/settings.js?v=12" defer></script>
+  <script src="/static/js/settings.js?v=17" defer></script>
 {% endblock %}
