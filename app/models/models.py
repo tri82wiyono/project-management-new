@@ -83,6 +83,8 @@ class AppIdentity(Base):
     app_url: Mapped[str] = mapped_column(String(255), default="http://localhost:8891")
     footer_note: Mapped[str] = mapped_column(String(255), default="Built with FastAPI · PostgreSQL")
     support_email: Mapped[str] = mapped_column(String(180), default="notification@banksumut.co.id")
+    # Global sidebar order/nesting: [{key, children: [key, ...]}, ...]
+    sidebar_nav_tree: Mapped[list | None] = mapped_column(JSON, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

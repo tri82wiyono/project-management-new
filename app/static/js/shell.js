@@ -100,56 +100,8 @@
 
   window.pmInitNavSubmenus = initNavSubmenus;
 
-  // Apply saved sidebar menu order/tree (also applied inline in sidebar for first paint)
-  (function applySavedNavOrder() {
-    const nav = document.getElementById("sidebar-nav");
-    if (!nav) return;
-    try {
-      const uid = document.body?.dataset?.userId;
-      const key = uid ? `pm_nav_order_${uid}` : "pm_nav_order";
-      const raw = localStorage.getItem(key);
-      if (raw) {
-        const order = JSON.parse(raw);
-        if (Array.isArray(order) && order.length) {
-          const map = new Map(
-            [...nav.querySelectorAll(".nav-item[data-section]")].map((el) => [
-              el.getAttribute("data-section"),
-              el,
-            ])
-          );
-          map.forEach((el) => {
-            el.classList.remove("is-sub", "is-parent", "is-expanded");
-            el.removeAttribute("data-parent");
-            el.removeAttribute("aria-expanded");
-            el.hidden = false;
-          });
-          const used = new Set();
-          const place = (sectionKey, parentKey) => {
-            const el = map.get(sectionKey);
-            if (!el || used.has(sectionKey)) return;
-            if (parentKey) {
-              el.classList.add("is-sub");
-              el.setAttribute("data-parent", parentKey);
-            }
-            nav.appendChild(el);
-            used.add(sectionKey);
-          };
-          order.forEach((node) => {
-            if (typeof node === "string") {
-              place(node, null);
-              return;
-            }
-            if (!node || typeof node !== "object") return;
-            place(node.key, null);
-            (node.children || []).forEach((childKey) => place(childKey, node.key));
-          });
-        }
-      }
-    } catch (_) {
-      /* ignore */
-    }
-    initNavSubmenus();
-  })();
+  // Menu order/nesting comes from server (system settings). Only wire submenu toggles here.
+  initNavSubmenus();
 
   // Remove old floating / bar toggles from previous version
   document.querySelectorAll(

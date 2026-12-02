@@ -59,6 +59,50 @@ def get_or_create_app_identity(db: Session) -> AppIdentity:
     return row
 
 
+def normalize_sidebar_nav_tree(raw) -> list[dict]:
+    """Normalize stored/local nav tree to [{key, children: [str, ...]}, ...]."""
+    if not isinstance(raw, list) or not raw:
+        return []
+    if isinstance(raw[0], str):
+        return [{"key": str(k), "children": []} for k in raw if isinstance(k, str) and k.strip()]
+
+    seen: set[str] = set()
+    tree: list[dict] = []
+    for node in raw:
+        if not isinstance(node, dict):
+            continue
+        key = str(node.get("key") or "").strip()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        children: list[str] = []
+        for child in node.get("children") or []:
+            ck = str(child or "").strip()
+            if not ck or ck in seen or ck == key:
+                continue
+            seen.add(ck)
+            children.append(ck)
+        tree.append({"key": key, "children": children})
+    return tree
+
+
+def get_sidebar_nav_tree(db: Session | None = None) -> list[dict]:
+    if db is not None:
+        row = get_or_create_app_identity(db)
+        return normalize_sidebar_nav_tree(getattr(row, "sidebar_nav_tree", None))
+
+    from app.database import SessionLocal
+
+    session = SessionLocal()
+    try:
+        row = get_or_create_app_identity(session)
+        return normalize_sidebar_nav_tree(getattr(row, "sidebar_nav_tree", None))
+    except Exception:
+        return []
+    finally:
+        session.close()
+
+
 def identity_to_dict(row: AppIdentity) -> dict:
     return {
         "id": row.id,
@@ -72,6 +116,7 @@ def identity_to_dict(row: AppIdentity) -> dict:
         "app_url": resolve_public_app_url(row.app_url),
         "footer_note": row.footer_note,
         "support_email": row.support_email,
+        "sidebar_nav_tree": normalize_sidebar_nav_tree(getattr(row, "sidebar_nav_tree", None)),
         "updated_at": row.updated_at,
     }
 

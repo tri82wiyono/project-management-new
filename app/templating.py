@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.services.identity import get_identity_dict
+from app.services.identity import get_identity_dict, get_sidebar_nav_tree
 
 
 NAV_ITEMS = [
     {"key": "dashboard", "label": "Dashboard", "icon": "▦", "href": "/", "permissions": ["dashboard.view"]},
     {"key": "projects", "label": "Projects", "icon": "▣", "href": "/projects", "permissions": ["projects.view"]},
-    {"key": "chat", "label": "Chat", "icon": "◌", "href": "/chat", "permissions": ["projects.view"]},
+    {"key": "chat", "label": "Chat", "icon": "◌", "href": "/chat", "permissions": ["chat.view", "projects.view"]},
     {
         "key": "tickets",
         "label": "Ticket Management",
@@ -39,10 +39,28 @@ NAV_ITEMS = [
         "permissions": ["organization.view", "organization.manage"],
     },
     {"key": "audit", "label": "Log Audit", "icon": "▥", "href": "/audit", "permissions": ["audit.view"]},
-    {"key": "timeline", "label": "Timeline", "icon": "▤", "href": "/timeline", "permissions": ["projects.view"]},
+    {
+        "key": "timeline",
+        "label": "Timeline",
+        "icon": "▤",
+        "href": "/timeline",
+        "permissions": ["timeline.view", "projects.view"],
+    },
     {"key": "team", "label": "Team", "icon": "◎", "href": "/#team", "permissions": ["dashboard.view"]},
-    {"key": "reports", "label": "Reports", "icon": "◔", "href": "/reports", "permissions": ["projects.view"]},
-    {"key": "calendar", "label": "Calendar", "icon": "◔", "href": "/calendar", "permissions": ["dashboard.view"]},
+    {
+        "key": "reports",
+        "label": "Reports",
+        "icon": "◔",
+        "href": "/reports",
+        "permissions": ["reports.view", "projects.view"],
+    },
+    {
+        "key": "calendar",
+        "label": "Calendar",
+        "icon": "◔",
+        "href": "/calendar",
+        "permissions": ["calendar.view", "dashboard.view"],
+    },
     {
         "key": "settings",
         "label": "Settings",
@@ -94,6 +112,43 @@ def filter_nav_items(
     return filtered
 
 
+def apply_sidebar_nav_tree(
+    items: list[dict[str, Any]],
+    tree: list[dict[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    """Reorder filtered nav items and mark submenu parents from global settings tree."""
+    if not items:
+        return []
+    by_key = {str(item.get("key")): dict(item) for item in items if item.get("key")}
+    if not tree:
+        return [{**item, "parent": None} for item in items]
+
+    ordered: list[dict[str, Any]] = []
+    used: set[str] = set()
+    for node in tree:
+        if not isinstance(node, dict):
+            continue
+        key = str(node.get("key") or "").strip()
+        if not key or key not in by_key or key in used:
+            continue
+        parent_item = {**by_key[key], "parent": None}
+        ordered.append(parent_item)
+        used.add(key)
+        for child_key in node.get("children") or []:
+            ck = str(child_key or "").strip()
+            if not ck or ck not in by_key or ck in used:
+                continue
+            ordered.append({**by_key[ck], "parent": key})
+            used.add(ck)
+
+    for item in items:
+        key = str(item.get("key") or "")
+        if not key or key in used:
+            continue
+        ordered.append({**item, "parent": None})
+    return ordered
+
+
 def build_page_context(
     *,
     active_page: str = "dashboard",
@@ -113,6 +168,8 @@ def build_page_context(
     authenticated = bool(user.get("id")) and (user.get("role") or "") != "Guest"
     # Admin bypass is enforced in user_has_permission; callers should pass the resolved set.
     perms = allowed_permissions if authenticated else set()
+    nav_filtered = filter_nav_items(NAV_ITEMS, allowed_permissions=perms, authenticated=authenticated)
+    nav_tree = get_sidebar_nav_tree() if authenticated else []
     context: dict[str, Any] = {
         "app_name": identity.get("app_name") or "Project Management System",
         "active_page": active_page,
@@ -131,7 +188,8 @@ def build_page_context(
         },
         "organization_name": identity.get("organization_name") or "Bank Sumut",
         "current_user": user,
-        "nav_items": filter_nav_items(NAV_ITEMS, allowed_permissions=perms, authenticated=authenticated),
+        "nav_items": apply_sidebar_nav_tree(nav_filtered, nav_tree),
+        "sidebar_nav_tree": nav_tree,
         "mobile_nav_items": filter_nav_items(
             MOBILE_NAV_ITEMS, allowed_permissions=perms, authenticated=authenticated
         ),

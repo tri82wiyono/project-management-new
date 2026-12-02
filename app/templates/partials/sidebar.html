@@ -20,9 +20,10 @@
   <nav class="nav" id="sidebar-nav" data-nav-root>
     {% for item in nav_items %}
       <a
-        class="nav-item{% if item.key == active_page %} active{% endif %}"
+        class="nav-item{% if item.key == active_page %} active{% endif %}{% if item.parent %} is-sub{% endif %}"
         href="{{ item.href }}"
         data-section="{{ item.key }}"
+        {% if item.parent %}data-parent="{{ item.parent }}"{% endif %}
         title="{{ item.label }}"
       >
         <span class="icon" aria-hidden="true">{{ nav_icon(item.key) }}</span>
@@ -33,44 +34,10 @@
   <script>
     (function () {
       try {
-        var uid = document.body && document.body.getAttribute("data-user-id");
-        var key = uid ? "pm_nav_order_" + uid : "pm_nav_order";
-        var raw = localStorage.getItem(key);
-        if (!raw) return;
-        var order = JSON.parse(raw);
-        if (!Array.isArray(order) || !order.length) return;
         var nav = document.getElementById("sidebar-nav");
         if (!nav) return;
-        var map = {};
-        Array.prototype.forEach.call(nav.querySelectorAll(".nav-item[data-section]"), function (el) {
-          map[el.getAttribute("data-section")] = el;
-          el.classList.remove("is-sub");
-          el.removeAttribute("data-parent");
-        });
-        var used = {};
-        function place(k, parentKey) {
-          var el = map[k];
-          if (!el || used[k]) return;
-          if (parentKey) {
-            el.classList.add("is-sub");
-            el.setAttribute("data-parent", parentKey);
-          }
-          nav.appendChild(el);
-          used[k] = true;
-        }
-        order.forEach(function (node) {
-          if (typeof node === "string") {
-            place(node, null);
-            return;
-          }
-          if (!node || typeof node !== "object") return;
-          place(node.key, null);
-          (node.children || []).forEach(function (childKey) {
-            place(childKey, node.key);
-          });
-        });
-
-        // First-paint collapse state (full wiring happens in shell.js)
+        var uid = document.body && document.body.getAttribute("data-user-id");
+        // Only personal expand/collapse preference (not global menu order).
         var groupKey = uid ? "pm_nav_groups_" + uid : "pm_nav_groups";
         var groupRaw = localStorage.getItem(groupKey);
         var groups = {};

@@ -16,7 +16,11 @@ from app.services.email import (
     smtp_profiles_payload,
 )
 from app.services.email_templates import reset_password_email, welcome_user_email
-from app.services.identity import get_or_create_app_identity, identity_to_dict
+from app.services.identity import (
+    get_or_create_app_identity,
+    identity_to_dict,
+    normalize_sidebar_nav_tree,
+)
 from app.services.security_settings import (
     get_or_create_security_settings,
     invalidate_security_settings_cache,
@@ -83,6 +87,40 @@ class WorkTypeParamItem(BaseModel):
 
 class WorkTypesUpdate(BaseModel):
     items: list[WorkTypeParamItem] = Field(min_length=1)
+
+
+class NavOrderNode(BaseModel):
+    key: str = Field(min_length=1, max_length=60)
+    children: list[str] = Field(default_factory=list)
+
+
+class NavOrderUpdate(BaseModel):
+    items: list[NavOrderNode] = Field(default_factory=list)
+
+
+@router.get("/nav-order")
+def get_nav_order(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("settings.manage")),
+) -> dict:
+    row = get_or_create_app_identity(db)
+    return {"items": normalize_sidebar_nav_tree(getattr(row, "sidebar_nav_tree", None))}
+
+
+@router.put("/nav-order")
+def update_nav_order(
+    payload: NavOrderUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("settings.manage")),
+) -> dict:
+    row = get_or_create_app_identity(db)
+    tree = normalize_sidebar_nav_tree(
+        [{"key": item.key, "children": item.children} for item in payload.items]
+    )
+    row.sidebar_nav_tree = tree or None
+    db.commit()
+    db.refresh(row)
+    return {"items": normalize_sidebar_nav_tree(getattr(row, "sidebar_nav_tree", None))}
 
 
 @router.get("/parameters/work-types")

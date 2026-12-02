@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.models import User
-from app.services.auth import require_permission
+from app.services.auth import require_any_permission
 from app.services import reports as reports_svc
 from app.services.audit import write_audit_log
 from fastapi import Request
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/reports", tags=["reports"])
 @router.get("/options")
 def report_options(
     db: Session = Depends(get_db),
-    user: User = Depends(require_permission("projects.view")),
+    user: User = Depends(require_any_permission("reports.view", "projects.view")),
 ) -> dict:
     return reports_svc.resolve_report_scope(db, user)
 
@@ -32,7 +32,7 @@ def download_projects_report(
     workspace_id: int | None = Query(default=None),
     project_status: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    user: User = Depends(require_permission("projects.view")),
+    user: User = Depends(require_any_permission("reports.view", "projects.view")),
 ) -> Response:
     try:
         projects = reports_svc.query_report_projects(

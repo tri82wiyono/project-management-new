@@ -426,7 +426,7 @@ def project_new_page(request: Request, db: Session = Depends(get_db)) -> HTMLRes
 
 @app.get("/chat", response_class=HTMLResponse)
 def chat_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
-    denied = _require_page_permission(request, db, "projects.view")
+    denied = _require_page_permission(request, db, "chat.view", "projects.view")
     if denied:
         return denied
     context = _page_context(
@@ -499,7 +499,7 @@ def project_detail_page(
 
 @app.get("/timeline", response_class=HTMLResponse)
 def timeline_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
-    denied = _require_page_permission(request, db, "projects.view")
+    denied = _require_page_permission(request, db, "timeline.view", "projects.view")
     if denied:
         return denied
     context = _page_context(
@@ -514,7 +514,7 @@ def timeline_page(request: Request, db: Session = Depends(get_db)) -> HTMLRespon
 
 @app.get("/reports", response_class=HTMLResponse)
 def reports_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
-    denied = _require_page_permission(request, db, "projects.view")
+    denied = _require_page_permission(request, db, "reports.view", "projects.view")
     if denied:
         return denied
     context = _page_context(
@@ -529,7 +529,7 @@ def reports_page(request: Request, db: Session = Depends(get_db)) -> HTMLRespons
 
 @app.get("/calendar", response_class=HTMLResponse)
 def calendar_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
-    denied = _require_page_permission(request, db, "dashboard.view")
+    denied = _require_page_permission(request, db, "calendar.view", "dashboard.view")
     if denied:
         return denied
     context = _page_context(

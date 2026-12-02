@@ -17,7 +17,7 @@ from app.schemas.schemas import (
     TimelineItem,
 )
 from app.services import dashboard as svc
-from app.services.auth import require_permission
+from app.services.auth import require_any_permission, require_permission
 from app.services.workspace import (
     list_workspace_divisions,
     resolve_workspace_division_id,
@@ -80,7 +80,7 @@ def calendar(
     year: int | None = None,
     month: int | None = Query(default=None, ge=1, le=12),
     db: Session = Depends(get_db),
-    user: User = Depends(require_permission("dashboard.view")),
+    user: User = Depends(require_any_permission("calendar.view", "dashboard.view")),
 ) -> CalendarResponse:
     return svc.get_calendar(db, year, month, user=user)
 

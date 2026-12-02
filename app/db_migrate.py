@@ -637,6 +637,8 @@ def ensure_schema() -> None:
     WHERE NOT EXISTS (
       SELECT 1 FROM system_parameter_options s WHERE s.group_key = 'work_type'
     );
+
+    ALTER TABLE app_identity ADD COLUMN IF NOT EXISTS sidebar_nav_tree JSONB;
                 """
             )
         )

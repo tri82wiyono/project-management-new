@@ -225,7 +225,8 @@
         <h3 class="settings-panel-title">Urutan Menu Sidebar</h3>
         <p class="settings-panel-desc">
           Seret untuk mengatur urutan. Geser ke kanan / drop ke menu lain untuk jadi <b>submenu</b>,
-          atau geser ke kiri / tombol ← untuk jadi <b>menu utama</b>. Perubahan langsung diterapkan di sidebar.
+          atau geser ke kiri / tombol ← untuk jadi <b>menu utama</b>.
+          Perubahan disimpan sebagai <b>pengaturan sistem</b> dan berlaku untuk semua pengguna.
         </p>
         <ol class="nav-order-list" id="nav-order-list" aria-label="Urutan menu sidebar">
           {% for item in nav_items %}
@@ -389,5 +390,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/settings.js?v=17" defer></script>
+  <script src="/static/js/settings.js?v=18" defer></script>
 {% endblock %}
