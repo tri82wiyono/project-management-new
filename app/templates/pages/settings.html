@@ -226,20 +226,20 @@
         <p class="settings-panel-desc">
           Seret untuk mengatur urutan. Geser ke kanan / drop ke menu lain untuk jadi <b>submenu</b>,
           atau geser ke kiri / tombol ← untuk jadi <b>menu utama</b>.
-          Perubahan disimpan sebagai <b>pengaturan sistem</b> dan berlaku untuk semua pengguna.
+          Klik <b>Simpan Menu</b> agar berlaku untuk <b>semua pengguna</b> (bukan hanya admin).
         </p>
         <ol class="nav-order-list" id="nav-order-list" aria-label="Urutan menu sidebar">
           {% for item in nav_items %}
             <li
-              class="nav-order-item"
+              class="nav-order-item{% if item.parent %} is-child{% endif %}"
               draggable="false"
               data-nav-key="{{ item.key }}"
-              data-parent=""
+              data-parent="{{ item.parent or '' }}"
               data-default-index="{{ loop.index0 }}"
             >
               <span class="nav-order-handle" draggable="true" title="Seret untuk pindah" aria-hidden="true">⋮⋮</span>
               <span class="nav-order-label">{{ item.label }}</span>
-              <span class="nav-order-badge" data-nav-badge hidden>Submenu</span>
+              <span class="nav-order-badge" data-nav-badge {% if not item.parent %}hidden{% endif %}>Submenu</span>
               <span class="nav-order-controls">
                 <button type="button" class="nav-order-btn" data-nav-move="outdent" title="Jadikan menu utama" aria-label="Jadikan menu utama {{ item.label }}">←</button>
                 <button type="button" class="nav-order-btn" data-nav-move="indent" title="Jadikan submenu dari menu di atasnya" aria-label="Jadikan submenu {{ item.label }}">→</button>
@@ -250,6 +250,7 @@
           {% endfor %}
         </ol>
         <div class="settings-actions nav-order-actions">
+          <button type="button" class="btn btn-primary" id="btn-nav-order-save">Simpan Menu</button>
           <button type="button" class="btn btn-ghost" id="btn-nav-order-reset">Reset default</button>
           <span class="settings-status" id="nav-order-status" aria-live="polite"></span>
         </div>
@@ -390,5 +391,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/settings.js?v=18" defer></script>
+  <script src="/static/js/settings.js?v=19" defer></script>
 {% endblock %}

@@ -44,10 +44,13 @@
   const navOrderList = $("nav-order-list");
   const navOrderStatus = $("nav-order-status");
   const navOrderReset = $("btn-nav-order-reset");
+  const navOrderSave = $("btn-nav-order-save");
 
-  function navOrderStorageKey() {
+  function navOrderStorageKeys() {
     const uid = document.body?.dataset?.userId;
-    return uid ? `pm_nav_order_${uid}` : "pm_nav_order";
+    const keys = ["pm_nav_order"];
+    if (uid) keys.unshift(`pm_nav_order_${uid}`);
+    return keys;
   }
 
   function normalizeNavTree(raw) {
@@ -77,18 +80,21 @@
   }
 
   function readLegacyLocalNavTree() {
-    try {
-      const raw = localStorage.getItem(navOrderStorageKey());
-      return normalizeNavTree(raw ? JSON.parse(raw) : null);
-    } catch {
-      return [];
+    for (const key of navOrderStorageKeys()) {
+      try {
+        const raw = localStorage.getItem(key);
+        const tree = normalizeNavTree(raw ? JSON.parse(raw) : null);
+        if (tree.length) return tree;
+      } catch {
+        /* try next */
+      }
     }
+    return [];
   }
 
   function clearLegacyLocalNavTree() {
     try {
-      localStorage.removeItem(navOrderStorageKey());
-      localStorage.removeItem("pm_nav_order");
+      navOrderStorageKeys().forEach((key) => localStorage.removeItem(key));
     } catch {
       /* ignore */
     }
@@ -225,25 +231,50 @@
   }
 
   async function saveNavOrderToServer(tree, message) {
-    setStatus(navOrderStatus, "Menyimpan urutan menu…");
+    const payload = normalizeNavTree(tree);
+    if (!payload.length) {
+      setStatus(navOrderStatus, "Tidak ada menu untuk disimpan.", "err");
+      return false;
+    }
+    if (navOrderSave) navOrderSave.disabled = true;
+    setStatus(navOrderStatus, "Menyimpan urutan menu ke sistem…");
     try {
       const res = await fetch("/api/settings/nav-order", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: normalizeNavTree(tree) }),
+        body: JSON.stringify({ items: payload }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || "Gagal menyimpan urutan menu");
+      if (!res.ok) {
+        const detail = data.detail;
+        throw new Error(
+          typeof detail === "string"
+            ? detail
+            : Array.isArray(detail)
+              ? detail.map((d) => d.msg || JSON.stringify(d)).join(", ")
+              : "Gagal menyimpan urutan menu"
+        );
+      }
       const saved = normalizeNavTree(data.items);
-      applyTreeToList(saved.length ? saved : tree);
-      applyTreeToSidebar(saved.length ? saved : tree);
+      if (!saved.length) {
+        throw new Error("Server tidak menyimpan urutan menu. Coba lagi.");
+      }
+      applyTreeToList(saved);
+      applyTreeToSidebar(saved);
       syncAllNavChrome();
       clearLegacyLocalNavTree();
-      setStatus(navOrderStatus, message || "Urutan menu disimpan untuk semua pengguna.", "ok");
+      setStatus(
+        navOrderStatus,
+        message ||
+          `Menu tersimpan untuk semua pengguna (${saved.length} grup). Refresh halaman lain untuk melihat.`,
+        "ok"
+      );
       return true;
     } catch (err) {
       setStatus(navOrderStatus, err.message || "Gagal menyimpan urutan menu", "err");
       return false;
+    } finally {
+      if (navOrderSave) navOrderSave.disabled = false;
     }
   }
 
@@ -251,6 +282,13 @@
     const tree = serializeNavTree();
     applyTreeToSidebar(tree);
     syncAllNavChrome();
+    // Keep local draft until server confirms, so refresh can still migrate.
+    try {
+      const keys = navOrderStorageKeys();
+      localStorage.setItem(keys[0], JSON.stringify(normalizeNavTree(tree)));
+    } catch {
+      /* ignore */
+    }
     saveNavOrderToServer(tree, message);
   }
 
@@ -262,28 +300,48 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || "Gagal memuat urutan menu");
       let tree = normalizeNavTree(data.items);
-      if (!tree.length) {
-        const legacy = readLegacyLocalNavTree();
-        if (legacy.length) {
-          applyTreeToList(legacy);
-          await saveNavOrderToServer(
-            legacy,
-            "Urutan menu admin dipindahkan ke pengaturan sistem (berlaku semua user)."
-          );
-          return;
-        }
-        setStatus(navOrderStatus, "");
+      const legacy = readLegacyLocalNavTree();
+      if (!tree.length && legacy.length) {
+        applyTreeToList(legacy);
         syncAllNavChrome();
+        const ok = await saveNavOrderToServer(
+          legacy,
+          "Urutan menu admin dipindahkan ke pengaturan sistem (berlaku semua user)."
+        );
+        if (!ok) {
+          setStatus(
+            navOrderStatus,
+            "Menu masih draft lokal. Klik Simpan Menu agar berlaku untuk semua user.",
+            "err"
+          );
+        }
+        return;
+      }
+      if (!tree.length) {
+        // Keep current DOM (may already reflect item.parent from server render).
+        syncAllNavChrome();
+        setStatus(
+          navOrderStatus,
+          "Belum ada pengaturan sistem. Atur menu lalu klik Simpan Menu.",
+          "err"
+        );
         return;
       }
       applyTreeToList(tree);
       applyTreeToSidebar(tree);
       clearLegacyLocalNavTree();
-      setStatus(navOrderStatus, "");
+      setStatus(navOrderStatus, "Menu sistem aktif untuk semua pengguna.", "ok");
     } catch (err) {
       const legacy = readLegacyLocalNavTree();
-      if (legacy.length) applyTreeToList(legacy);
-      setStatus(navOrderStatus, err.message || "Gagal memuat urutan menu", "err");
+      if (legacy.length) {
+        applyTreeToList(legacy);
+        syncAllNavChrome();
+      }
+      setStatus(
+        navOrderStatus,
+        `${err.message || "Gagal memuat urutan menu"}. Klik Simpan Menu untuk menyimpan ke sistem.`,
+        "err"
+      );
     }
   }
 
@@ -528,6 +586,10 @@
       const item = btn.closest(".nav-order-item");
       if (!item) return;
       moveNavItem(item, btn.getAttribute("data-nav-move"));
+    });
+
+    navOrderSave?.addEventListener("click", () => {
+      persistNavOrder("Menu tersimpan untuk semua pengguna. Refresh halaman lain untuk melihat.");
     });
 
     navOrderReset?.addEventListener("click", () => {

@@ -113,14 +113,19 @@ def update_nav_order(
     db: Session = Depends(get_db),
     _: User = Depends(require_permission("settings.manage")),
 ) -> dict:
+    from sqlalchemy.orm.attributes import flag_modified
+
     row = get_or_create_app_identity(db)
     tree = normalize_sidebar_nav_tree(
         [{"key": item.key, "children": item.children} for item in payload.items]
     )
     row.sidebar_nav_tree = tree or None
+    flag_modified(row, "sidebar_nav_tree")
+    db.add(row)
     db.commit()
     db.refresh(row)
-    return {"items": normalize_sidebar_nav_tree(getattr(row, "sidebar_nav_tree", None))}
+    saved = normalize_sidebar_nav_tree(getattr(row, "sidebar_nav_tree", None))
+    return {"items": saved, "saved": True, "count": len(saved)}
 
 
 @router.get("/parameters/work-types")
