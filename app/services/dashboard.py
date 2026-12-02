@@ -72,13 +72,11 @@ def can_manage_contract_viewers(db: Session, user: User | None, division_id: int
 
 
 def can_view_all_contracts(db: Session, user: User | None) -> bool:
-    """Manajemen (Admin / organization.view) melihat seluruh kontrak."""
+    """Hanya Admin melihat seluruh kontrak tanpa checklist viewer."""
     if user is None:
         return False
     ctx = org_scope.load_user_org_context(db, user)
-    if ctx.is_admin:
-        return True
-    return user_has_permission(db, user, "organization.view")
+    return bool(ctx.is_admin)
 
 
 def granted_contract_division_ids(db: Session, user: User | None) -> set[int]:
@@ -94,24 +92,23 @@ def granted_contract_division_ids(db: Session, user: User | None) -> set[int]:
 
 
 def can_view_contract_early_warning(db: Session, user: User | None) -> bool:
+    """Panel Early Warning hanya untuk user yang dicentang di checklist (plus Admin)."""
     if user is None:
         return False
     if can_view_all_contracts(db, user):
-        return True
-    if can_manage_contract_viewers(db, user):
         return True
     return bool(granted_contract_division_ids(db, user))
 
 
 def _contract_visibility_filter(db: Session, user: User | None):
-    """Filter kontrak: workspace divisi > all (manajemen) > divisi yang di-grant ke user."""
+    """Filter kontrak: workspace divisi > all (Admin) > divisi yang di-grant via checklist."""
     div_ws = workspace_division_id.get()
     if div_ws is not None:
-        # Workspace dipilih: tetap hormati grant kecuali manajemen.
+        # Workspace dipilih: tetap hormati grant kecuali Admin.
         if user and can_view_all_contracts(db, user):
             return Project.owner_division_id == int(div_ws)
         granted = granted_contract_division_ids(db, user)
-        if int(div_ws) in granted or (user and can_manage_contract_viewers(db, user, int(div_ws))):
+        if int(div_ws) in granted:
             return Project.owner_division_id == int(div_ws)
         return false()
     if user is None:
@@ -119,9 +116,6 @@ def _contract_visibility_filter(db: Session, user: User | None):
     if can_view_all_contracts(db, user):
         return None
     granted = granted_contract_division_ids(db, user)
-    ctx = org_scope.load_user_org_context(db, user)
-    # Pemimpin divisi boleh lihat kontrak divisinya saat mengelola.
-    granted |= set(ctx.led_division_ids)
     if not granted:
         return false()
     return Project.owner_division_id.in_(sorted(granted))
@@ -263,13 +257,14 @@ def get_contract_early_warning(db: Session, user: User | None = None) -> dict:
     empty = {
         "near_days": CONTRACT_NEAR_DAYS,
         "can_view": False,
-        "can_manage": False,
+        "can_manage": bool(can_manage),
         "can_view_all": False,
         "counts": {"active": 0, "near": 0, "overdue": 0},
         "active": [],
         "near": [],
         "overdue": [],
     }
+    # Managers may open "Kelola akses" without being checklist viewers themselves.
     if not can_view:
         return empty
 

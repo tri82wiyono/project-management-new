@@ -375,11 +375,40 @@ function renderContracts(tab = "active") {
   const section = document.getElementById("home-contracts");
   const body = document.getElementById("home-contracts-body");
   const manageBtn = document.getElementById("btn-contract-viewers");
+  const tabs = document.getElementById("home-contract-tabs");
+  const tableWrap = section?.querySelector(".home-table-wrap");
   if (!body || !homeData) return;
   const contracts = homeData.contracts || {};
   const canView = Boolean(contracts.can_view);
+  const canManage = Boolean(contracts.can_manage);
+  let manageOnly = document.getElementById("home-contracts-manage-only");
+  if (!manageOnly && section?.parentElement) {
+    manageOnly = document.createElement("section");
+    manageOnly.id = "home-contracts-manage-only";
+    manageOnly.className = "home-contracts-manage-only";
+    manageOnly.hidden = true;
+    manageOnly.innerHTML = `
+      <article class="home-panel home-contracts-manage-panel">
+        <div class="home-panel-head">
+          <div>
+            <h2>Akses Early Warning Kontrak</h2>
+            <p class="home-contracts-sub">Kartu Early Warning hanya tampil untuk user yang dicentang.</p>
+          </div>
+          <button type="button" class="home-link" id="btn-contract-viewers-manage-only">Kelola akses</button>
+        </div>
+      </article>`;
+    section.parentElement.insertBefore(manageOnly, section);
+    manageOnly
+      .querySelector("#btn-contract-viewers-manage-only")
+      ?.addEventListener("click", () => openContractViewersModal());
+  }
+
+  // Full Early Warning card: checklist viewers (+ Admin) only.
   if (section) section.hidden = !canView;
-  if (manageBtn) manageBtn.hidden = !contracts.can_manage;
+  if (manageBtn) manageBtn.hidden = !(canManage && canView);
+  if (manageOnly) manageOnly.hidden = !(canManage && !canView);
+  if (tabs) tabs.hidden = !canView;
+  if (tableWrap) tableWrap.hidden = !canView;
   if (!canView) return;
 
   const counts = contracts.counts || {};
@@ -395,8 +424,8 @@ function renderContracts(tab = "active") {
   if (sub) {
     const nearDays = Number(contracts.near_days || 30);
     const scope = contracts.can_view_all
-      ? "Seluruh kontrak (Manajemen)"
-      : "Kontrak sesuai akses yang diberikan";
+      ? "Seluruh kontrak (Admin)"
+      : "Kontrak sesuai checklist akses";
     sub.textContent = `${scope} · Mendekati JTO ≤ ${nearDays} hari`;
   }
 
