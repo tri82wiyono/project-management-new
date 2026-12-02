@@ -3,7 +3,7 @@
 {% block title %}Timeline · {{ app_name }}{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="/static/css/timeline.css?v=20" />
+  <link rel="stylesheet" href="/static/css/timeline.css?v=22" />
   <style>
     .tl-page { display: grid; gap: 12px; width: 100%; min-width: 0; font-size: 12px; }
     .tl-hero { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
@@ -51,6 +51,22 @@
     @media (max-width: 720px) {
       .tl-filters { grid-template-columns: 1fr; }
     }
+    /* Critical Gantt layout — avoid collapsed chart if CSS cache is stale */
+    .tl-gantt { width: 100%; display: grid; gap: 10px; }
+    .tl-gantt-frame { display: flex !important; align-items: stretch; width: 100%; min-width: 0; border: 1px solid #e6edf7; border-radius: 12px; overflow: hidden; background: #fff; }
+    .tl-gantt-sidebar { flex: 0 0 240px; width: 240px; max-width: 42%; border-right: 1px solid #e6edf7; background: #fbfcfe; }
+    .tl-gantt-scroll { flex: 1 1 auto; min-width: 0; overflow: auto; background: #fff; }
+    .tl-gantt-canvas { position: relative; box-sizing: border-box; }
+    .tl-scale { position: sticky; top: 0; z-index: 3; background: #f8fafc; border-bottom: 1px solid #e6edf7; }
+    .tl-scale-row { display: flex; width: 100%; min-height: 26px; }
+    .tl-scale-cell { display: grid; place-items: center; box-sizing: border-box; border-right: 1px solid #e6edf7; padding: 0 4px; overflow: hidden; font-weight: 750; }
+    .tl-scale-years { min-height: 28px; background: #eef4ff; }
+    .tl-scale-months { background: #f8fafc; border-top: 1px solid #e6edf7; }
+    .tl-scale-weeks { background: #fff; border-top: 1px solid #eef2f7; min-height: 24px; }
+    .tl-gantt-track-row { min-height: 44px; border-bottom: 1px solid #f1f5f9; padding: 6px 0; }
+    .tl-track { position: relative; height: 32px; width: 100%; }
+    .tl-gantt .tl-bar { position: absolute; top: 7px; height: 18px; border-radius: 999px; display: flex; align-items: center; padding: 0 8px; color: #fff; font-size: 11px; font-weight: 750; text-decoration: none; z-index: 1; }
+    .tl-gantt-today { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(239,68,68,.75); z-index: 2; pointer-events: none; }
   </style>
 {% endblock %}
 
@@ -94,11 +110,7 @@
 
     <div class="tl-toolbar-row">
       <div class="tl-tabs" role="tablist" aria-label="Mode timeline">
-        <button type="button" class="tl-tab is-active" data-view="roadmap" role="tab" aria-selected="true">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          Roadmap
-        </button>
-        <button type="button" class="tl-tab" data-view="gantt" role="tab" aria-selected="false">
+        <button type="button" class="tl-tab is-active" data-view="gantt" role="tab" aria-selected="true">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M5 8h9M5 12h14M5 16h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
           Gantt
         </button>
@@ -111,7 +123,7 @@
 
     <section class="tl-card tl-main-card">
       <div class="tl-card-head">
-        <h2 id="tl-view-title">Roadmap Project</h2>
+        <h2 id="tl-view-title">Gantt Schedule</h2>
         <span class="muted" id="tl-view-meta"></span>
       </div>
       <div id="tl-view-host" class="tl-view-host"></div>
@@ -143,5 +155,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/timeline.js?v=20" defer></script>
+  <script src="/static/js/timeline.js?v=22" defer></script>
 {% endblock %}

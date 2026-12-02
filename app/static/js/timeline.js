@@ -3,13 +3,15 @@
 
   const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
+  const DAY_PX = 18;
+
   const state = {
     year: new Date().getFullYear(),
     month: new Date().getMonth() + 1,
     projectId: "",
     status: "",
     pic: "",
-    view: "roadmap",
+    view: "gantt",
     data: null,
   };
 
@@ -55,12 +57,40 @@
     return `${d.getDate()} ${MONTH_SHORT[d.getMonth()]} ${d.getFullYear()}`;
   }
 
+  function startOfDay(d) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+
+  function addDays(d, n) {
+    const out = new Date(d);
+    out.setDate(out.getDate() + n);
+    return out;
+  }
+
   function daysBetween(a, b) {
-    return Math.round((b - a) / 86400000);
+    return Math.round((startOfDay(b) - startOfDay(a)) / 86400000);
   }
 
   function clamp(n, min, max) {
     return Math.max(min, Math.min(max, n));
+  }
+
+  function mondayOf(d) {
+    const day = d.getDay();
+    const diff = day === 0 ? -6 : 1 - day;
+    return addDays(startOfDay(d), diff);
+  }
+
+  function sundayOf(d) {
+    return addDays(mondayOf(d), 6);
+  }
+
+  function isoWeekNumber(d) {
+    const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const dayNum = date.getUTCDay() || 7;
+    date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+    return Math.ceil(((date - yearStart) / 86400000 + 1) / 7);
   }
 
   function picAvatar(name) {
@@ -77,27 +107,69 @@
     });
   }
 
-  function roadmapMonths(rangeStart, rangeEnd) {
-    // Prefer last 6 months of the visible range (mockup style)
-    const end = new Date(rangeEnd.getFullYear(), rangeEnd.getMonth(), 1);
-    const months = [];
-    for (let i = 5; i >= 0; i -= 1) {
-      const d = new Date(end.getFullYear(), end.getMonth() - i, 1);
-      months.push({
-        year: d.getFullYear(),
-        monthIndex: d.getMonth(),
-        label: MONTH_SHORT[d.getMonth()],
-        start: d,
-        end: new Date(d.getFullYear(), d.getMonth() + 1, 0),
-      });
-    }
-    // If range is shorter, still show those 6 labels relative to range end
-    void rangeStart;
-    return months;
-  }
-
   function barTone(health) {
     return health || "on_track";
+  }
+
+  function buildGanttScale(rangeStart, rangeEnd) {
+    const windowStart = mondayOf(rangeStart);
+    const windowEnd = sundayOf(rangeEnd);
+    const totalDays = Math.max(daysBetween(windowStart, windowEnd) + 1, 7);
+
+    const years = [];
+    const months = [];
+    const weeks = [];
+
+    let yCursor = windowStart;
+    while (yCursor <= windowEnd) {
+      const year = yCursor.getFullYear();
+      const yearEnd = new Date(year, 11, 31);
+      const segEnd = yearEnd < windowEnd ? yearEnd : windowEnd;
+      years.push({
+        label: String(year),
+        days: daysBetween(yCursor, segEnd) + 1,
+      });
+      yCursor = addDays(segEnd, 1);
+    }
+
+    let mCursor = windowStart;
+    while (mCursor <= windowEnd) {
+      const monthEnd = new Date(mCursor.getFullYear(), mCursor.getMonth() + 1, 0);
+      const segEnd = monthEnd < windowEnd ? monthEnd : windowEnd;
+      months.push({
+        label: MONTH_SHORT[mCursor.getMonth()],
+        title: `${MONTH_SHORT[mCursor.getMonth()]} ${mCursor.getFullYear()}`,
+        days: daysBetween(mCursor, segEnd) + 1,
+      });
+      mCursor = addDays(segEnd, 1);
+    }
+
+    let wCursor = windowStart;
+    while (wCursor <= windowEnd) {
+      const weekEnd = addDays(wCursor, 6);
+      const segEnd = weekEnd < windowEnd ? weekEnd : windowEnd;
+      const days = daysBetween(wCursor, segEnd) + 1;
+      weeks.push({
+        label: `W${isoWeekNumber(wCursor)}`,
+        title: `${fmtShort(wCursor.toISOString().slice(0, 10))} – ${fmtShort(segEnd.toISOString().slice(0, 10))}`,
+        days,
+        start: wCursor,
+      });
+      wCursor = addDays(segEnd, 1);
+    }
+
+    return { windowStart, windowEnd, totalDays, years, months, weeks };
+  }
+
+  function scaleCells(items, className) {
+    return items
+      .map(
+        (item) =>
+          `<div class="${className}" style="flex:0 0 ${item.days * DAY_PX}px" title="${escapeAttr(
+            item.title || item.label
+          )}"><span>${escapeHtml(item.label)}</span></div>`
+      )
+      .join("");
   }
 
   function renderFilters(data) {
@@ -131,119 +203,75 @@
     if (els.rangeChip) els.rangeChip.textContent = `${startLabel} – ${endLabel}`;
   }
 
-  function renderRoadmap(projects, data) {
-    const rangeStart = parseDate(data.range_start);
-    const rangeEnd = parseDate(data.range_end);
-    const months = roadmapMonths(rangeStart, rangeEnd);
-    const windowStart = months[0].start;
-    const windowEnd = months[months.length - 1].end;
-    const totalDays = Math.max(daysBetween(windowStart, windowEnd), 1);
-
-    if (!projects.length) {
-      els.host.innerHTML = `<div class="tl-empty">Belum ada project pada filter ini.</div>`;
-      return;
-    }
-
-    const headMonths = months
-      .map((m) => `<th class="tl-mth">${escapeHtml(m.label)}</th>`)
-      .join("");
-
-    const rows = projects
-      .map((p) => {
-        const start = parseDate(p.start_date);
-        const end = parseDate(p.end_date);
-        const left = clamp((daysBetween(windowStart, start) / totalDays) * 100, 0, 100);
-        const right = clamp((daysBetween(windowStart, end) / totalDays) * 100, 0, 100);
-        const width = Math.max(right - left, 4);
-        const progress = clamp(Number(p.progress || 0), 0, 100);
-        const tone = barTone(p.health);
-        const milestone = (p.modules || []).find((m) => m.status !== "done") || (p.modules || [])[0];
-        let msHtml = "";
-        if (milestone) {
-          const mDate = parseDate(milestone.date);
-          if (mDate >= windowStart && mDate <= windowEnd) {
-            const mLeft = clamp((daysBetween(windowStart, mDate) / totalDays) * 100, 0, 100);
-            msHtml = `
-              <div class="tl-ms ${tone}" style="left:${mLeft}%">
-                <div class="tl-ms-diamond"></div>
-                <span>${escapeHtml(milestone.title.slice(0, 22))}${milestone.title.length > 22 ? "…" : ""} ${fmtShort(milestone.date).replace(/ \d{4}$/, "")}</span>
-              </div>`;
-          }
-        }
-
-        return `
-          <tr>
-            <td>
-              <a class="tl-proj-name" href="/projects/${p.id}" title="${escapeAttr(p.name)}">${escapeHtml(p.name)}</a>
-            </td>
-            <td>
-              <div class="tl-pic">
-                <img src="${escapeAttr(picAvatar(p.pic))}" alt="" />
-                <span>
-                  <strong title="${escapeAttr(p.pic)}">${escapeHtml(p.pic || "—")}</strong>
-                  <small>${escapeHtml(p.team || "IT Division")}</small>
-                </span>
-              </div>
-            </td>
-            <td>
-              <span class="tl-status ${tone}"><i></i>${escapeHtml(p.health_label || p.status_label)}</span>
-            </td>
-            <td class="tl-track-cell" colspan="6">
-              <div class="tl-bar-wrap">
-                <div class="tl-bar-track"></div>
-                <div class="tl-bar ${tone}" style="left:${left}%;width:${width}%">${Math.round(progress)}%</div>
-                ${msHtml}
-              </div>
-            </td>
-          </tr>`;
-      })
-      .join("");
-
-    els.host.innerHTML = `
-      <table class="tl-roadmap">
-        <thead>
-          <tr>
-            <th>Project</th>
-            <th>PIC / Tim</th>
-            <th>Status</th>
-            ${headMonths}
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>`;
+  function toYmd(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
   }
 
   function renderGantt(projects, data) {
-    const rangeStart = parseDate(data.range_start);
-    const rangeEnd = parseDate(data.range_end);
-    const months = roadmapMonths(rangeStart, rangeEnd);
-    const windowStart = months[0].start;
-    const windowEnd = months[months.length - 1].end;
-    const totalDays = Math.max(daysBetween(windowStart, windowEnd), 1);
-
     if (!projects.length) {
       els.host.innerHTML = `<div class="tl-empty">Belum ada project pada filter ini.</div>`;
       return;
     }
 
-    const monthHead = months.map((m) => `<div class="tl-month">${escapeHtml(m.label)}</div>`).join("");
-    const rows = projects
+    const rangeStart = parseDate(data.range_start);
+    const rangeEnd = parseDate(data.range_end);
+    const scale = buildGanttScale(rangeStart, rangeEnd);
+    const { windowStart, windowEnd, totalDays, years, months, weeks } = scale;
+    const canvasWidth = totalDays * DAY_PX;
+    const today = data.today ? parseDate(data.today) : startOfDay(new Date());
+    const showToday = today >= windowStart && today <= windowEnd;
+    const todayLeft = showToday ? daysBetween(windowStart, today) * DAY_PX + DAY_PX / 2 : 0;
+
+    // Enrich week titles with local date strings (avoid UTC shift).
+    weeks.forEach((w) => {
+      const end = addDays(w.start, w.days - 1);
+      w.title = `${fmtShort(toYmd(w.start))} – ${fmtShort(toYmd(end))}`;
+    });
+
+    const weekGuides = weeks
+      .map(
+        (w, idx) =>
+          `<i class="tl-gantt-guide${idx % 2 ? " is-alt" : ""}" style="flex:0 0 ${w.days * DAY_PX}px" aria-hidden="true"></i>`
+      )
+      .join("");
+
+    const labelRows = projects
+      .map((p) => {
+        const progress = clamp(Number(p.progress || 0), 0, 100);
+        return `
+          <div class="tl-gantt-label-row">
+            <a class="tl-project-label" href="/projects/${p.id}" title="${escapeAttr(p.name)}">
+              <strong>${escapeHtml(p.name)}</strong>
+              <span>${escapeHtml(p.health_label || p.status_label)} · ${Math.round(progress)}%</span>
+            </a>
+          </div>`;
+      })
+      .join("");
+
+    const trackRows = projects
       .map((p) => {
         const start = parseDate(p.start_date);
         const end = parseDate(p.end_date);
-        const left = clamp((daysBetween(windowStart, start) / totalDays) * 100, 0, 100);
-        const right = clamp((daysBetween(windowStart, end) / totalDays) * 100, 0, 100);
-        const width = Math.max(right - left, 4);
+        const leftDays = clamp(daysBetween(windowStart, start), 0, totalDays);
+        const rightDays = clamp(daysBetween(windowStart, end) + 1, 0, totalDays);
+        const widthDays = Math.max(rightDays - leftDays, 1);
+        const left = leftDays * DAY_PX;
+        const width = widthDays * DAY_PX;
         const progress = clamp(Number(p.progress || 0), 0, 100);
         const tone = barTone(p.health);
+        const meta = `${fmtShort(p.start_date)} → ${fmtShort(p.end_date)}`;
         return `
-          <div class="tl-gantt-row">
-            <div class="tl-project-label">
-              <strong title="${escapeAttr(p.name)}">${escapeHtml(p.name)}</strong>
-              <span>${escapeHtml(p.health_label)} · ${Math.round(progress)}%</span>
-            </div>
-            <div class="tl-track">
-              <div class="tl-bar ${tone}" style="left:${left}%;width:${width}%">${Math.round(progress)}%</div>
+          <div class="tl-gantt-track-row">
+            <div class="tl-track" style="width:${canvasWidth}px">
+              <a
+                class="tl-bar ${tone}"
+                href="/projects/${p.id}"
+                style="left:${left}px;width:${width}px"
+                title="${escapeAttr(`${p.name} · ${meta} · ${Math.round(progress)}%`)}"
+              >${Math.round(progress)}%</a>
             </div>
           </div>`;
       })
@@ -251,12 +279,30 @@
 
     els.host.innerHTML = `
       <div class="tl-gantt">
-        <div class="tl-gantt-head">
-          <div class="tl-axis-label">Project</div>
-          <div class="tl-months" style="grid-template-columns:repeat(6,minmax(0,1fr))">${monthHead}</div>
+        <div class="tl-gantt-frame">
+          <aside class="tl-gantt-sidebar">
+            <div class="tl-gantt-sidebar-head">
+              <span>Project</span>
+              <small>Tahun / Bulan / Minggu</small>
+            </div>
+            ${labelRows}
+          </aside>
+          <div class="tl-gantt-scroll">
+            <div class="tl-gantt-canvas" style="width:${canvasWidth}px;min-width:${canvasWidth}px">
+              <div class="tl-scale">
+                <div class="tl-scale-row tl-scale-years">${scaleCells(years, "tl-scale-cell tl-scale-year")}</div>
+                <div class="tl-scale-row tl-scale-months">${scaleCells(months, "tl-scale-cell tl-scale-month")}</div>
+                <div class="tl-scale-row tl-scale-weeks">${scaleCells(weeks, "tl-scale-cell tl-scale-week")}</div>
+              </div>
+              <div class="tl-gantt-tracks" style="position:relative">
+                <div class="tl-gantt-guides" style="position:absolute;inset:0;display:flex;pointer-events:none;z-index:0">${weekGuides}</div>
+                ${showToday ? `<i class="tl-gantt-today" style="left:${todayLeft}px" title="Hari ini"></i>` : ""}
+                ${trackRows}
+              </div>
+            </div>
+          </div>
         </div>
-        ${rows}
-        <p class="tl-hint">Bar = jadwal project (Start → Target). Warna mengikuti status kesehatan timeline.</p>
+        <p class="tl-hint">Header: Tahun → Bulan → Minggu (W = minggu ISO). Bar = Start → Target. Garis merah = hari ini. Geser horizontal untuk melihat rentang penuh.</p>
       </div>`;
   }
 
@@ -408,18 +454,17 @@
   }
 
   function setView(view) {
-    state.view = view;
+    state.view = view === "milestone" ? "milestone" : "gantt";
     els.tabs.forEach((btn) => {
-      const active = btn.dataset.view === view;
+      const active = btn.dataset.view === state.view;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-selected", active ? "true" : "false");
     });
     const titles = {
-      roadmap: "Roadmap Project",
       gantt: "Gantt Schedule",
       milestone: "Daftar Milestone",
     };
-    if (els.title) els.title.textContent = titles[view] || "Timeline";
+    if (els.title) els.title.textContent = titles[state.view] || "Timeline";
     renderMain();
   }
 
@@ -427,9 +472,8 @@
     if (!state.data) return;
     const projects = filteredProjects();
     if (els.meta) els.meta.textContent = `${projects.length} project`;
-    if (state.view === "gantt") renderGantt(projects, state.data);
-    else if (state.view === "milestone") renderMilestoneView(projects);
-    else renderRoadmap(projects, state.data);
+    if (state.view === "milestone") renderMilestoneView(projects);
+    else renderGantt(projects, state.data);
     renderSummary(state.data.summary || {}, projects);
     renderUpcomingMilestones(state.data, projects);
     renderActivity(projects);
@@ -472,7 +516,7 @@
       renderMain();
     });
     els.tabs.forEach((btn) => {
-      btn.addEventListener("click", () => setView(btn.dataset.view || "roadmap"));
+      btn.addEventListener("click", () => setView(btn.dataset.view || "gantt"));
     });
   }
 
