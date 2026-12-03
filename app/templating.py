@@ -46,7 +46,7 @@ NAV_ITEMS = [
         "href": "/timeline",
         "permissions": ["timeline.view", "projects.view"],
     },
-    {"key": "team", "label": "Team", "icon": "◎", "href": "/#team", "permissions": ["dashboard.view"]},
+    {"key": "team", "label": "Team", "icon": "◎", "href": "/team", "permissions": ["dashboard.view"]},
     {
         "key": "reports",
         "label": "Reports",

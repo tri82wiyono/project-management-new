@@ -434,6 +434,32 @@ class TeamOverview(BaseModel):
     extra: int
 
 
+class TeamMemberCardOut(BaseModel):
+    id: int
+    name: str
+    email: str
+    role: str
+    jabatan: str
+    bidang_name: str | None = None
+    avatar_url: str
+    is_active: bool = True
+    project_count: int = 0
+    todo: int = 0
+    in_progress: int = 0
+    review: int = 0
+    done: int = 0
+    budget_total: int = 0
+    negotiation_total: int = 0
+    savings_total: int = 0
+
+
+class TeamRosterOut(BaseModel):
+    total_members: int = 0
+    total_projects: int = 0
+    total_savings: int = 0
+    members: list[TeamMemberCardOut] = []
+
+
 class TicketAttachmentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

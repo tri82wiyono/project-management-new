@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Team · {{ app_name }}{% endblock %}
+
+{% block head_extra %}
+  <link rel="stylesheet" href="/static/css/team.css?v=3" />
+{% endblock %}
+
+{% block content %}
+  <div class="team-page" id="team-page">
+    <header class="team-title">
+      <h1>{{ page_title }}</h1>
+      <p>{{ page_subtitle }}</p>
+    </header>
+
+    <section class="team-kpi-grid" id="team-hero-stats" aria-label="Ringkasan team">
+      <article class="home-kpi" data-kpi="team">
+        <span class="home-kpi-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </span>
+        <span class="home-kpi-label">PIC Aktif</span>
+        <strong class="home-kpi-value" id="team-kpi-members">—</strong>
+        <span class="home-kpi-delta">anggota dengan project/task</span>
+      </article>
+      <article class="home-kpi" data-kpi="projects">
+        <span class="home-kpi-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h7l2 2h9v8a2 2 0 0 1-2 2H3z"/><path d="M3 7V5a2 2 0 0 1 2-2h4l2 2"/></svg>
+        </span>
+        <span class="home-kpi-label">Total Project</span>
+        <strong class="home-kpi-value" id="team-kpi-projects">—</strong>
+        <span class="home-kpi-delta">terkait PIC</span>
+      </article>
+      <article class="home-kpi" data-kpi="tasks">
+        <span class="home-kpi-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        </span>
+        <span class="home-kpi-label">Penghematan</span>
+        <strong class="home-kpi-value" id="team-kpi-savings">—</strong>
+        <span class="home-kpi-delta">Anggaran − Negosiasi</span>
+      </article>
+    </section>
+
+    <div class="team-toolbar">
+      <label class="team-search" for="team-search">
+        <span class="team-search-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"/>
+            <path d="m20 20-3.5-3.5"/>
+          </svg>
+        </span>
+        <input id="team-search" type="search" placeholder="Cari nama, jabatan, bidang…" autocomplete="off" />
+      </label>
+    </div>
+
+    <p id="team-status" class="team-status" hidden></p>
+    <div id="team-grid" class="team-grid" aria-live="polite">
+      <div class="team-empty">Memuat data team…</div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="/static/js/team.js?v=2" defer></script>
+{% endblock %}

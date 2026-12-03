@@ -4,10 +4,11 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.models import Project, TeamMember, User
-from app.schemas.schemas import UserOut
-from app.services.auth import require_user
+from app.schemas.schemas import TeamRosterOut, UserOut
+from app.services.auth import require_permission, require_user
 from app.services import org_scope
 from app.services.roles import user_has_permission
+from app.services.team_roster import build_team_roster
 
 router = APIRouter(prefix="/api/team", tags=["team"])
 
@@ -51,6 +52,15 @@ def _to_directory_out(row: User) -> UserOut:
         avatar_url=row.avatar_url or "",
         is_active=bool(row.is_active),
     )
+
+
+@router.get("/roster", response_model=TeamRosterOut)
+def team_roster(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("dashboard.view")),
+) -> TeamRosterOut:
+    """PIC cards: photo, jabatan, task status mix, and budget savings."""
+    return build_team_roster(db)
 
 
 @router.get("", response_model=list[UserOut])

@@ -669,6 +669,21 @@ def sprints_page(request: Request, db: Session = Depends(get_db)) -> HTMLRespons
     return templates.TemplateResponse(request, "pages/sprints.html", context)
 
 
+@app.get("/team", response_class=HTMLResponse)
+def team_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
+    denied = _require_page_permission(request, db, "dashboard.view")
+    if denied:
+        return denied
+    context = _page_context(
+        request,
+        db,
+        active_page="team",
+        page_title="Team",
+        page_subtitle="Ringkasan PIC: project, status task, dan penghematan anggaran.",
+    )
+    return templates.TemplateResponse(request, "pages/team.html", context)
+
+
 @app.get("/users", response_class=HTMLResponse)
 def users_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     denied = _require_page_permission(request, db, "users.view", "users.manage")
