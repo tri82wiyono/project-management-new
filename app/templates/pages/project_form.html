@@ -177,6 +177,28 @@
               <input type="hidden" id="field-budget-value" name="budget" value="" />
               <small class="field-hint">Angka otomatis memakai pemisah ribuan (contoh: 1.000.000).</small>
             </div>
+            <div class="field">
+              <div class="field-label-with-info">
+                <label for="field-negotiation"><span>Negosiasi (Rp)</span></label>
+                <button
+                  type="button"
+                  class="field-info-btn"
+                  id="negotiation-info-btn"
+                  title="Informasi negosiasi"
+                  aria-label="Informasi negosiasi"
+                >!</button>
+              </div>
+              <input
+                id="field-negotiation"
+                name="negotiation_display"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="1.000.000"
+              />
+              <input type="hidden" id="field-negotiation-value" name="negotiation" value="" />
+              <small class="field-hint">Opsional. Nilai hasil / target negosiasi.</small>
+            </div>
           </div>
 
           <div class="field">
@@ -310,5 +332,5 @@
 
 {% block scripts %}
   <script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
-  <script src="/static/js/project-form.js?v=19" defer></script>
+  <script src="/static/js/project-form.js?v=20" defer></script>
 {% endblock %}

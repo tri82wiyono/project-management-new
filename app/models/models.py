@@ -431,6 +431,7 @@ class Project(Base):
     end_date: Mapped[date] = mapped_column(Date, nullable=False)
     developed_by: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     budget: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    negotiation: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     work_type: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     work_categories: Mapped[list] = mapped_column(JSON, default=list)
     rbb_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -567,6 +568,11 @@ class Task(Base):
         cascade="all, delete-orphan",
         order_by="desc(TaskNote.created_at)",
     )
+    documents: Mapped[list["TaskDocument"]] = relationship(
+        back_populates="task",
+        cascade="all, delete-orphan",
+        order_by="asc(TaskDocument.created_at)",
+    )
 
 
 class TaskAssignee(Base):
@@ -593,6 +599,22 @@ class TaskNote(Base):
 
     task: Mapped[Task] = relationship(back_populates="notes")
     author: Mapped[User | None] = relationship()
+
+
+class TaskDocument(Base):
+    __tablename__ = "task_documents"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
+    original_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    stored_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(120), default="application/octet-stream")
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    uploaded_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    task: Mapped[Task] = relationship(back_populates="documents")
+    uploaded_by: Mapped[User | None] = relationship()
 
 
 class TicketRecordType(str, enum.Enum):

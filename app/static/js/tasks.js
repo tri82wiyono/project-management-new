@@ -31,6 +31,8 @@ const PRIORITY_LABELS = {
 };
 
 const STATUS_ORDER = ["todo", "in_progress", "review", "done"];
+const TASK_CATEGORIES = ["Backlog", "Dev", "SIT", "UAT", "TO", "Izin", "Release"];
+const DEFAULT_TASK_CATEGORY = "Backlog";
 const PAGE_SIZE = 6;
 const PROJECT_TONES = ["blue", "orange", "green", "purple", "sky"];
 
@@ -86,6 +88,8 @@ const state = {
   noteKind: "problem",
   activeTab: "detail",
   notesEditable: false,
+  documents: [],
+  pendingDocs: [],
   view: "table",
   statusFilter: "",
   priorityFilter: "",
@@ -161,6 +165,10 @@ const els = {
   tabBtnDetail: document.getElementById("tab-btn-detail"),
   tabBtnNotes: document.getElementById("tab-btn-notes"),
   detailActions: document.getElementById("task-detail-actions"),
+  docDropzone: document.getElementById("task-doc-dropzone"),
+  docInput: document.getElementById("field-task-documents"),
+  docList: document.getElementById("task-doc-list"),
+  docHint: document.getElementById("task-doc-hint"),
 };
 
 const MONTH_NAMES = [
@@ -281,6 +289,24 @@ function escapeAttr(text) {
 
 function tagClass(category = "") {
   return category.toLowerCase().replace(/[^a-z]/g, "");
+}
+
+function setCategorySelect(value) {
+  if (!els.fieldCategory) return;
+  const next = String(value || "").trim() || DEFAULT_TASK_CATEGORY;
+  // Drop previous one-off legacy option (keeps select list clean).
+  [...els.fieldCategory.options].forEach((opt) => {
+    if (opt.dataset.legacy === "1") opt.remove();
+  });
+  const known = TASK_CATEGORIES.includes(next);
+  if (!known) {
+    const opt = document.createElement("option");
+    opt.value = next;
+    opt.textContent = next;
+    opt.dataset.legacy = "1";
+    els.fieldCategory.appendChild(opt);
+  }
+  els.fieldCategory.value = next;
 }
 
 function getProjectIdFromUrl() {
@@ -851,7 +877,7 @@ function renderBoard() {
               ? `<span class="task-sprint-chip" title="Sprint">${escapeHtml(task.sprint_name)}</span>`
               : ""}
             <div class="task-card-foot">
-              <span class="tag ${tagClass(task.category)}">${escapeHtml(task.category || "General")}</span>
+              <span class="tag ${tagClass(task.category)}">${escapeHtml(task.category || DEFAULT_TASK_CATEGORY)}</span>
               ${task.notes_count > 0
                 ? `<span class="task-note-badge${task.has_problem ? " is-problem" : ""}" data-open-notes="${task.id}" title="${task.notes_count} catatan — klik untuk buka">
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -859,6 +885,15 @@ function renderBoard() {
                       <path d="M9.5 9h5M9.5 12.5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
                     </svg>
                     ${task.notes_count}
+                  </span>`
+                : ""}
+              ${task.documents_count > 0
+                ? `<span class="task-doc-badge" title="${task.documents_count} dokumen">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                      <path d="M14 3v5h5" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    </svg>
+                    ${task.documents_count}
                   </span>`
                 : ""}
               ${renderAssigneeAvatars(task)}
@@ -1002,6 +1037,217 @@ async function loadNotes(taskId) {
   renderNotes();
 }
 
+const TASK_DOC_ACCEPT = new Set([
+  ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+  ".png", ".jpg", ".jpeg", ".gif",
+]);
+const TASK_DOC_MAX = 20;
+const TASK_DOC_MAX_BYTES = 10 * 1024 * 1024;
+
+function formatDocSize(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function resetTaskDocuments() {
+  state.documents = [];
+  state.pendingDocs = [];
+  if (els.docInput) els.docInput.value = "";
+  renderTaskDocuments();
+}
+
+function renderTaskDocuments() {
+  if (!els.docList) return;
+  const existing = state.documents || [];
+  const pending = state.pendingDocs || [];
+  if (!existing.length && !pending.length) {
+    els.docList.innerHTML = "";
+    return;
+  }
+  const existingHtml = existing
+    .map(
+      (doc) => `
+      <li class="doc-file-item">
+        <div class="doc-file-meta">
+          <strong>${escapeHtml(doc.original_name || "Dokumen")}</strong>
+          <span>${escapeHtml(formatDocSize(doc.size_bytes))}${doc.is_image ? " · gambar" : ""}</span>
+        </div>
+        <div class="doc-file-actions">
+          <a href="${escapeHtml(doc.download_url || `#`)}" target="_blank" rel="noopener">Unduh</a>
+          <button type="button" data-delete-task-doc="${doc.id}" title="Hapus">Hapus</button>
+        </div>
+      </li>`
+    )
+    .join("");
+  const pendingHtml = pending
+    .map(
+      (file, idx) => `
+      <li class="doc-file-item is-pending">
+        <div class="doc-file-meta">
+          <strong>${escapeHtml(file.name)}</strong>
+          <span>${escapeHtml(formatDocSize(file.size))} · menunggu simpan</span>
+        </div>
+        <div class="doc-file-actions">
+          <button type="button" data-remove-pending-doc="${idx}" title="Buang">Buang</button>
+        </div>
+      </li>`
+    )
+    .join("");
+  els.docList.innerHTML = existingHtml + pendingHtml;
+}
+
+async function loadTaskDocuments(taskId) {
+  if (!taskId) {
+    state.documents = [];
+    renderTaskDocuments();
+    return;
+  }
+  try {
+    state.documents = await api(`/api/tasks/${taskId}/documents`);
+  } catch {
+    state.documents = [];
+  }
+  renderTaskDocuments();
+}
+
+function queueTaskDocFiles(fileList) {
+  const files = [...(fileList || [])];
+  if (!files.length) return;
+  const total = (state.documents?.length || 0) + (state.pendingDocs?.length || 0);
+  const room = Math.max(0, TASK_DOC_MAX - total);
+  if (!room) {
+    els.formError.hidden = false;
+    els.formError.textContent = `Maksimal ${TASK_DOC_MAX} dokumen per task.`;
+    return;
+  }
+  const accepted = [];
+  for (const file of files.slice(0, room)) {
+    const ext = `.${String(file.name || "").split(".").pop() || ""}`.toLowerCase();
+    if (!TASK_DOC_ACCEPT.has(ext)) {
+      els.formError.hidden = false;
+      els.formError.textContent = `Tipe file tidak diizinkan: ${file.name}`;
+      continue;
+    }
+    if (file.size > TASK_DOC_MAX_BYTES) {
+      els.formError.hidden = false;
+      els.formError.textContent = `File terlalu besar (maks 10 MB): ${file.name}`;
+      continue;
+    }
+    accepted.push(file);
+  }
+  if (!accepted.length) return;
+  els.formError.hidden = true;
+  const taskId = els.fieldId.value;
+  if (taskId) {
+    uploadTaskDocuments(taskId, accepted);
+  } else {
+    state.pendingDocs = [...state.pendingDocs, ...accepted];
+    renderTaskDocuments();
+  }
+}
+
+async function uploadTaskDocuments(taskId, files) {
+  if (!taskId || !files?.length) return;
+  const body = new FormData();
+  files.forEach((f) => body.append("files", f));
+  try {
+    const res = await fetch(`/api/tasks/${taskId}/documents`, { method: "POST", body });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const detail = data.detail;
+      throw new Error(
+        typeof detail === "string"
+          ? detail
+          : Array.isArray(detail)
+            ? detail.map((d) => d.msg || JSON.stringify(d)).join(", ")
+            : `Upload gagal (${res.status})`
+      );
+    }
+    state.documents = [...state.documents, ...(Array.isArray(data) ? data : [])];
+    state.pendingDocs = [];
+    if (els.docInput) els.docInput.value = "";
+    renderTaskDocuments();
+    await loadBoard();
+  } catch (err) {
+    els.formError.hidden = false;
+    els.formError.textContent = err.message || "Gagal mengunggah dokumen.";
+  }
+}
+
+async function deleteTaskDocument(docId) {
+  const taskId = els.fieldId.value;
+  if (!taskId || !docId) return;
+  const ok = window.pmConfirm
+    ? await window.pmConfirm({
+        title: "Hapus dokumen?",
+        message: "File akan dihapus dari task ini.",
+        tone: "danger",
+        icon: "!",
+        okText: "Hapus",
+        cancelText: "Batal",
+      })
+    : window.confirm("Hapus dokumen ini?");
+  if (!ok) return;
+  try {
+    await api(`/api/tasks/${taskId}/documents/${docId}`, { method: "DELETE" });
+    state.documents = state.documents.filter((d) => String(d.id) !== String(docId));
+    renderTaskDocuments();
+    await loadBoard();
+  } catch (err) {
+    els.formError.hidden = false;
+    els.formError.textContent = err.message || "Gagal menghapus dokumen.";
+  }
+}
+
+function wireTaskDocEvents() {
+  if (!els.docDropzone || !els.docInput) return;
+  els.docDropzone.addEventListener("click", () => els.docInput.click());
+  els.docDropzone.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      els.docInput.click();
+    }
+  });
+  els.docInput.addEventListener("change", () => {
+    queueTaskDocFiles(els.docInput.files);
+    els.docInput.value = "";
+  });
+  ["dragenter", "dragover"].forEach((evt) => {
+    els.docDropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      els.docDropzone.classList.add("dragover");
+    });
+  });
+  ["dragleave", "drop"].forEach((evt) => {
+    els.docDropzone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      els.docDropzone.classList.remove("dragover");
+    });
+  });
+  els.docDropzone.addEventListener("drop", (e) => {
+    queueTaskDocFiles(e.dataTransfer?.files);
+  });
+  els.docList?.addEventListener("click", (e) => {
+    const delBtn = e.target.closest("[data-delete-task-doc]");
+    if (delBtn) {
+      e.preventDefault();
+      deleteTaskDocument(delBtn.dataset.deleteTaskDoc);
+      return;
+    }
+    const remBtn = e.target.closest("[data-remove-pending-doc]");
+    if (remBtn) {
+      e.preventDefault();
+      const idx = Number(remBtn.dataset.removePendingDoc);
+      if (Number.isInteger(idx)) {
+        state.pendingDocs.splice(idx, 1);
+        renderTaskDocuments();
+      }
+    }
+  });
+}
+
 function setNotesPanelMode(editing) {
   state.notesEditable = Boolean(editing);
   if (els.notesCompose) els.notesCompose.hidden = !editing;
@@ -1090,20 +1336,22 @@ async function openModal(task = null, presetStatus = "todo", options = {}) {
     els.fieldDescription.value = task.description || "";
     els.fieldProject.value = String(task.project_id);
     els.fieldStatus.value = task.status || "todo";
-    els.fieldCategory.value = task.category || "General";
+    setCategorySelect(task.category || DEFAULT_TASK_CATEGORY);
     els.fieldPriority.value = task.priority || "medium";
     setDueDate(task.due_date || "");
     els.btnDelete.hidden = false;
     setNotesPanelMode(true);
     if (els.notesCount) els.notesCount.textContent = String(task.notes_count || 0);
     loadNotes(task.id);
+    resetTaskDocuments();
+    loadTaskDocuments(task.id);
     await loadSprintsForProject(task.project_id, task.sprint_id || "");
   } else {
     els.modalTitle.textContent = "New Task";
     els.modalSubtitle.textContent = "Isi detail dulu. Catatan bisa ditambah setelah task tersimpan.";
     els.fieldId.value = "";
     els.fieldStatus.value = presetStatus || "todo";
-    els.fieldCategory.value = "General";
+    setCategorySelect(DEFAULT_TASK_CATEGORY);
     els.fieldPriority.value = "medium";
     els.fieldProject.value = state.projectId
       ? String(state.projectId)
@@ -1113,6 +1361,7 @@ async function openModal(task = null, presetStatus = "todo", options = {}) {
     setDueDate("");
     els.btnDelete.hidden = true;
     setNotesPanelMode(false);
+    resetTaskDocuments();
     await loadSprintsForProject(els.fieldProject.value, "");
   }
 
@@ -1164,7 +1413,7 @@ async function saveTask(event) {
     description: els.fieldDescription.value.trim() || null,
     project_id: projectId,
     status: els.fieldStatus.value,
-    category: els.fieldCategory.value.trim() || "General",
+    category: (els.fieldCategory.value || "").trim() || DEFAULT_TASK_CATEGORY,
     priority: els.fieldPriority.value,
     sprint_id: els.fieldSprint?.value ? Number(els.fieldSprint.value) : null,
     assignee_ids: assigneeIds,
@@ -1181,20 +1430,28 @@ async function saveTask(event) {
   try {
     if (id) {
       await api(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
+      if (state.pendingDocs.length) {
+        await uploadTaskDocuments(id, state.pendingDocs);
+      }
       closeModal();
     } else {
       const created = await api("/api/tasks", {
         method: "POST",
         body: JSON.stringify(payload),
       });
-      // Keep modal open so user can add catatan right away.
+      // Keep modal open so user can add catatan / dokumen right away.
       els.fieldId.value = String(created.id);
       els.modalTitle.textContent = "Edit Task";
-      els.modalSubtitle.textContent = "Task tersimpan. Tambahkan catatan bila ada problem.";
+      els.modalSubtitle.textContent = "Task tersimpan. Tambahkan dokumen atau catatan bila perlu.";
       els.btnDelete.hidden = false;
       setNotesPanelMode(true);
       await loadNotes(created.id);
-      setActiveTab("notes");
+      if (state.pendingDocs.length) {
+        await uploadTaskDocuments(created.id, state.pendingDocs);
+      } else {
+        await loadTaskDocuments(created.id);
+      }
+      setActiveTab("detail");
     }
     await loadBoard();
   } catch (err) {
@@ -1442,7 +1699,7 @@ async function submitQuickAdd(input) {
         description: null,
         project_id: Number(state.projectId),
         status,
-        category: "General",
+        category: DEFAULT_TASK_CATEGORY,
         priority: "medium",
         sprint_id: Number.isFinite(sprintId) && sprintId > 0 ? sprintId : null,
         assignee_ids: [],
@@ -1678,6 +1935,7 @@ function wireModalEvents() {
   });
   wireDueDatePicker();
   syncDueDisplay();
+  wireTaskDocEvents();
 }
 
 function applySearch(value) {

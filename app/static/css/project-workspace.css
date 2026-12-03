@@ -88,7 +88,8 @@
 .pw-stage-pill {
   display: inline-flex;
   align-items: center;
-  padding: 4px 9px;
+  gap: 6px;
+  padding: 5px 10px;
   border-radius: 999px;
   font-size: 0.66rem;
   font-weight: 650;
@@ -98,10 +99,14 @@
   color: #8a94a6;
 }
 
-.pw-stage-pill.is-done {
+.pw-stage-pill.has-tasks {
   background: #eef5ff;
   border-color: #d7e4ff;
   color: #4a6ec8;
+}
+
+.pw-stage-pill.is-empty {
+  opacity: 0.72;
 }
 
 .pw-stage-pill.is-current {
@@ -109,6 +114,35 @@
   border-color: transparent;
   color: #fff;
   box-shadow: 0 4px 10px rgba(79, 124, 255, 0.28);
+  opacity: 1;
+}
+
+.pw-stage-label {
+  line-height: 1;
+}
+
+.pw-stage-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.15rem;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1;
+  background: rgba(255, 255, 255, 0.72);
+  color: inherit;
+}
+
+.pw-stage-pill.is-current .pw-stage-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.pw-stage-pill.has-tasks:not(.is-current) .pw-stage-count {
+  background: rgba(79, 124, 255, 0.12);
+  color: #3558c7;
 }
 
 .pw-overview-note {
@@ -122,9 +156,31 @@
 .pw-progress-row {
   margin-top: 14px;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(120px, 180px) 1fr auto;
   gap: 10px;
   align-items: center;
+}
+
+.pw-progress-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.pw-progress-label {
+  font-size: 0.7rem;
+  font-weight: 750;
+  color: #3558c7;
+  line-height: 1.2;
+}
+
+.pw-progress-hint {
+  font-size: 0.62rem;
+  color: #8a94a6;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pw-progress-track {
@@ -147,6 +203,18 @@
   color: #3558c7;
   min-width: 3.2rem;
   text-align: right;
+}
+
+@media (max-width: 720px) {
+  .pw-progress-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "copy pct"
+      "track track";
+  }
+  .pw-progress-copy { grid-area: copy; }
+  .pw-progress-track { grid-area: track; }
+  .pw-progress-pct { grid-area: pct; }
 }
 
 .pw-body {
@@ -343,6 +411,120 @@
 }
 
 .pw-docs a:hover { text-decoration: underline; }
+
+.pw-docs-total {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.4rem;
+  height: 1.25rem;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  background: #eef5ff;
+  color: #3558c7;
+}
+
+.pw-docs-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.pw-docs-group-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.pw-docs-group-label strong {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.2rem;
+  height: 1.1rem;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  background: #eef2f7;
+  color: #64748b;
+}
+
+.pw-docs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.pw-doc-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid #e6ebf3;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.pw-doc-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pw-doc-main > a {
+  color: #3558c7;
+  font-size: 0.78rem;
+  font-weight: 650;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pw-doc-main > a:hover { text-decoration: underline; }
+
+.pw-doc-main small {
+  color: var(--muted);
+  font-size: 0.64rem;
+}
+
+.pw-doc-task {
+  color: #64748b !important;
+  font-size: 0.66rem !important;
+  font-weight: 600 !important;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pw-doc-task:hover { color: #3558c7 !important; text-decoration: underline; }
+
+.pw-doc-source {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.58rem;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  background: #eef2f7;
+  color: #64748b;
+}
+
+.pw-doc-source.is-task {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
 
 .pw-breakdown {
   display: grid;

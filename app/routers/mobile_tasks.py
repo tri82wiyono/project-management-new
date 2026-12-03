@@ -36,7 +36,7 @@ class MobileTaskCreate(BaseModel):
     assignee_id: int | None = None
     assignee_ids: list[int] = Field(default_factory=list)
     status: TaskStatus = TaskStatus.todo
-    category: str = "General"
+    category: str = "Backlog"
 
 
 class MobileTaskStatusUpdate(BaseModel):

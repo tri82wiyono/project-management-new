@@ -29,7 +29,17 @@
     release: "Release",
   };
 
-  const STATUS_PIPELINE = ["backlog", "dev", "sit", "uat", "to", "izin", "release"];
+  // Same labels as task category (Tasks modal) — counts shown in the header rail.
+  const TASK_CATEGORIES = ["Backlog", "Dev", "SIT", "UAT", "TO", "Izin", "Release"];
+  const STATUS_TO_CATEGORY = {
+    backlog: "Backlog",
+    dev: "Dev",
+    sit: "SIT",
+    uat: "UAT",
+    to: "TO",
+    izin: "Izin",
+    release: "Release",
+  };
 
   const DEVELOPED_BY_LABEL = {
     internal: "Internal Bank",
@@ -93,6 +103,7 @@
     project: null,
     tasks: [],
     notes: [],
+    taskDocuments: [],
     users: [],
     messages: [],
     replyTo: null,
@@ -134,6 +145,13 @@
     const tmp = document.createElement("div");
     tmp.innerHTML = String(html || "");
     return (tmp.textContent || tmp.innerText || "").trim();
+  }
+
+  function formatDocSize(bytes) {
+    const n = Number(bytes) || 0;
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
   }
 
   function formatBudgetId(value) {
@@ -251,6 +269,53 @@
       <div class="detail-pic-names">${escapeHtml(label)}</div>`;
   }
 
+  function renderDocumentsPanel(project) {
+    const projectDocs = Array.isArray(project?.documents) ? project.documents : [];
+    const taskDocs = Array.isArray(state.taskDocuments) ? state.taskDocuments : [];
+    if (!projectDocs.length && !taskDocs.length) {
+      return `<div class="pw-empty">Belum ada dokumen project atau task.</div>`;
+    }
+
+    const projectBlock = projectDocs.length
+      ? `<div class="pw-docs-group">
+          <div class="pw-docs-group-label">Dokumen project <strong>${projectDocs.length}</strong></div>
+          <ul class="pw-docs-list">${projectDocs
+            .map(
+              (d) => `
+              <li class="pw-doc-item">
+                <div class="pw-doc-main">
+                  <a href="${escapeHtml(d.open_url || d.download_url || d.external_url || "#")}" target="_blank" rel="noopener">${escapeHtml(d.original_name)}${d.kind === "url" ? " ↗" : ""}</a>
+                  <small>${d.kind === "url" ? "Tautan" : escapeHtml(formatDocSize(d.size_bytes))}</small>
+                </div>
+                <span class="pw-doc-source">Project</span>
+              </li>`
+            )
+            .join("")}</ul>
+        </div>`
+      : "";
+
+    const taskBlock = taskDocs.length
+      ? `<div class="pw-docs-group">
+          <div class="pw-docs-group-label">Dokumen dari task <strong>${taskDocs.length}</strong></div>
+          <ul class="pw-docs-list">${taskDocs
+            .map(
+              (d) => `
+              <li class="pw-doc-item">
+                <div class="pw-doc-main">
+                  <a href="${escapeHtml(d.download_url || "#")}" target="_blank" rel="noopener">${escapeHtml(d.original_name)}</a>
+                  <small>${escapeHtml(formatDocSize(d.size_bytes))}${d.is_image ? " · gambar" : ""} · ${escapeHtml(d.task_category || "Task")}</small>
+                  <a class="pw-doc-task" href="/tasks?project_id=${project.id}&task_id=${d.task_id}" title="Buka task">${escapeHtml(d.task_title || `Task #${d.task_id}`)}</a>
+                </div>
+                <span class="pw-doc-source is-task">Task</span>
+              </li>`
+            )
+            .join("")}</ul>
+        </div>`
+      : "";
+
+    return `<div class="pw-docs-panel">${projectBlock}${taskBlock}</div>`;
+  }
+
   function ownershipLabel(project) {
     if (project.owner_type === "bidang") {
       return project.owner_bidang_name
@@ -271,6 +336,33 @@
       if (counts[t.status] != null) counts[t.status] += 1;
     }
     return counts;
+  }
+
+  function normalizeTaskCategory(raw) {
+    const value = String(raw || "").trim();
+    if (!value || /^general$/i.test(value)) return "Backlog";
+    // Legacy combined label → prefer Izin so existing cards stay visible in the rail.
+    if (/^izin\s*release$/i.test(value)) return "Izin";
+    const hit = TASK_CATEGORIES.find((c) => c.toLowerCase() === value.toLowerCase());
+    return hit || value;
+  }
+
+  function taskCategoryCounts(tasks) {
+    const counts = Object.fromEntries(TASK_CATEGORIES.map((c) => [c, 0]));
+    let other = 0;
+    for (const t of tasks || []) {
+      const cat = normalizeTaskCategory(t.category);
+      if (counts[cat] != null) counts[cat] += 1;
+      else other += 1;
+    }
+    return { counts, other };
+  }
+
+  function progressFromTasks(tasks) {
+    if (!tasks?.length) return 0;
+    const weight = { todo: 0, in_progress: 40, review: 70, done: 100 };
+    const total = tasks.reduce((sum, t) => sum + (weight[t.status] ?? 0), 0);
+    return Math.round((total / tasks.length) * 10) / 10;
   }
 
   function renderDescriptionBlock(description) {
@@ -487,10 +579,16 @@
       return;
     }
 
-    const pct = Math.round(p.progress || 0);
     const counts = taskCounts(state.tasks);
+    const { counts: categoryCounts, other: otherCategoryCount } = taskCategoryCounts(state.tasks);
+    const liveProgress = state.tasks.length
+      ? progressFromTasks(state.tasks)
+      : Number(p.progress || 0);
+    const pct = Math.round(liveProgress || 0);
+    const currentCategory = STATUS_TO_CATEGORY[p.status] || "Backlog";
     const related = state.tasks.slice(0, 10);
     const color = p.color || "#4F7CFF";
+    const totalTasks = state.tasks.length || Number(p.task_count || 0);
 
     if (els.pageTitle) els.pageTitle.textContent = p.name;
     if (els.pageSubtitle) {
@@ -510,7 +608,7 @@
                 <h2>${escapeHtml(p.name)}</h2>
                 <div class="pw-header-meta">
                   <span class="status-badge ${escapeHtml(p.status)}">${STATUS_LABEL[p.status] || p.status}</span>
-                  <span class="pw-meta-chip pw-status-source">mengikuti progress task</span>
+                  <span class="pw-meta-chip pw-status-source">status dari progress task</span>
                   <span class="pw-meta-chip">PIC <strong>${escapeHtml(p.pic || "—")}</strong></span>
                   <span class="pw-meta-chip">Target <strong>${formatDate(p.end_date)}</strong></span>
                   <span class="pw-meta-chip">Mulai <strong>${formatDate(p.start_date)}</strong></span>
@@ -521,19 +619,37 @@
               <button type="button" class="btn btn-ghost btn-sm" id="btn-edit-inline">Edit</button>
               <a class="btn btn-primary btn-sm" href="/tasks?project_id=${p.id}">Open Tasks</a>
               <a class="btn btn-ghost btn-sm" href="/sprints?project_id=${p.id}">Sprints</a>
-              <a class="btn btn-ghost btn-sm" href="/timeline">Timeline</a>
             </div>
           </div>
-          <div class="pw-stage-rail" aria-label="Tahap project">
-            ${STATUS_PIPELINE.map((key) => {
-              const currentIdx = STATUS_PIPELINE.indexOf(p.status);
-              const idx = STATUS_PIPELINE.indexOf(key);
-              const cls =
-                idx < currentIdx ? "is-done" : idx === currentIdx ? "is-current" : "is-todo";
-              return `<span class="pw-stage-pill ${cls}">${STATUS_LABEL[key]}</span>`;
+          <div class="pw-stage-rail" aria-label="Jumlah task per category">
+            ${TASK_CATEGORIES.map((label) => {
+              const n = categoryCounts[label] || 0;
+              const cls = [
+                "pw-stage-pill",
+                n > 0 ? "has-tasks" : "is-empty",
+                label === currentCategory ? "is-current" : "",
+              ]
+                .filter(Boolean)
+                .join(" ");
+              return `<span class="${cls}" title="${escapeHtml(label)}: ${n} task">
+                <span class="pw-stage-label">${escapeHtml(label)}</span>
+                <strong class="pw-stage-count">${n}</strong>
+              </span>`;
             }).join("")}
+            ${
+              otherCategoryCount > 0
+                ? `<span class="pw-stage-pill has-tasks" title="Category lain: ${otherCategoryCount} task">
+                    <span class="pw-stage-label">Lainnya</span>
+                    <strong class="pw-stage-count">${otherCategoryCount}</strong>
+                  </span>`
+                : ""
+            }
           </div>
           <div class="pw-progress-row">
+            <div class="pw-progress-copy">
+              <span class="pw-progress-label">Progress keseluruhan</span>
+              <span class="pw-progress-hint">${totalTasks} task · dari status To Do → Done</span>
+            </div>
             <div class="pw-progress-track"><span style="width:${Math.min(100, Math.max(0, pct))}%;background:${escapeHtml(color)}"></span></div>
             <div class="pw-progress-pct">${pct}%</div>
           </div>
@@ -564,24 +680,26 @@
                     .join(", ") || "—"
                 )}</strong></div>
                 <div class="pw-overview-item"><span>Anggaran</span><strong>${escapeHtml(formatBudgetId(p.budget))}</strong></div>
+                <div class="pw-overview-item"><span>Negosiasi</span><strong>${escapeHtml(formatBudgetId(p.negotiation))}</strong></div>
                 <div class="pw-overview-item"><span>Tasks</span><strong>${Number(p.task_count || state.tasks.length || 0)}</strong></div>
                 <div class="pw-overview-item">
                   <span>Status</span>
                   <strong>${STATUS_LABEL[p.status] || p.status}</strong>
-                  <small class="pw-overview-note">Otomatis dari task</small>
+                  <small class="pw-overview-note">Dari progress keseluruhan task</small>
                 </div>
               </div>
               ${renderDescriptionBlock(p.description)}
-              ${
-                Array.isArray(p.documents) && p.documents.length
-                  ? `<div class="pw-docs"><span>Dokumen</span><ul>${p.documents
-                      .map(
-                        (d) =>
-                          `<li><a href="${escapeHtml(d.open_url || d.download_url || d.external_url || "#")}" target="_blank" rel="noopener">${escapeHtml(d.original_name)}${d.kind === "url" ? " ↗" : ""}</a></li>`
-                      )
-                      .join("")}</ul></div>`
-                  : ""
-              }
+            </section>
+
+            <section class="pw-panel">
+              <div class="pw-panel-head">
+                <h3>Dokumen</h3>
+                <span class="pw-docs-total">${
+                  (Array.isArray(p.documents) ? p.documents.length : 0) +
+                  (state.taskDocuments?.length || 0)
+                }</span>
+              </div>
+              ${renderDocumentsPanel(p)}
             </section>
 
             <section class="pw-panel">
@@ -612,7 +730,7 @@
                     <li>
                       <div>
                         <strong>${escapeHtml(t.title)}</strong>
-                        <small>${escapeHtml(t.category || "General")}${t.due_date ? ` · due ${formatDate(t.due_date)}` : ""}${
+                        <small>${escapeHtml(normalizeTaskCategory(t.category))}${t.due_date ? ` · due ${formatDate(t.due_date)}` : ""}${
                           t.notes_count > 0 ? ` · ${t.notes_count} catatan` : ""
                         }</small>
                       </div>
@@ -1197,10 +1315,11 @@
       return;
     }
     try {
-      const [project, tasks, notes, users, discussion] = await Promise.all([
+      const [project, tasks, notes, taskDocuments, users, discussion] = await Promise.all([
         api(`/api/projects/${state.projectId}`),
         api(`/api/tasks?project_id=${state.projectId}`),
         api(`/api/projects/${state.projectId}/notes`),
+        api(`/api/projects/${state.projectId}/task-documents`),
         api("/api/team?active_only=true"),
         api(`/api/projects/${state.projectId}/discussion?limit=80`),
         loadWorkTypeLabels(),
@@ -1208,6 +1327,7 @@
       state.project = project;
       state.tasks = Array.isArray(tasks) ? tasks : [];
       state.notes = Array.isArray(notes) ? notes : [];
+      state.taskDocuments = Array.isArray(taskDocuments) ? taskDocuments : [];
       state.users = Array.isArray(users) ? users : users.items || [];
       state.messages = Array.isArray(discussion.items) ? discussion.items : [];
       renderWorkspace();

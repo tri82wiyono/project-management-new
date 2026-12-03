@@ -62,6 +62,8 @@
     ownershipHint: document.getElementById("ownership-summary-hint"),
     budgetDisplay: document.getElementById("field-budget"),
     budgetValue: document.getElementById("field-budget-value"),
+    negotiationDisplay: document.getElementById("field-negotiation"),
+    negotiationValue: document.getElementById("field-negotiation-value"),
     description: document.getElementById("field-description"),
     picWrap: document.getElementById("pic-input-wrap"),
     picDropdown: document.getElementById("pic-dropdown"),
@@ -93,13 +95,21 @@
     return Number.isFinite(num) ? num : null;
   }
 
-  function syncBudgetFromDisplay() {
-    if (!els.budgetDisplay || !els.budgetValue) return null;
-    const digits = String(els.budgetDisplay.value || "").replace(/\D/g, "");
-    els.budgetDisplay.value = formatBudgetDisplay(digits);
+  function syncMoneyFromDisplay(displayEl, valueEl) {
+    if (!displayEl || !valueEl) return null;
+    const digits = String(displayEl.value || "").replace(/\D/g, "");
+    displayEl.value = formatBudgetDisplay(digits);
     const value = parseBudgetValue(digits);
-    els.budgetValue.value = value == null ? "" : String(value);
+    valueEl.value = value == null ? "" : String(value);
     return value;
+  }
+
+  function syncBudgetFromDisplay() {
+    return syncMoneyFromDisplay(els.budgetDisplay, els.budgetValue);
+  }
+
+  function syncNegotiationFromDisplay() {
+    return syncMoneyFromDisplay(els.negotiationDisplay, els.negotiationValue);
   }
 
   function selectedWorkCategories() {
@@ -115,15 +125,23 @@
     });
   }
 
-  function setBudgetValue(value) {
-    if (!els.budgetDisplay || !els.budgetValue) return;
+  function setMoneyValue(displayEl, valueEl, value) {
+    if (!displayEl || !valueEl) return;
     if (value == null || value === "") {
-      els.budgetDisplay.value = "";
-      els.budgetValue.value = "";
+      displayEl.value = "";
+      valueEl.value = "";
       return;
     }
-    els.budgetValue.value = String(value);
-    els.budgetDisplay.value = formatBudgetDisplay(String(value));
+    valueEl.value = String(value);
+    displayEl.value = formatBudgetDisplay(String(value));
+  }
+
+  function setBudgetValue(value) {
+    setMoneyValue(els.budgetDisplay, els.budgetValue, value);
+  }
+
+  function setNegotiationValue(value) {
+    setMoneyValue(els.negotiationDisplay, els.negotiationValue, value);
   }
 
   function initQuill(initialHtml = "") {
@@ -621,6 +639,7 @@
       if (els.workType) els.workType.value = project.work_type || "";
       setWorkCategories(project.work_categories || []);
       setBudgetValue(project.budget);
+      setNegotiationValue(project.negotiation);
       pendingDescriptionHtml = project.description || "";
       if (els.description) els.description.value = pendingDescriptionHtml;
       if (quill) {
@@ -646,6 +665,7 @@
       if (els.workType) els.workType.value = "";
       setWorkCategories([]);
       setBudgetValue(null);
+      setNegotiationValue(null);
       pendingDescriptionHtml = "";
       if (els.description) els.description.value = "";
       if (quill) quill.setText("");
@@ -774,6 +794,7 @@
     const workType = (els.workType?.value || "").trim();
     const workCategories = selectedWorkCategories();
     const budget = syncBudgetFromDisplay();
+    const negotiation = syncNegotiationFromDisplay();
     const ownerType = (els.ownerType?.value || "unassigned").trim();
     const ownerDivisionId = els.ownerDivision?.value ? Number(els.ownerDivision.value) : null;
     const ownerBidangId = els.ownerBidang?.value ? Number(els.ownerBidang.value) : null;
@@ -789,6 +810,7 @@
       rbb_year: null,
       rbb_program_ref: null,
       budget,
+      negotiation,
       member_ids: state.selectedPicIds.slice(),
       owner_type: ownerType === "unassigned" ? "unassigned" : "bidang",
       owner_division_id: ownerDivisionId,
@@ -964,6 +986,8 @@
     wireDocEvents();
     els.budgetDisplay?.addEventListener("input", syncBudgetFromDisplay);
     els.budgetDisplay?.addEventListener("blur", syncBudgetFromDisplay);
+    els.negotiationDisplay?.addEventListener("input", syncNegotiationFromDisplay);
+    els.negotiationDisplay?.addEventListener("blur", syncNegotiationFromDisplay);
     document.getElementById("budget-info-btn")?.addEventListener("click", async () => {
       if (window.pmNotice) {
         await window.pmNotice({
@@ -978,6 +1002,22 @@
       }
       window.alert(
         "Kolom ini untuk perkiraan anggaran (HPS). Pengisian bersifat opsional."
+      );
+    });
+    document.getElementById("negotiation-info-btn")?.addEventListener("click", async () => {
+      if (window.pmNotice) {
+        await window.pmNotice({
+          title: "Informasi Negosiasi",
+          message:
+            "Kolom ini untuk nilai negosiasi (hasil/tawaran). Pengisian bersifat opsional dan tidak wajib diisi saat membuat project.",
+          tone: "warn",
+          icon: "!",
+          okText: "Mengerti",
+        });
+        return;
+      }
+      window.alert(
+        "Kolom ini untuk nilai negosiasi. Pengisian bersifat opsional."
       );
     });
     await Promise.all([loadUsers(), loadDefaultOwnership()]);

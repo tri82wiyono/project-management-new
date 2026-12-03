@@ -17,6 +17,7 @@ from app.models.models import (
     ProjectOwnerType,
     ProjectStatus,
     Task,
+    TaskDocument,
     TaskNote,
     TeamMember,
     User,
@@ -34,12 +35,14 @@ from app.schemas.schemas import (
     ProjectOut,
     ProjectOwnershipUpdate,
     ProjectStats,
+    ProjectTaskDocumentOut,
     ProjectTaskNoteOut,
     ProjectUpdate,
 )
 from app.services.auth import require_permission, require_user
 from app.services import project_documents as docs_svc
 from app.services import project_discussion as discussion_svc
+from app.services import task_documents as task_docs_svc
 from app.services.audit import write_audit_log
 from app.services import org_scope
 from app.services.project_invites import invite_emails_to_project, normalize_invite_emails
@@ -192,6 +195,7 @@ def _to_out(
         end_date=project.end_date,
         developed_by=getattr(project, "developed_by", None),
         budget=getattr(project, "budget", None),
+        negotiation=getattr(project, "negotiation", None),
         work_type=getattr(project, "work_type", None),
         work_categories=[str(c) for c in categories],
         rbb_year=getattr(project, "rbb_year", None),
@@ -687,6 +691,46 @@ def list_project_notes(
     ]
 
 
+@router.get("/{project_id}/task-documents", response_model=list[ProjectTaskDocumentOut])
+def list_project_task_documents(
+    project_id: int,
+    limit: int = Query(default=200, ge=1, le=500),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("projects.view")),
+) -> list[ProjectTaskDocumentOut]:
+    """Aggregate all task attachments under a project for the workspace view."""
+    project = db.get(Project, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    org_scope.require_project_view(db, user, project)
+
+    rows = (
+        db.scalars(
+            select(TaskDocument)
+            .join(Task, Task.id == TaskDocument.task_id)
+            .options(joinedload(TaskDocument.task))
+            .where(Task.project_id == project_id)
+            .order_by(TaskDocument.created_at.desc(), TaskDocument.id.desc())
+            .limit(limit)
+        )
+        .unique()
+        .all()
+    )
+    out: list[ProjectTaskDocumentOut] = []
+    for row in rows:
+        base = task_docs_svc.document_to_out(row)
+        task = row.task
+        out.append(
+            ProjectTaskDocumentOut(
+                **base.model_dump(),
+                task_title=task.title if task else f"Task #{row.task_id}",
+                task_status=task.status if task else None,
+                task_category=task.category if task else None,
+            )
+        )
+    return out
+
+
 @router.post("", response_model=ProjectOut, status_code=status.HTTP_201_CREATED)
 def create_project(
     payload: ProjectCreate,
@@ -756,6 +800,7 @@ def create_project(
         end_date=payload.end_date,
         developed_by=developed_by,
         budget=payload.budget,
+        negotiation=payload.negotiation,
         work_type=work_type,
         work_categories=work_categories,
         rbb_year=rbb_year,

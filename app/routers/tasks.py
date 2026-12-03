@@ -1,16 +1,26 @@
 from datetime import datetime, timezone
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
-from app.models.models import Project, Sprint, Task, TaskAssignee, TaskNote, TaskStatus, User
-from app.schemas.schemas import TaskCreate, TaskNoteCreate, TaskNoteOut, TaskOut, TaskUpdate
+from app.models.models import Project, Sprint, Task, TaskAssignee, TaskDocument, TaskNote, TaskStatus, User
+from app.schemas.schemas import (
+    TaskCreate,
+    TaskDocumentOut,
+    TaskNoteCreate,
+    TaskNoteOut,
+    TaskOut,
+    TaskUpdate,
+)
 from app.services.auth import require_permission
 from app.services.dashboard import _task_out
 from app.services import app_notifications as notif_svc
 from app.services import org_scope
+from app.services import task_documents as docs_svc
 from app.services.project_progress import recalculate_project_progress
 from app.services.sprints import sync_sprint_status_from_tasks
 
@@ -24,6 +34,7 @@ def _task_query():
         joinedload(Task.project),
         joinedload(Task.sprint),
         joinedload(Task.notes),
+        joinedload(Task.documents),
     )
 
 
@@ -235,6 +246,92 @@ def delete_task(
     db.flush()
     recalculate_project_progress(db, project_id)
     db.commit()
+    docs_svc.delete_task_files(task_id)
+
+
+@router.get("/{task_id}/documents", response_model=list[TaskDocumentOut])
+def list_task_documents(
+    task_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("tasks.view")),
+) -> list[TaskDocumentOut]:
+    task = db.get(Task, task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    org_scope.require_task_view(db, user, task)
+    return docs_svc.list_documents(db, task_id)
+
+
+@router.post(
+    "/{task_id}/documents",
+    response_model=list[TaskDocumentOut],
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_task_documents(
+    task_id: int,
+    files: list[UploadFile] = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("tasks.manage")),
+) -> list[TaskDocumentOut]:
+    task = db.get(Task, task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    org_scope.require_task_manage(db, user, task)
+    return await docs_svc.save_uploads(db, task_id=task_id, files=files, user=user)
+
+
+@router.get("/{task_id}/documents/{document_id}/download")
+def download_task_document(
+    task_id: int,
+    document_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("tasks.view")),
+):
+    task = db.get(Task, task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    org_scope.require_task_view(db, user, task)
+    doc = db.scalar(
+        select(TaskDocument).where(
+            TaskDocument.id == document_id,
+            TaskDocument.task_id == task_id,
+        )
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Dokumen tidak ditemukan")
+    path = docs_svc.resolve_file_path(doc)
+    safe_name = quote(doc.original_name or "document")
+    return FileResponse(
+        path=path,
+        filename=doc.original_name,
+        media_type=doc.content_type or "application/octet-stream",
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{safe_name}",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.delete("/{task_id}/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_task_document(
+    task_id: int,
+    document_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("tasks.manage")),
+) -> None:
+    task = db.get(Task, task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    org_scope.require_task_manage(db, user, task)
+    doc = db.scalar(
+        select(TaskDocument).where(
+            TaskDocument.id == document_id,
+            TaskDocument.task_id == task_id,
+        )
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Dokumen tidak ditemukan")
+    docs_svc.delete_document(db, doc)
 
 
 @router.get("/{task_id}/notes", response_model=list[TaskNoteOut])

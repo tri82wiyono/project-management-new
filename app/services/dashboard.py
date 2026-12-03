@@ -393,6 +393,8 @@ def _task_out(task: Task) -> TaskOut:
     notes = list(task.notes or [])
     notes_count = len(notes)
     has_problem = any((n.kind or "problem") == "problem" for n in notes)
+    documents = list(getattr(task, "documents", None) or [])
+    documents_count = len(documents)
     sprint = getattr(task, "sprint", None)
     return TaskOut(
         id=task.id,
@@ -415,6 +417,7 @@ def _task_out(task: Task) -> TaskOut:
         project_progress=float(task.project.progress) if task.project else None,
         notes_count=notes_count,
         has_problem=has_problem,
+        documents_count=documents_count,
     )
 
 
@@ -656,6 +659,7 @@ def get_kanban(
             joinedload(Task.assignees).joinedload(TaskAssignee.user),
             joinedload(Task.project),
             joinedload(Task.notes),
+            joinedload(Task.documents),
         )
     else:
         load_opts = (
@@ -664,6 +668,7 @@ def get_kanban(
             joinedload(Task.project),
             joinedload(Task.sprint),
             joinedload(Task.notes),
+            joinedload(Task.documents),
         )
     t_scope = _task_scope(db, user)
     if project_id and user is not None:

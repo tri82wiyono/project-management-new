@@ -218,6 +218,19 @@ def ensure_schema() -> None:
     ALTER TABLE project_documents ALTER COLUMN stored_name DROP NOT NULL;
     UPDATE project_documents SET kind = 'file' WHERE kind IS NULL OR kind = '';
     """
+    task_documents_sql = """
+    CREATE TABLE IF NOT EXISTS task_documents (
+      id SERIAL PRIMARY KEY,
+      task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      original_name VARCHAR(255) NOT NULL,
+      stored_name VARCHAR(255) NOT NULL,
+      content_type VARCHAR(120) DEFAULT 'application/octet-stream',
+      size_bytes INTEGER DEFAULT 0,
+      uploaded_by_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS ix_task_documents_task_id ON task_documents(task_id);
+    """
     tickets_sql = """
     DO $$ BEGIN
       CREATE TYPE ticket_record_type AS ENUM (
@@ -415,6 +428,7 @@ def ensure_schema() -> None:
         conn.execute(text(audit_logs_sql))
         conn.execute(text(security_settings_sql))
         conn.execute(text(project_documents_sql))
+        conn.execute(text(task_documents_sql))
         conn.execute(text(tickets_sql))
         conn.execute(text(organization_sql))
         conn.execute(text(user_placement_sql))
@@ -457,6 +471,7 @@ def ensure_schema() -> None:
                 """
     ALTER TABLE projects ADD COLUMN IF NOT EXISTS developed_by VARCHAR(40);
     ALTER TABLE projects ADD COLUMN IF NOT EXISTS budget BIGINT;
+    ALTER TABLE projects ADD COLUMN IF NOT EXISTS negotiation BIGINT;
     CREATE INDEX IF NOT EXISTS ix_projects_developed_by ON projects(developed_by);
     ALTER TABLE projects ADD COLUMN IF NOT EXISTS work_type VARCHAR(40);
     ALTER TABLE projects ADD COLUMN IF NOT EXISTS work_categories JSONB DEFAULT '[]'::jsonb;

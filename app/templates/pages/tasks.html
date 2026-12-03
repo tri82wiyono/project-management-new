@@ -4,7 +4,7 @@
 
 {% block head_extra %}
   <link rel="stylesheet" href="/static/css/projects.css?v=37" />
-  <link rel="stylesheet" href="/static/css/tasks.css?v=38" />
+  <link rel="stylesheet" href="/static/css/tasks.css?v=41" />
   <style>
     .tasks-page { width: min(1200px, 100%); display: grid; gap: 16px; }
     .tk-hero-panel {
@@ -259,7 +259,15 @@
           <div class="field-row">
             <label class="field">
               <span>Category</span>
-              <input id="field-task-category" type="text" maxlength="60" placeholder="e.g. Development" value="General" />
+              <select id="field-task-category">
+                <option value="Backlog" selected>Backlog</option>
+                <option value="Dev">Dev</option>
+                <option value="SIT">SIT</option>
+                <option value="UAT">UAT</option>
+                <option value="TO">TO</option>
+                <option value="Izin">Izin</option>
+                <option value="Release">Release</option>
+              </select>
             </label>
             <label class="field">
               <span>Priority</span>
@@ -330,6 +338,31 @@
               </div>
             </div>
           </div>
+
+          <div class="field">
+            <span>Dokumen</span>
+            <div
+              class="doc-dropzone"
+              id="task-doc-dropzone"
+              tabindex="0"
+              role="button"
+              aria-label="Upload dokumen task"
+            >
+              <input
+                type="file"
+                id="field-task-documents"
+                multiple
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.gif"
+                hidden
+              />
+              <div class="doc-dropzone-inner">
+                <strong>Drag & drop file di sini</strong>
+                <span>atau klik untuk memilih · PDF, Word, Excel, gambar · bisa lebih dari 1</span>
+              </div>
+            </div>
+            <ul class="doc-file-list" id="task-doc-list"></ul>
+            <small class="field-hint" id="task-doc-hint">Maks. 20 file · 10 MB/file. Untuk task baru, file diunggah setelah task disimpan.</small>
+          </div>
         </div>
 
         <div class="task-tab-panel" id="task-tab-notes" role="tabpanel" data-tab-panel="notes" hidden>
@@ -363,5 +396,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/tasks.js?v=34" defer></script>
+  <script src="/static/js/tasks.js?v=37" defer></script>
 {% endblock %}

@@ -48,6 +48,7 @@ class ProjectBase(BaseModel):
     end_date: date
     developed_by: str | None = Field(default=None, max_length=40)
     budget: int | None = Field(default=None, ge=0)
+    negotiation: int | None = Field(default=None, ge=0)
     work_type: str | None = Field(default=None, max_length=40)
     work_categories: list[str] = Field(default_factory=list)
     rbb_year: int | None = Field(default=None, ge=2000, le=2100)
@@ -72,6 +73,7 @@ class ProjectUpdate(BaseModel):
     end_date: date | None = None
     developed_by: str | None = Field(default=None, max_length=40)
     budget: int | None = Field(default=None, ge=0)
+    negotiation: int | None = Field(default=None, ge=0)
     work_type: str | None = Field(default=None, max_length=40)
     work_categories: list[str] | None = None
     rbb_year: int | None = Field(default=None, ge=2000, le=2100)
@@ -150,7 +152,7 @@ class ProjectProgress(BaseModel):
 class TaskBase(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = None
-    category: str = "General"
+    category: str = "Backlog"
     status: TaskStatus = TaskStatus.todo
     priority: Literal["low", "medium", "high"] = "medium"
     due_date: date | None = None
@@ -199,6 +201,26 @@ class TaskOut(BaseModel):
     project_progress: float | None = None
     notes_count: int = 0
     has_problem: bool = False
+    documents_count: int = 0
+
+
+class TaskDocumentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    task_id: int
+    original_name: str
+    content_type: str
+    size_bytes: int
+    created_at: datetime
+    download_url: str | None = None
+    is_image: bool = False
+
+
+class ProjectTaskDocumentOut(TaskDocumentOut):
+    task_title: str = ""
+    task_status: TaskStatus | None = None
+    task_category: str | None = None
 
 
 class SprintCreate(BaseModel):

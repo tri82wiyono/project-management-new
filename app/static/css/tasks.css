@@ -607,6 +607,26 @@
   border-color: #fecaca;
 }
 
+.task-doc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 6px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  line-height: 1;
+}
+
+.tasks-page .doc-file-item.is-pending {
+  border-style: dashed;
+  background: #f8fafc;
+}
+
 #task-modal.modal-backdrop {
   position: fixed;
   inset: 0;
@@ -814,6 +834,27 @@
   font-size: 0.72rem;
   padding: 10px 4px;
 }
+
+.tasks-page .tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background: rgba(100, 116, 139, 0.12);
+  color: #475569;
+}
+.tasks-page .tag.backlog { background: rgba(100, 116, 139, 0.12); color: #475569; }
+.tasks-page .tag.dev { background: rgba(59, 130, 246, 0.12); color: #1d4ed8; }
+.tasks-page .tag.sit { background: rgba(14, 165, 233, 0.12); color: #0369a1; }
+.tasks-page .tag.uat { background: rgba(245, 158, 11, 0.14); color: #b45309; }
+.tasks-page .tag.to { background: rgba(168, 85, 247, 0.12); color: #7e22ce; }
+.tasks-page .tag.izin,
+.tasks-page .tag.izinrelease { background: rgba(249, 115, 22, 0.12); color: #c2410c; }
+.tasks-page .tag.release { background: rgba(34, 197, 94, 0.12); color: #15803d; }
+.tasks-page .tag.general { background: rgba(100, 116, 139, 0.12); color: #475569; }
 
 .kanban-quick-add {
   display: flex;
