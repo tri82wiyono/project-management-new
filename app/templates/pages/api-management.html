@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}API Management · {{ app_name }}{% endblock %}
+
+{% block head_extra %}
+  <link rel="stylesheet" href="/static/css/api-management.css?v=4" />
+{% endblock %}
+
+{% block content %}
+  <div class="api-mgmt-page" id="api-mgmt-page">
+    <section class="api-mgmt-hero">
+      <div>
+        <h1>API Management</h1>
+        <p>Kelola koneksi JWT Android ke backend PMS. Web tetap memakai session cookie.</p>
+      </div>
+      <div class="api-mgmt-hero-meta">
+        <span class="api-mgmt-pill" id="api-status-pill">—</span>
+        <span class="muted" id="api-base-url">—</span>
+      </div>
+    </section>
+
+    <section class="api-mgmt-grid">
+      <form class="api-mgmt-card" id="api-settings-form" novalidate>
+        <h2>Pengaturan Mobile JWT</h2>
+        <label class="api-mgmt-switch">
+          <input type="checkbox" id="field-api-enabled" />
+          <span>Aktifkan Mobile API</span>
+        </label>
+        <div class="api-mgmt-fields">
+          <label class="field">
+            <span>Access token TTL (menit)</span>
+            <input id="field-access-ttl" type="number" min="5" max="1440" step="1" required />
+          </label>
+          <label class="field">
+            <span>Refresh token TTL (hari)</span>
+            <input id="field-refresh-ttl" type="number" min="1" max="365" step="1" required />
+          </label>
+        </div>
+        <p class="form-error" id="api-settings-error" hidden></p>
+        <p class="form-ok" id="api-settings-ok" hidden></p>
+        <button type="submit" class="btn btn-primary" id="btn-save-api-settings">Simpan</button>
+      </form>
+
+      <section class="api-mgmt-card">
+        <h2>Submenu terkait</h2>
+        <ol class="api-mgmt-steps">
+          <li><a href="/api-management/simulator">Simulator</a> — uji login &amp; request JWT seperti Android</li>
+          <li><a href="/api-management/docs">Dokumentasi</a> — spek Flutter auth (siap tempel ke Cursor)</li>
+        </ol>
+      </section>
+    </section>
+
+    <section class="api-mgmt-card">
+      <div class="api-mgmt-card-head">
+        <h2>Endpoint</h2>
+        <span class="muted" id="api-sessions-count"></span>
+      </div>
+      <div class="api-mgmt-table-wrap">
+        <table class="api-mgmt-table">
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Path</th>
+              <th>Auth</th>
+              <th>Keterangan</th>
+            </tr>
+          </thead>
+          <tbody id="api-endpoints-body">
+            <tr><td colspan="4" class="muted">Memuat…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="api-mgmt-card">
+      <div class="api-mgmt-card-head">
+        <h2>Sesi refresh aktif</h2>
+        <div class="api-mgmt-actions">
+          <button type="button" class="btn btn-ghost" id="btn-refresh-sessions">Muat ulang</button>
+          <button type="button" class="btn btn-ghost is-danger" id="btn-revoke-all">Cabut semua</button>
+        </div>
+      </div>
+      <div class="api-mgmt-table-wrap">
+        <table class="api-mgmt-table">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Device</th>
+              <th>Dibuat</th>
+              <th>Kedaluwarsa</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="api-sessions-body">
+            <tr><td colspan="5" class="muted">Memuat…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="/static/js/api-management.js?v=4" defer></script>
+{% endblock %}

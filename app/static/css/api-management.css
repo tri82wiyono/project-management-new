@@ -1,0 +1,389 @@
+.api-mgmt-page {
+  width: min(1100px, 100%);
+  display: grid;
+  gap: 14px;
+}
+
+.api-mgmt-hero {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  padding: 18px;
+  border: 1px solid #e4ebf5;
+  border-radius: 16px;
+  background:
+    radial-gradient(420px 160px at 0% 0%, rgba(124, 58, 237, 0.1), transparent 65%),
+    linear-gradient(180deg, #faf8ff, #fff);
+}
+
+.api-mgmt-hero h1 {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+  color: #12233f;
+}
+
+.api-mgmt-hero p {
+  margin: 0;
+  color: #8a94a7;
+  font-size: 0.78rem;
+}
+
+.api-mgmt-hero-meta {
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+}
+
+.api-mgmt-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 750;
+  border: 1px solid #ddd6fe;
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+
+.api-mgmt-pill.is-on {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.api-mgmt-pill.is-off {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.api-mgmt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.api-mgmt-card {
+  background: #fff;
+  border: 1px solid #e4ebf5;
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: 0 6px 18px rgba(23, 48, 99, 0.04);
+  display: grid;
+  gap: 12px;
+}
+
+.api-mgmt-card h2 {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #12233f;
+}
+
+.api-mgmt-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.api-mgmt-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.api-mgmt-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: #344054;
+}
+
+.api-mgmt-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.api-mgmt-fields .field {
+  display: grid;
+  gap: 4px;
+}
+
+.api-mgmt-fields .field > span {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.api-mgmt-fields input {
+  min-height: 36px;
+  border: 1px solid #d0d5dd;
+  border-radius: 10px;
+  padding: 0 10px;
+  font: inherit;
+}
+
+.api-mgmt-steps {
+  margin: 0;
+  padding-left: 18px;
+  color: #334155;
+  font-size: 0.76rem;
+  line-height: 1.55;
+}
+
+.api-mgmt-steps code,
+.api-mgmt-card code {
+  font-size: 0.72rem;
+  background: #f3f6fc;
+  padding: 1px 5px;
+  border-radius: 6px;
+}
+
+.api-mgmt-table-wrap {
+  overflow: auto;
+  border: 1px solid #eef2f7;
+  border-radius: 10px;
+}
+
+.api-mgmt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.74rem;
+}
+
+.api-mgmt-table th,
+.api-mgmt-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.api-mgmt-table th {
+  background: #f8fafc;
+  color: #8a94a7;
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.api-mgmt-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.api-mgmt-method {
+  display: inline-flex;
+  min-width: 48px;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 0.64rem;
+  font-weight: 750;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.form-error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 0.72rem;
+}
+
+.form-ok {
+  margin: 0;
+  color: #047857;
+  font-size: 0.72rem;
+}
+
+.btn.is-danger {
+  color: #b91c1c;
+}
+
+.api-sim-card h3 {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #12233f;
+}
+
+.api-sim-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.api-sim-panel {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #eef2f7;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.api-sim-panel .field,
+.api-sim-request .field {
+  display: grid;
+  gap: 4px;
+}
+
+.api-sim-panel .field > span,
+.api-sim-request .field > span {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.api-sim-panel input,
+.api-sim-panel textarea,
+.api-sim-request input,
+.api-sim-request textarea,
+.api-sim-request select {
+  width: 100%;
+  border: 1px solid #d0d5dd;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 0.76rem;
+  box-sizing: border-box;
+  background: #fff;
+}
+
+.api-sim-panel textarea,
+.api-sim-request textarea,
+.api-sim-pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.68rem;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.api-sim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.api-sim-request,
+.api-sim-response {
+  display: grid;
+  gap: 10px;
+}
+
+.api-sim-request-row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.api-sim-pre {
+  margin: 0;
+  min-height: 160px;
+  max-height: 420px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid #e4ebf5;
+  background: #0f172a;
+  color: #e2e8f0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.api-docs-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 8px;
+  color: #334155;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.api-docs-checklist {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 8px;
+  color: #334155;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  list-style: "☐  ";
+}
+
+.api-docs-note {
+  margin: 12px 0 0;
+  font-size: 0.82rem;
+}
+
+.api-docs-page .api-mgmt-card h2 {
+  margin-top: 0;
+}
+
+.api-docs-page .api-mgmt-card h3 {
+  margin: 18px 0 8px;
+  font-size: 0.95rem;
+  color: #1e293b;
+}
+
+.api-docs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.api-docs-toc ol {
+  margin: 8px 0 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 4px;
+  font-size: 0.86rem;
+}
+
+.api-docs-toc a {
+  color: #5b21b6;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.api-docs-toc a:hover {
+  text-decoration: underline;
+}
+
+.api-mgmt-table th {
+  text-align: left;
+  white-space: nowrap;
+  width: 28%;
+  color: #64748b;
+  font-weight: 650;
+}
+
+.api-mgmt-card a {
+  color: #5b21b6;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.api-mgmt-card a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+  .api-mgmt-grid,
+  .api-mgmt-fields,
+  .api-sim-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .api-sim-request-row {
+    grid-template-columns: 1fr;
+  }
+}

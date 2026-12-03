@@ -20,14 +20,17 @@ from app.schemas.schemas import MentionNotificationListResponse, MentionNotifica
 KIND_MENTION = "mention"
 KIND_DISCUSSION = "discussion"
 KIND_TASK_NOTE = "task_note"
+KIND_TICKET_ASSIGN = "ticket_assign"
 
 ENTITY_DISCUSSION = "discussion_message"
 ENTITY_TASK_NOTE = "task_note"
+ENTITY_TICKET = "ticket"
 
 KIND_LABELS = {
     KIND_MENTION: "Mention",
     KIND_DISCUSSION: "Diskusi project",
     KIND_TASK_NOTE: "Catatan task",
+    KIND_TICKET_ASSIGN: "Tiket baru",
 }
 
 
@@ -184,6 +187,38 @@ def notify_task_note(
     )
 
 
+def notify_ticket_assigned(
+    db: Session,
+    *,
+    project: Project | None,
+    ticket_id: int,
+    ticket_number: str,
+    ticket_title: str,
+    assignee_ids: list[int] | set[int],
+    actor: User,
+) -> int:
+    """Bell notification for assignees when a ticket is created / assigned to them."""
+    recipients = {int(uid) for uid in (assignee_ids or []) if int(uid) > 0}
+    if not recipients:
+        return 0
+    project_name = project.name if project else "Project"
+    project_id = project.id if project else None
+    number = (ticket_number or f"#{ticket_id}").strip()
+    title_text = (ticket_title or "Tiket").strip()
+    return create_notifications(
+        db,
+        recipient_ids=recipients,
+        kind=KIND_TICKET_ASSIGN,
+        project_id=project_id,
+        actor_id=actor.id if actor else None,
+        title=f"Tiket baru · {project_name}",
+        body=f"{number} — {title_text}",
+        entity_type=ENTITY_TICKET,
+        entity_id=ticket_id,
+        open_url=f"/tickets/{ticket_id}",
+    )
+
+
 def _to_out(row: AppNotification) -> MentionNotificationOut:
     project = row.project
     actor = row.actor
@@ -209,7 +244,11 @@ def _to_out(row: AppNotification) -> MentionNotificationOut:
         or (
             f"/chat?project_id={project_id}&focus_msg={row.entity_id}"
             if row.entity_type == ENTITY_DISCUSSION
-            else "/tasks"
+            else (
+                f"/tickets/{row.entity_id}"
+                if row.entity_type == ENTITY_TICKET and row.entity_id
+                else "/tasks"
+            )
         ),
         title=row.title or KIND_LABELS.get(kind, "Notifikasi"),
     )

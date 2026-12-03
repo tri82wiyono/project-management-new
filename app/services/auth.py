@@ -187,20 +187,38 @@ def clear_session(request: Request) -> None:
 
 def get_optional_user(request: Request, db: Session = Depends(get_db)) -> User | None:
     user_id = request.session.get("user_id")
-    if not user_id:
-        return None
-    user = db.get(User, int(user_id))
-    if not user or not user.is_active:
-        clear_session(request)
-        return None
-    return user
+    if user_id:
+        user = db.get(User, int(user_id))
+        if not user or not user.is_active:
+            clear_session(request)
+        else:
+            return user
+
+    # Android / mobile JWT (Authorization: Bearer …)
+    from app.services.mobile_jwt import bearer_token_from_request, get_user_from_bearer
+
+    if bearer_token_from_request(request):
+        try:
+            return get_user_from_bearer(request, db)
+        except HTTPException:
+            return None
+    return None
 
 
 def require_user(request: Request, db: Session = Depends(get_db)) -> User:
-    user = get_optional_user(request, db)
-    if not user:
-        raise HTTPException(status_code=401, detail="Authentication required")
-    return user
+    user_id = request.session.get("user_id")
+    if user_id:
+        user = db.get(User, int(user_id))
+        if user and user.is_active:
+            return user
+        clear_session(request)
+
+    from app.services.mobile_jwt import bearer_token_from_request, get_user_from_bearer
+
+    if bearer_token_from_request(request):
+        return get_user_from_bearer(request, db)
+
+    raise HTTPException(status_code=401, detail="Authentication required")
 
 
 def require_admin(user: User = Depends(require_user), db: Session = Depends(get_db)) -> User:

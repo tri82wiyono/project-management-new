@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     # Phase 4 — organizational Project/Task scope. Default off for safe legacy rollout.
     # Enable only after classifying legacy projects. Does not auto-disable in production.
     org_scope_enforcement: bool = False
+    # Mobile JWT (Android) — separate from web session cookies.
+    jwt_access_ttl_minutes: int = 30
+    jwt_refresh_ttl_days: int = 30
 
 
 @lru_cache

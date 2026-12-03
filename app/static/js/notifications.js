@@ -63,6 +63,9 @@
     if (kind === "discussion") {
       return { label: item.kind_label || "Diskusi project", css: "is-discussion" };
     }
+    if (kind === "ticket_assign") {
+      return { label: item.kind_label || "Tiket baru", css: "is-ticket-assign" };
+    }
     return { label: item.kind_label || "Mention", css: "is-mention" };
   }
 

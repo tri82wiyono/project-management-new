@@ -71,6 +71,29 @@ NAV_ITEMS = [
         "gate": "contract_ew",
     },
     {
+        "key": "api_management",
+        "label": "API Management",
+        "icon": "⌁",
+        "href": "/api-management",
+        "permissions": ["api.manage", "settings.manage"],
+    },
+    {
+        "key": "api_simulator",
+        "label": "Simulator",
+        "icon": "▷",
+        "href": "/api-management/simulator",
+        "permissions": ["api.manage", "settings.manage"],
+        "default_parent": "api_management",
+    },
+    {
+        "key": "api_docs",
+        "label": "Dokumentasi",
+        "icon": "📄",
+        "href": "/api-management/docs",
+        "permissions": ["api.manage", "settings.manage"],
+        "default_parent": "api_management",
+    },
+    {
         "key": "settings",
         "label": "Settings",
         "icon": "⚙",
@@ -125,36 +148,82 @@ def apply_sidebar_nav_tree(
     items: list[dict[str, Any]],
     tree: list[dict[str, Any]] | None,
 ) -> list[dict[str, Any]]:
-    """Reorder filtered nav items and mark submenu parents from global settings tree."""
+    """Reorder filtered nav items and mark submenu parents from global settings tree.
+
+    Items with ``default_parent`` nest under that parent when the saved tree does not
+    place them elsewhere (so new API Management children appear automatically).
+    """
     if not items:
         return []
     by_key = {str(item.get("key")): dict(item) for item in items if item.get("key")}
-    if not tree:
-        return [{**item, "parent": None} for item in items]
+    item_order = [str(item.get("key")) for item in items if item.get("key")]
+
+    working: list[dict[str, Any]] = []
+    placed: set[str] = set()
+
+    if tree:
+        for node in tree:
+            if not isinstance(node, dict):
+                continue
+            key = str(node.get("key") or "").strip()
+            if not key or key not in by_key or key in placed:
+                continue
+            children: list[str] = []
+            placed.add(key)
+            for child_key in node.get("children") or []:
+                ck = str(child_key or "").strip()
+                if not ck or ck not in by_key or ck in placed or ck == key:
+                    continue
+                children.append(ck)
+                placed.add(ck)
+            working.append({"key": key, "children": children})
+
+        # New menus with default_parent attach under parent if not already placed.
+        for key in item_order:
+            if key in placed:
+                continue
+            parent_key = str(by_key[key].get("default_parent") or "").strip()
+            if not parent_key or parent_key not in by_key:
+                continue
+            parent_node = next((n for n in working if n["key"] == parent_key), None)
+            if parent_node is None:
+                continue
+            parent_node["children"].append(key)
+            placed.add(key)
+
+        for key in item_order:
+            if key in placed:
+                continue
+            working.append({"key": key, "children": []})
+            placed.add(key)
+    else:
+        # No saved tree: keep NAV_ITEMS order and nest default_parent children.
+        default_children: dict[str, list[str]] = {}
+        for key in item_order:
+            parent_key = str(by_key[key].get("default_parent") or "").strip()
+            if parent_key and parent_key in by_key:
+                default_children.setdefault(parent_key, []).append(key)
+
+        child_keys = {ck for kids in default_children.values() for ck in kids}
+        for key in item_order:
+            if key in child_keys:
+                continue
+            working.append({"key": key, "children": list(default_children.get(key) or [])})
 
     ordered: list[dict[str, Any]] = []
     used: set[str] = set()
-    for node in tree:
-        if not isinstance(node, dict):
-            continue
-        key = str(node.get("key") or "").strip()
+    for node in working:
+        key = str(node.get("key") or "")
         if not key or key not in by_key or key in used:
             continue
-        parent_item = {**by_key[key], "parent": None}
-        ordered.append(parent_item)
+        ordered.append({**by_key[key], "parent": None})
         used.add(key)
         for child_key in node.get("children") or []:
-            ck = str(child_key or "").strip()
+            ck = str(child_key or "")
             if not ck or ck not in by_key or ck in used:
                 continue
             ordered.append({**by_key[ck], "parent": key})
             used.add(ck)
-
-    for item in items:
-        key = str(item.get("key") or "")
-        if not key or key in used:
-            continue
-        ordered.append({**item, "parent": None})
     return ordered
 
 

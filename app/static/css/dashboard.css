@@ -773,6 +773,11 @@ body.pm-busy-open .app-shell.sidebar-collapsed > .app-main {
   color: #9a4d12;
 }
 
+.notif-item.is-ticket-assign .notif-kind {
+  background: #f3e8ff;
+  color: #6d28d9;
+}
+
 .notif-item-meta {
   color: #3558c7;
   font-size: var(--text-xs);

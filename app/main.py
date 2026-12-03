@@ -23,6 +23,8 @@ from app.routers import reports as reports_router
 from app.routers import settings as settings_router, tasks, team, timeline as timeline_router
 from app.routers import sprints as sprints_router
 from app.routers import tickets as tickets_router
+from app.routers import mobile_auth as mobile_auth_router
+from app.routers import api_management as api_management_router
 from app.routers import users as users_router
 from app.seed import seed_database
 from app.services.auth import ensure_default_admin, get_optional_user
@@ -59,6 +61,9 @@ PUBLIC_PATHS = {
     "/api/auth/device/confirm",
     "/api/auth/device/resend",
     "/api/auth/setup-password",
+    "/api/mobile/auth/login",
+    "/api/mobile/auth/refresh",
+    "/api/mobile/auth/logout",
     "/api/health",
 }
 
@@ -170,7 +175,12 @@ class AuthGuardMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         user_id = request.session.get("user_id")
+        auth_header = request.headers.get("authorization") or ""
+        has_bearer = auth_header.lower().startswith("bearer ")
         if not user_id:
+            # Mobile JWT: let route dependencies validate Authorization Bearer.
+            if has_bearer and path.startswith("/api/"):
+                return await call_next(request)
             if path.startswith("/api/"):
                 return JSONResponse({"detail": "Authentication required"}, status_code=401)
             # Don't bounce favicon/asset probes through login — that sets next=/favicon.ico
@@ -266,6 +276,8 @@ app.add_middleware(GZipMiddleware, minimum_size=500)
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 app.include_router(auth_router.router)
+app.include_router(mobile_auth_router.router)
+app.include_router(api_management_router.router)
 app.include_router(dashboard.router)
 app.include_router(projects.router)
 app.include_router(tickets_router.router)
@@ -684,6 +696,75 @@ def audit_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
         page_subtitle="Pantau login dan pengiriman email password.",
     )
     return templates.TemplateResponse(request, "pages/audit.html", context)
+
+
+@app.get("/api-management", response_class=HTMLResponse)
+def api_management_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
+    denied = _require_page_permission(request, db, "api.manage", "settings.manage")
+    if denied:
+        return denied
+    context = _page_context(
+        request,
+        db,
+        active_page="api_management",
+        page_title="API Management",
+        page_subtitle="Kelola Mobile JWT API untuk aplikasi Android.",
+    )
+    return templates.TemplateResponse(request, "pages/api-management.html", context)
+
+
+@app.get("/api-management/simulator", response_class=HTMLResponse)
+def api_simulator_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
+    denied = _require_page_permission(request, db, "api.manage", "settings.manage")
+    if denied:
+        return denied
+    context = _page_context(
+        request,
+        db,
+        active_page="api_simulator",
+        page_title="Simulator API",
+        page_subtitle="Uji JWT Android tanpa APK.",
+    )
+    return templates.TemplateResponse(request, "pages/api-simulator.html", context)
+
+
+@app.get("/api-management/docs", response_class=HTMLResponse)
+def api_docs_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
+    denied = _require_page_permission(request, db, "api.manage", "settings.manage")
+    if denied:
+        return denied
+    context = _page_context(
+        request,
+        db,
+        active_page="api_docs",
+        page_title="Dokumentasi API",
+        page_subtitle="Spek autentikasi JWT untuk Flutter Android (fase 1).",
+    )
+    return templates.TemplateResponse(request, "pages/api-docs.html", context)
+
+
+@app.get("/api-management/docs/flutter-auth-spec.md")
+def api_docs_flutter_auth_spec(request: Request, db: Session = Depends(get_db)):
+    """Raw markdown spek — for copy/paste into Cursor AI."""
+    from fastapi.responses import PlainTextResponse
+
+    denied = _require_page_permission(request, db, "api.manage", "settings.manage")
+    if denied:
+        return denied
+    # Repo / Docker: <root>/docs/FLUTTER_AUTH_SPEC.md (WORKDIR /app → /app/docs)
+    candidates = [
+        BASE_DIR.parent / "docs" / "FLUTTER_AUTH_SPEC.md",
+        Path("/app/docs/FLUTTER_AUTH_SPEC.md"),
+        BASE_DIR / "docs" / "FLUTTER_AUTH_SPEC.md",
+    ]
+    path = next((p for p in candidates if p.is_file()), None)
+    if path is None:
+        return PlainTextResponse("FLUTTER_AUTH_SPEC.md tidak ditemukan", status_code=404)
+    return PlainTextResponse(
+        path.read_text(encoding="utf-8"),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/settings", response_class=HTMLResponse)

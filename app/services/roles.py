@@ -275,6 +275,13 @@ PERMISSION_CATALOG = [
         "status": "active",
     },
     {
+        "key": "api.manage",
+        "label": "Kelola API Management",
+        "description": "Mengelola Mobile JWT API (Android), TTL token, dan sesi refresh.",
+        "category": "Settings",
+        "status": "active",
+    },
+    {
         "key": "audit.view",
         "label": "Lihat Log Audit",
         "description": "Melihat log audit keamanan dan administrasi.",
@@ -310,6 +317,7 @@ LEGACY_PERMISSION_IMPLIES: dict[str, tuple[str, ...]] = {
         "chat.view",
     ),
     "dashboard.view": ("calendar.view",),
+    "settings.manage": ("api.manage",),
     "tasks.view": ("sprints.view",),
     "tasks.manage": (
         "tasks.view",

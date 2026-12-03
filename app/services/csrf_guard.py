@@ -54,7 +54,13 @@ class CsrfOriginMiddleware(BaseHTTPMiddleware):
             path.startswith("/api/auth/login")
             or path.startswith("/api/auth/captcha")
             or path.startswith("/api/auth/setup-password")
+            or path.startswith("/api/mobile/auth/")
         ):
+            return await call_next(request)
+
+        # Bearer JWT (Android) is not cookie CSRF-vulnerable.
+        auth = request.headers.get("authorization") or ""
+        if auth.lower().startswith("bearer "):
             return await call_next(request)
 
         origin = _host_from_url(request.headers.get("origin"))

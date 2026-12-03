@@ -35,6 +35,9 @@ def get_or_create_security_settings(db: Session) -> SecuritySetting:
             int((getattr(cfg, "session_max_age", 0) or 0) / 60) or DEFAULT_SESSION_TIMEOUT_MINUTES,
         ),
         device_detection_enabled=True,
+        mobile_api_enabled=True,
+        jwt_access_ttl_minutes=max(5, int(getattr(cfg, "jwt_access_ttl_minutes", None) or 30)),
+        jwt_refresh_ttl_days=max(1, int(getattr(cfg, "jwt_refresh_ttl_days", None) or 30)),
     )
     db.add(row)
     db.commit()
@@ -82,6 +85,25 @@ def security_to_dict(row: SecuritySetting) -> dict:
         "lockout_minutes": int(row.lockout_minutes),
         "session_timeout_minutes": int(row.session_timeout_minutes),
         "device_detection_enabled": bool(getattr(row, "device_detection_enabled", True)),
+        "mobile_api_enabled": bool(getattr(row, "mobile_api_enabled", True)),
+        "jwt_access_ttl_minutes": int(getattr(row, "jwt_access_ttl_minutes", None) or 30),
+        "jwt_refresh_ttl_days": int(getattr(row, "jwt_refresh_ttl_days", None) or 30),
+        "updated_at": row.updated_at,
+    }
+
+
+def mobile_api_settings(db: Session) -> dict:
+    row = get_or_create_security_settings(db)
+    cfg = get_settings()
+    return {
+        "enabled": bool(getattr(row, "mobile_api_enabled", True)),
+        "jwt_access_ttl_minutes": max(
+            5, int(getattr(row, "jwt_access_ttl_minutes", None) or getattr(cfg, "jwt_access_ttl_minutes", 30) or 30)
+        ),
+        "jwt_refresh_ttl_days": max(
+            1, int(getattr(row, "jwt_refresh_ttl_days", None) or getattr(cfg, "jwt_refresh_ttl_days", 30) or 30)
+        ),
+        "app_url": (cfg.app_url or "").rstrip("/"),
         "updated_at": row.updated_at,
     }
 

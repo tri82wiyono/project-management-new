@@ -126,6 +126,10 @@ class SecuritySetting(Base):
     session_timeout_minutes: Mapped[int] = mapped_column(Integer, default=480)
     # When False, skip new-device/browser email confirmation on login
     device_detection_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Mobile Android JWT API (managed from API Management menu)
+    mobile_api_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    jwt_access_ttl_minutes: Mapped[int] = mapped_column(Integer, default=30)
+    jwt_refresh_ttl_days: Mapped[int] = mapped_column(Integer, default=30)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -351,6 +355,24 @@ class UserDevice(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     user: Mapped[User] = relationship(back_populates="devices")
+
+
+class MobileRefreshToken(Base):
+    """Hashed refresh tokens for Android / mobile JWT clients."""
+
+    __tablename__ = "mobile_refresh_tokens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    jti: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    device_label: Mapped[str] = mapped_column(String(160), default="Android")
+    user_agent: Mapped[str] = mapped_column(String(500), default="")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    user: Mapped[User] = relationship("User")
 
 
 class ProjectOwnerType(str, enum.Enum):
@@ -827,7 +849,7 @@ class AppNotification(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(40), default="mention", index=True)
-    # mention | discussion | task_note
+    # mention | discussion | task_note | ticket_assign
     project_id: Mapped[int | None] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE"),
         nullable=True,

@@ -1222,6 +1222,7 @@ def get_home_overview(db: Session, user: User | None = None) -> dict:
             "mention": "mention Anda",
             "discussion": "mengirim pesan diskusi",
             "task_note": "memperbarui catatan task",
+            "ticket_assign": "menugaskan tiket kepada Anda",
         }
         for n in notif_rows:
             actor = n.actor

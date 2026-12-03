@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+
+{% block title %}Dokumentasi API · {{ app_name }}{% endblock %}
+
+{% block head_extra %}
+  <link rel="stylesheet" href="/static/css/api-management.css?v=5" />
+{% endblock %}
+
+{% block content %}
+  <div class="api-mgmt-page api-docs-page">
+    <section class="api-mgmt-hero">
+      <div>
+        <h1>Dokumentasi API — Auth Flutter</h1>
+        <p>Spek lengkap autentikasi JWT untuk generate aplikasi Flutter Android (fase 1: auth only).</p>
+      </div>
+      <div class="api-mgmt-hero-meta">
+        <div class="api-docs-actions">
+          <button type="button" class="btn btn-primary" id="btn-copy-spec">Salin spek lengkap</button>
+          <button type="button" class="btn btn-ghost" id="btn-copy-prompt">Salin prompt Cursor</button>
+          <a class="btn btn-ghost" href="/api-management/simulator">Simulator</a>
+        </div>
+        <span class="muted" id="api-docs-copy-status" hidden></span>
+      </div>
+    </section>
+
+    <nav class="api-mgmt-card api-docs-toc" aria-label="Daftar isi">
+      <strong>Isi</strong>
+      <ol>
+        <li><a href="#scope">Scope &amp; konteks</a></li>
+        <li><a href="#base-url">Base URL</a></li>
+        <li><a href="#endpoints">Endpoint auth</a></li>
+        <li><a href="#errors">Error handling</a></li>
+        <li><a href="#token-rules">Aturan token</a></li>
+        <li><a href="#flutter-arch">Arsitektur Flutter</a></li>
+        <li><a href="#acceptance">Acceptance criteria</a></li>
+        <li><a href="#cursor-prompt">Prompt Cursor</a></li>
+      </ol>
+    </nav>
+
+    <section class="api-mgmt-card" id="scope">
+      <h2>1. Scope &amp; konteks</h2>
+      <div class="api-mgmt-table-wrap">
+        <table class="api-mgmt-table">
+          <tbody>
+            <tr><th>Backend</th><td>FastAPI PMS Bank Sumut (aplikasi web ini)</td></tr>
+            <tr><th>Klien</th><td>Flutter, target Android</td></tr>
+            <tr><th>Auth web</th><td>Session cookie — <strong>tidak</strong> dipakai Flutter</td></tr>
+            <tr><th>Auth mobile</th><td>JWT Bearer via <code>/api/mobile/auth/*</code></td></tr>
+            <tr><th>User</th><td>Sudah dibuat admin di web. App tidak registrasi user.</td></tr>
+            <tr><th>Fase 1</th><td>Login, simpan token, refresh, <code>/me</code>, logout</td></tr>
+            <tr><th>Out of scope</th><td>Tickets, projects, tasks, push, MFA, captcha, lupa password</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted api-docs-note">
+        Token JWT <strong>dinamis per login</strong> — tidak ditanam di APK. Ubah TTL di API Management tidak memaksa rebuild APK.
+      </p>
+    </section>
+
+    <section class="api-mgmt-card" id="base-url">
+      <h2>2. Base URL</h2>
+      <div class="api-mgmt-table-wrap">
+        <table class="api-mgmt-table">
+          <thead>
+            <tr><th>Env</th><th>Contoh BASE_URL</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Emulator → host</td><td><code>http://10.0.2.2:8891</code></td></tr>
+            <tr><td>Device fisik (LAN)</td><td><code>http://&lt;IP-dev&gt;:8891</code></td></tr>
+            <tr><td>Produksi</td><td><code>https://&lt;APP_URL&gt;</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="api-docs-list">
+        <li>Konfigurasi via flavor / <code>--dart-define=BASE_URL=...</code></li>
+        <li>Header: <code>Content-Type: application/json</code>, <code>Accept: application/json</code></li>
+        <li>Jangan kirim cookie session. Hanya <code>Authorization: Bearer …</code></li>
+      </ul>
+    </section>
+
+    <section class="api-mgmt-card" id="endpoints">
+      <h2>3. Endpoint autentikasi</h2>
+      <div class="api-mgmt-table-wrap">
+        <table class="api-mgmt-table">
+          <thead>
+            <tr><th>Method</th><th>Path</th><th>Auth</th><th>Fungsi</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="api-mgmt-method">POST</span></td>
+              <td><code>/api/mobile/auth/login</code></td>
+              <td>—</td>
+              <td>Email + password → tokens</td>
+            </tr>
+            <tr>
+              <td><span class="api-mgmt-method">POST</span></td>
+              <td><code>/api/mobile/auth/refresh</code></td>
+              <td>—</td>
+              <td>Rotasi access + refresh</td>
+            </tr>
+            <tr>
+              <td><span class="api-mgmt-method">POST</span></td>
+              <td><code>/api/mobile/auth/logout</code></td>
+              <td>opsional</td>
+              <td>Cabut refresh / semua sesi</td>
+            </tr>
+            <tr>
+              <td><span class="api-mgmt-method">GET</span></td>
+              <td><code>/api/mobile/auth/me</code></td>
+              <td>Bearer</td>
+              <td>Profil user</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted api-docs-note">Tanpa captcha &amp; tanpa MFA. Lockout password tetap berlaku.</p>
+
+      <h3>3.1 Login</h3>
+      <pre class="api-sim-pre">{% raw %}POST /api/mobile/auth/login
+Content-Type: application/json
+
+{
+  "email": "user@banksumut.co.id",
+  "password": "rahasia",
+  "device_label": "Flutter Android"
+}{% endraw %}</pre>
+      <div class="api-mgmt-table-wrap">
+        <table class="api-mgmt-table">
+          <thead>
+            <tr><th>Field</th><th>Wajib</th><th>Batas</th><th>Catatan</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>email</code></td><td>ya</td><td>3–180</td><td>Username login</td></tr>
+            <tr><td><code>password</code></td><td>ya</td><td>1–200</td><td>Plain di body JSON (HTTPS prod)</td></tr>
+            <tr><td><code>device_label</code></td><td>tidak</td><td>max 160</td><td>Default server <code>Android</code>; isi model device</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">Sukses <code>200</code>:</p>
+      <pre class="api-sim-pre">{% raw %}{
+  "ok": true,
+  "token_type": "Bearer",
+  "access_token": "eyJ…",
+  "refresh_token": "eyJ…",
+  "expires_in": 1800,
+  "user": {
+    "id": 1,
+    "name": "Budi Santoso",
+    "email": "user@banksumut.co.id",
+    "role": "Member",
+    "avatar_url": null,
+    "must_change_password": false,
+    "mfa_enabled": false
+  }
+}{% endraw %}</pre>
+      <ul class="api-docs-list">
+        <li><code>access_token</code> — short-lived; dipakai di header Authorization</li>
+        <li><code>refresh_token</code> — long-lived; <strong>hanya</strong> untuk <code>/refresh</code> &amp; logout</li>
+        <li><code>expires_in</code> — detik (contoh 1800 = 30 menit)</li>
+        <li><code>mfa_enabled</code> informatif saja — login mobile tidak meminta MFA</li>
+      </ul>
+
+      <h3>3.2 Refresh (rotasi wajib)</h3>
+      <pre class="api-sim-pre">{% raw %}POST /api/mobile/auth/refresh
+Content-Type: application/json
+
+{
+  "refresh_token": "<refresh_token_tersimpan>",
+  "device_label": "Flutter Android"
+}{% endraw %}</pre>
+      <p class="muted api-docs-note">
+        Response sama seperti login. Refresh lama <strong>dicabut</strong> — app wajib simpan refresh baru.
+      </p>
+
+      <h3>3.3 Me</h3>
+      <pre class="api-sim-pre">{% raw %}GET /api/mobile/auth/me
+Authorization: Bearer <access_token>{% endraw %}</pre>
+      <pre class="api-sim-pre">{% raw %}{ "ok": true, "user": { "id": 1, "name": "…", "email": "…", "role": "…", … } }{% endraw %}</pre>
+
+      <h3>3.4 Logout</h3>
+      <pre class="api-sim-pre">{% raw %}POST /api/mobile/auth/logout
+Content-Type: application/json
+
+{ "refresh_token": "<refresh_token_tersimpan>" }{% endraw %}</pre>
+      <p class="muted">Atau cabut semua sesi (wajib Bearer access):</p>
+      <pre class="api-sim-pre">{% raw %}{ "revoke_all": true }{% endraw %}</pre>
+      <p class="muted">Sukses: <code>{ "ok": true, "revoked": &lt;n&gt; }</code> → hapus storage lokal → layar Login.</p>
+    </section>
+
+    <section class="api-mgmt-card" id="errors">
+      <h2>4. Error handling</h2>
+      <p>Bentuk umum: <code>{ "detail": "pesan string" }</code></p>
+      <div class="api-mgmt-table-wrap">
+        <table class="api-mgmt-table">
+          <thead>
+            <tr><th>Status</th><th>Kapan</th><th>Aksi UI</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>401</code></td>
+              <td>Password salah; token invalid/expired; refresh dicabut</td>
+              <td>Login: tampilkan detail. API: refresh sekali; gagal → Login</td>
+            </tr>
+            <tr>
+              <td><code>403</code></td>
+              <td>Mobile API nonaktif; akun nonaktif</td>
+              <td>Tampilkan detail (jangan loop refresh)</td>
+            </tr>
+            <tr>
+              <td><code>422</code></td>
+              <td>Validasi body</td>
+              <td>Pesan field error</td>
+            </tr>
+            <tr>
+              <td><code>423</code></td>
+              <td>Akun terkunci (banyak gagal)</td>
+              <td>Tampilkan detail (ada sisa menit)</td>
+            </tr>
+            <tr>
+              <td><code>5xx</code> / network</td>
+              <td>Server/offline</td>
+              <td>“Tidak dapat terhubung”, retry</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">Contoh detail: <code>Email atau password salah</code>, <code>Mobile API dinonaktifkan oleh administrator</code>, <code>Refresh token sudah dicabut</code>, <code>Token kedaluwarsa</code>.</p>
+    </section>
+
+    <section class="api-mgmt-card" id="token-rules">
+      <h2>5. Aturan token</h2>
+      <ol class="api-docs-list">
+        <li>Header: <code>Authorization: Bearer &lt;access_token&gt;</code></li>
+        <li>Jangan taruh JWT di query string, log, atau crash report</li>
+        <li>Simpan token di <code>flutter_secure_storage</code> (bukan SharedPreferences plain)</li>
+        <li>TTL access default ~30 menit; refresh ~30 hari (bisa diubah admin)</li>
+        <li>Interceptor: <code>401</code> → <code>/refresh</code> sekali (mutex) → retry; gagal → logout lokal</li>
+        <li>Opsional: refresh proaktif 60 detik sebelum kedaluwarsa</li>
+      </ol>
+    </section>
+
+    <section class="api-mgmt-card" id="flutter-arch">
+      <h2>6. Arsitektur Flutter (fase 1)</h2>
+      <h3>Package saran</h3>
+      <ul class="api-docs-list">
+        <li><code>dio</code> (+ interceptor) atau <code>http</code></li>
+        <li><code>flutter_secure_storage</code></li>
+        <li><code>flutter_riverpod</code> atau <code>bloc</code> (pilih satu)</li>
+        <li><code>go_router</code> (auth gate)</li>
+      </ul>
+      <h3>Layar minimal</h3>
+      <ol class="api-docs-list">
+        <li><strong>Splash</strong> — baca storage; refresh/me → Home atau Login</li>
+        <li><strong>Login</strong> — email, password, error, loading</li>
+        <li><strong>Home placeholder</strong> — nama/email/role + Logout + teks “modul bisnis belum aktif”</li>
+      </ol>
+      <h3>Model referensi</h3>
+      <pre class="api-sim-pre">{% raw %}class AuthTokens {
+  final String accessToken;
+  final String refreshToken;
+  final String tokenType; // Bearer
+  final int expiresIn;
+  final DateTime obtainedAt;
+}
+
+class AuthUser {
+  final int id;
+  final String name;
+  final String email;
+  final String role;
+  final String? avatarUrl;
+  final bool mustChangePassword;
+  final bool mfaEnabled;
+}{% endraw %}</pre>
+    </section>
+
+    <section class="api-mgmt-card" id="acceptance">
+      <h2>7. Acceptance criteria</h2>
+      <ul class="api-docs-checklist">
+        <li>User PMS aktif bisa login dari Flutter</li>
+        <li>Kill app → buka lagi tetap login (via refresh/me)</li>
+        <li>Access kedaluwarsa → refresh otomatis tanpa isi password</li>
+        <li>Refresh dicabut admin / logout → kembali Login</li>
+        <li><code>/me</code> menampilkan nama, email, role</li>
+        <li>Error 401/403/423 menampilkan <code>detail</code> server</li>
+        <li>Belum ada modul tickets/projects di navigasi</li>
+        <li><code>BASE_URL</code> diganti per flavor tanpa ubah logic auth</li>
+      </ul>
+    </section>
+
+    <section class="api-mgmt-card" id="cursor-prompt">
+      <h2>8. Prompt siap tempel ke Cursor</h2>
+      <p class="muted">Tombol “Salin prompt Cursor” di atas menyalin teks ini.</p>
+      <pre class="api-sim-pre" id="cursor-prompt-text">{% raw %}Buat aplikasi Flutter (Android) untuk Bank Sumut PMS — FASE 1 AUTH ONLY.
+
+Backend base URL dikonfigurasi via dart-define (default lokal emulator http://10.0.2.2:8891).
+
+Implementasikan autentikasi JWT terhadap endpoint:
+- POST /api/mobile/auth/login  body: {email, password, device_label}
+- POST /api/mobile/auth/refresh body: {refresh_token, device_label}
+- POST /api/mobile/auth/logout body: {refresh_token} atau {revoke_all:true} + Bearer
+- GET  /api/mobile/auth/me     header: Authorization: Bearer <access_token>
+
+Response login/refresh:
+{ok, token_type, access_token, refresh_token, expires_in, user:{id,name,email,role,avatar_url,must_change_password,mfa_enabled}}
+
+Aturan:
+- Tanpa captcha, tanpa MFA.
+- Simpan token di flutter_secure_storage.
+- Dio/http interceptor: on 401 → refresh sekali (mutex) → retry; refresh gagal → logout.
+- Setelah refresh sukses, WAJIB simpan refresh_token baru (rotasi).
+- Layar: Splash, Login, Home placeholder (profil + logout).
+- Jangan buat modul tickets/projects dulu.
+- Handle error detail string dari FastAPI (401/403/422/423).
+- Bahasa UI Indonesia.{% endraw %}</pre>
+      <p class="muted api-docs-note">
+        File spek penuh juga ada di repo: <code>docs/FLUTTER_AUTH_SPEC.md</code>
+      </p>
+    </section>
+  </div>
+
+{% endblock %}
+
+{% block scripts %}
+  <script src="/static/js/api-docs.js?v=1" defer></script>
+{% endblock %}

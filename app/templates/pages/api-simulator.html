@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}Simulator API · {{ app_name }}{% endblock %}
+
+{% block head_extra %}
+  <link rel="stylesheet" href="/static/css/api-management.css?v=4" />
+{% endblock %}
+
+{% block content %}
+  <div class="api-mgmt-page" id="api-sim-page">
+    <section class="api-mgmt-hero">
+      <div>
+        <h1>Simulator API</h1>
+        <p>Uji login &amp; request seperti aplikasi Android (JWT Bearer), tanpa APK.</p>
+      </div>
+      <div class="api-mgmt-hero-meta">
+        <span class="api-mgmt-pill" id="sim-token-pill">Belum login JWT</span>
+        <a class="muted" href="/api-management/docs">Lihat dokumentasi →</a>
+      </div>
+    </section>
+
+    <section class="api-mgmt-card api-sim-card" id="api-simulator">
+      <div class="api-sim-grid">
+        <form class="api-sim-panel" id="sim-login-form" novalidate>
+          <h3>1. Login mobile</h3>
+          <label class="field">
+            <span>Email</span>
+            <input id="sim-email" type="email" autocomplete="username" required placeholder="user@banksumut.co.id" />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input id="sim-password" type="password" autocomplete="current-password" required placeholder="••••••••" />
+          </label>
+          <label class="field">
+            <span>Device label</span>
+            <input id="sim-device" type="text" maxlength="160" value="API Simulator" />
+          </label>
+          <div class="api-sim-actions">
+            <button type="submit" class="btn btn-primary" id="btn-sim-login">Login → JWT</button>
+            <button type="button" class="btn btn-ghost" id="btn-sim-logout" disabled>Logout JWT</button>
+          </div>
+        </form>
+
+        <div class="api-sim-panel">
+          <h3>2. Token tersimpan</h3>
+          <label class="field">
+            <span>Access token</span>
+            <textarea id="sim-access" rows="3" readonly placeholder="Belum ada"></textarea>
+          </label>
+          <label class="field">
+            <span>Refresh token</span>
+            <textarea id="sim-refresh" rows="3" readonly placeholder="Belum ada"></textarea>
+          </label>
+          <p class="muted" id="sim-expires">expires_in: —</p>
+          <div class="api-sim-actions">
+            <button type="button" class="btn btn-ghost" id="btn-sim-me" disabled>GET /me</button>
+            <button type="button" class="btn btn-ghost" id="btn-sim-refresh-token" disabled>Refresh token</button>
+            <button type="button" class="btn btn-ghost" id="btn-sim-tickets" disabled>GET /tickets</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="api-sim-request">
+        <h3>3. Request bebas</h3>
+        <div class="api-sim-request-row">
+          <select id="sim-method" aria-label="Method">
+            <option>GET</option>
+            <option>POST</option>
+            <option>PUT</option>
+            <option>PATCH</option>
+            <option>DELETE</option>
+          </select>
+          <input id="sim-path" type="text" value="/api/mobile/auth/me" placeholder="/api/..." />
+          <button type="button" class="btn btn-primary" id="btn-sim-send">Kirim</button>
+        </div>
+        <label class="field">
+          <span>Body JSON (untuk POST/PUT/PATCH)</span>
+          <textarea id="sim-body" rows="4" placeholder='{ "key": "value" }'></textarea>
+        </label>
+      </div>
+
+      <div class="api-sim-response">
+        <div class="api-mgmt-card-head">
+          <h3>Response</h3>
+          <span class="muted" id="sim-response-meta">—</span>
+        </div>
+        <pre id="sim-response" class="api-sim-pre">Belum ada request.</pre>
+      </div>
+    </section>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="/static/js/api-simulator.js?v=1" defer></script>
+{% endblock %}

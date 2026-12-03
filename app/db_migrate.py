@@ -188,6 +188,16 @@ def ensure_schema() -> None:
     UPDATE security_settings
       SET device_detection_enabled = TRUE
       WHERE device_detection_enabled IS NULL;
+    ALTER TABLE security_settings
+      ADD COLUMN IF NOT EXISTS mobile_api_enabled BOOLEAN DEFAULT TRUE;
+    ALTER TABLE security_settings
+      ADD COLUMN IF NOT EXISTS jwt_access_ttl_minutes INTEGER DEFAULT 30;
+    ALTER TABLE security_settings
+      ADD COLUMN IF NOT EXISTS jwt_refresh_ttl_days INTEGER DEFAULT 30;
+    UPDATE security_settings
+      SET mobile_api_enabled = COALESCE(mobile_api_enabled, TRUE),
+          jwt_access_ttl_minutes = COALESCE(jwt_access_ttl_minutes, 30),
+          jwt_refresh_ttl_days = COALESCE(jwt_refresh_ttl_days, 30);
     """
     project_documents_sql = """
     CREATE TABLE IF NOT EXISTS project_documents (
@@ -648,6 +658,23 @@ def ensure_schema() -> None:
     );
     CREATE INDEX IF NOT EXISTS ix_contract_ew_viewers_division_id ON contract_ew_viewers(division_id);
     CREATE INDEX IF NOT EXISTS ix_contract_ew_viewers_user_id ON contract_ew_viewers(user_id);
+
+    CREATE TABLE IF NOT EXISTS mobile_refresh_tokens (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      jti VARCHAR(64) NOT NULL UNIQUE,
+      token_hash VARCHAR(64) NOT NULL UNIQUE,
+      device_label VARCHAR(160) DEFAULT 'Android',
+      user_agent VARCHAR(500) DEFAULT '',
+      expires_at TIMESTAMPTZ NOT NULL,
+      revoked_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS ix_mobile_refresh_tokens_user_id ON mobile_refresh_tokens(user_id);
+    CREATE INDEX IF NOT EXISTS ix_mobile_refresh_tokens_jti ON mobile_refresh_tokens(jti);
+    CREATE INDEX IF NOT EXISTS ix_mobile_refresh_tokens_token_hash ON mobile_refresh_tokens(token_hash);
+    CREATE INDEX IF NOT EXISTS ix_mobile_refresh_tokens_expires_at ON mobile_refresh_tokens(expires_at);
+    CREATE INDEX IF NOT EXISTS ix_mobile_refresh_tokens_revoked_at ON mobile_refresh_tokens(revoked_at);
                 """
             )
         )

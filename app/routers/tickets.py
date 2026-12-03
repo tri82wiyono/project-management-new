@@ -38,6 +38,7 @@ from app.schemas.schemas import (
     UserOut,
 )
 from app.services.auth import require_permission
+from app.services import app_notifications as notif_svc
 from app.services import org_scope
 from app.services import ticket_attachments as attach_svc
 
@@ -262,7 +263,9 @@ def _validate_project(db: Session, project_id: int, user: User | None = None) ->
     return project
 
 
-def _set_pics(db: Session, ticket: Ticket, pic_ids: list[int]) -> None:
+def _set_pics(db: Session, ticket: Ticket, pic_ids: list[int]) -> set[int]:
+    """Replace PIC links; return newly added user ids (for notifications)."""
+    previous = {int(link.user_id) for link in (ticket.pics or []) if link.user_id}
     unique_ids = sorted({int(uid) for uid in pic_ids if uid})
     if unique_ids:
         found = set(
@@ -275,6 +278,7 @@ def _set_pics(db: Session, ticket: Ticket, pic_ids: list[int]) -> None:
     db.flush()
     for uid in unique_ids:
         ticket.pics.append(TicketPic(user_id=uid))
+    return set(unique_ids) - previous
 
 
 @router.get("/stats", response_model=TicketStats)
@@ -431,7 +435,7 @@ def create_ticket(
     db: Session = Depends(get_db),
     user: User = Depends(require_permission("tickets.manage")),
 ) -> TicketOut:
-    _validate_project(db, payload.project_id, user=user)
+    project = _validate_project(db, payload.project_id, user=user)
     ticket = Ticket(
         record_type=payload.record_type,
         project_id=payload.project_id,
@@ -447,7 +451,7 @@ def create_ticket(
     db.add(ticket)
     db.flush()
     ticket.ticket_number = _build_ticket_number(ticket.id, ticket.created_at)
-    _set_pics(db, ticket, payload.pic_ids or [])
+    new_assignees = _set_pics(db, ticket, payload.pic_ids or [])
     _add_ticket_event(
         db,
         ticket=ticket,
@@ -456,6 +460,16 @@ def create_ticket(
         note="Tiket dibuat",
         to_status=TicketStatus.open,
     )
+    if new_assignees:
+        notif_svc.notify_ticket_assigned(
+            db,
+            project=project,
+            ticket_id=ticket.id,
+            ticket_number=ticket.ticket_number or "",
+            ticket_title=ticket.title,
+            assignee_ids=new_assignees,
+            actor=user,
+        )
     db.commit()
     return _to_out(_load_ticket(db, ticket.id))
 
@@ -633,7 +647,18 @@ def update_ticket(
                 to_status=target,
             )
     if pic_ids is not None:
-        _set_pics(db, ticket, pic_ids)
+        new_assignees = _set_pics(db, ticket, pic_ids)
+        if new_assignees:
+            notif_svc.notify_ticket_assigned(
+                db,
+                project=ticket.project,
+                ticket_id=ticket.id,
+                ticket_number=ticket.ticket_number
+                or _build_ticket_number(ticket.id, ticket.created_at),
+                ticket_title=ticket.title,
+                assignee_ids=new_assignees,
+                actor=user,
+            )
 
     db.commit()
     return _to_out(_load_ticket(db, ticket.id))
