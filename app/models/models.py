@@ -646,6 +646,38 @@ class Ticket(Base):
         cascade="all, delete-orphan",
         order_by="TicketAttachment.created_at",
     )
+    events: Mapped[list["TicketEvent"]] = relationship(
+        back_populates="ticket",
+        cascade="all, delete-orphan",
+        order_by="TicketEvent.created_at",
+    )
+
+
+class TicketEvent(Base):
+    """Append-only resolution / status history for a ticket."""
+
+    __tablename__ = "ticket_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    event_type: Mapped[str] = mapped_column(String(40), default="status_change", index=True)
+    # created | status_change | note
+    from_status: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    to_status: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    note: Mapped[str] = mapped_column(Text, default="")
+    actor_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+    ticket: Mapped[Ticket] = relationship(back_populates="events")
+    actor: Mapped[User | None] = relationship()
+    attachments: Mapped[list["TicketAttachment"]] = relationship(
+        back_populates="event",
+        order_by="TicketAttachment.created_at",
+    )
 
 
 class TicketPic(Base):
@@ -665,6 +697,11 @@ class TicketAttachment(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    event_id: Mapped[int | None] = mapped_column(
+        ForeignKey("ticket_events.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     original_name: Mapped[str] = mapped_column(String(255), nullable=False)
     stored_name: Mapped[str] = mapped_column(String(255), nullable=False)
     content_type: Mapped[str] = mapped_column(String(120), default="application/octet-stream")
@@ -673,6 +710,7 @@ class TicketAttachment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     ticket: Mapped[Ticket] = relationship(back_populates="attachments")
+    event: Mapped[TicketEvent | None] = relationship(back_populates="attachments")
     uploaded_by: Mapped[User | None] = relationship()
 
 

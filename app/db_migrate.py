@@ -272,6 +272,31 @@ def ensure_schema() -> None:
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS ix_ticket_attachments_ticket_id ON ticket_attachments(ticket_id);
+
+    CREATE TABLE IF NOT EXISTS ticket_events (
+      id SERIAL PRIMARY KEY,
+      ticket_id INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+      event_type VARCHAR(40) NOT NULL DEFAULT 'status_change',
+      from_status VARCHAR(40),
+      to_status VARCHAR(40),
+      note TEXT DEFAULT '',
+      actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS ix_ticket_events_ticket_id ON ticket_events(ticket_id);
+    CREATE INDEX IF NOT EXISTS ix_ticket_events_created_at ON ticket_events(created_at);
+    CREATE INDEX IF NOT EXISTS ix_ticket_events_event_type ON ticket_events(event_type);
+    CREATE INDEX IF NOT EXISTS ix_ticket_events_actor_user_id ON ticket_events(actor_user_id);
+
+    -- Backfill created events for existing tickets that have no history yet.
+    INSERT INTO ticket_events (ticket_id, event_type, from_status, to_status, note, actor_user_id, created_at)
+    SELECT t.id, 'created', NULL, t.status::text, 'Tiket dibuat', t.created_by_id, COALESCE(t.created_at, NOW())
+    FROM tickets t
+    WHERE NOT EXISTS (SELECT 1 FROM ticket_events e WHERE e.ticket_id = t.id);
+
+    ALTER TABLE ticket_attachments
+      ADD COLUMN IF NOT EXISTS event_id INTEGER REFERENCES ticket_events(id) ON DELETE SET NULL;
+    CREATE INDEX IF NOT EXISTS ix_ticket_attachments_event_id ON ticket_attachments(event_id);
     """
     organization_sql = """
     CREATE TABLE IF NOT EXISTS divisions (

@@ -417,11 +417,13 @@ class TicketAttachmentOut(BaseModel):
 
     id: int
     ticket_id: int
+    event_id: int | None = None
     original_name: str
     content_type: str
     size_bytes: int
     created_at: datetime
     download_url: str | None = None
+    is_image: bool = False
 
 
 class TicketBase(BaseModel):
@@ -450,8 +452,39 @@ class TicketUpdate(BaseModel):
     priority: TicketPriority | None = None
     environment: TicketEnvironment | None = None
     follow_up_target: date | None = None
+    # Status changes should go through /process; kept optional for backward compat.
     status: TicketStatus | None = None
     pic_ids: list[int] | None = None
+
+
+class TicketProcessAction(BaseModel):
+    to_status: TicketStatus
+    label: str
+    tone: str = "primary"
+
+
+class TicketProcessRequest(BaseModel):
+    to_status: TicketStatus
+    note: str = Field(default="", max_length=2000)
+
+
+class TicketNoteRequest(BaseModel):
+    note: str = Field(min_length=1, max_length=2000)
+
+
+class TicketEventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    ticket_id: int
+    event_type: str
+    from_status: str | None = None
+    to_status: str | None = None
+    note: str = ""
+    actor_user_id: int | None = None
+    actor_name: str | None = None
+    created_at: datetime
+    attachments: list[TicketAttachmentOut] = []
 
 
 class TicketOut(BaseModel):
@@ -472,6 +505,7 @@ class TicketOut(BaseModel):
     pic_ids: list[int] = []
     pics: list[UserOut] = []
     attachments: list[TicketAttachmentOut] = []
+    next_actions: list[TicketProcessAction] = []
     created_by_id: int | None = None
     created_by_name: str | None = None
     created_at: datetime
@@ -496,6 +530,13 @@ class TicketStats(BaseModel):
 class TicketModulesResponse(BaseModel):
     project_id: int | None = None
     modules: list[str]
+
+
+class TicketHistoryResponse(BaseModel):
+    ticket_id: int
+    status: TicketStatus
+    next_actions: list[TicketProcessAction] = []
+    events: list[TicketEventOut] = []
 
 
 class DiscussionAuthorOut(BaseModel):

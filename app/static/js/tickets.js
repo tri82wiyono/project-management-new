@@ -117,8 +117,6 @@ const els = {
   description: document.getElementById("field-description"),
   priority: document.getElementById("field-priority"),
   environment: document.getElementById("field-environment"),
-  followUp: document.getElementById("field-follow-up"),
-  status: document.getElementById("field-status"),
   picWrap: document.getElementById("pic-input-wrap"),
   picDropdown: document.getElementById("pic-dropdown"),
   picSearch: document.getElementById("pic-search"),
@@ -563,13 +561,9 @@ function typeIcon(recordType) {
   return `<span class="tkm-type-ico is-enhance" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>`;
 }
 
-function personCell(name, role = "", avatarUrl = "") {
+function personCell(name, role = "") {
   if (!name) return `<span class="tk-muted">—</span>`;
-  const avatar = safeUrl(avatarUrl);
-  const img = hasPhoto(avatar)
-    ? `<img class="tkm-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(name)}" />`
-    : `<span class="tkm-avatar tkm-avatar-fallback">${escapeHtml(nameInitials(name))}</span>`;
-  return `<div class="tkm-person">${img}<div><strong>${escapeHtml(name)}</strong>${
+  return `<div class="tkm-person"><div><strong>${escapeHtml(name)}</strong>${
     role ? `<span>${escapeHtml(role)}</span>` : ""
   }</div></div>`;
 }
@@ -579,7 +573,7 @@ function assigneeCell(item) {
   if (!pics.length) return `<span class="tk-muted">—</span>`;
   const first = pics[0];
   const extra = pics.length > 1 ? ` +${pics.length - 1}` : "";
-  return personCell(`${first.name}${extra}`, first.role || "PIC", first.avatar_url);
+  return personCell(`${first.name}${extra}`, first.role || "PIC");
 }
 
 function slaCell(value) {
@@ -673,12 +667,10 @@ function openModal(edit = null) {
   if (els.description) els.description.value = edit?.description || "";
   if (els.priority) els.priority.value = edit?.priority || "medium";
   if (els.environment) els.environment.value = edit?.environment || "development";
-  if (els.followUp) els.followUp.value = edit?.follow_up_target || "";
-  if (els.status) els.status.value = edit?.status || "open";
   if (els.modalTitle) els.modalTitle.textContent = edit ? "Edit Tiket" : "Tambah Tiket";
   if (els.modalSubtitle) {
     els.modalSubtitle.textContent = edit
-      ? "Perbarui detail pencatatan."
+      ? "Perbarui detail pencatatan tiket."
       : "Isi detail pencatatan untuk project yang dipilih.";
   }
   showError("");
@@ -742,14 +734,14 @@ function renderRows(items) {
       return `
       <tr data-id="${item.id}">
         <td class="ticket-title-cell">
-          <button type="button" class="tkm-ticket-main" data-edit="${item.id}">
+          <a class="tkm-ticket-main" href="/tickets/${item.id}" title="Buka proses &amp; history">
             ${typeIcon(item.record_type)}
             <span>
               <em>${escapeHtml(item.ticket_number || "—")}</em>
               <strong>${escapeHtml(item.title)}</strong>
               ${desc ? `<small>${escapeHtml(desc)}</small>` : ""}
             </span>
-          </button>
+          </a>
         </td>
         <td class="tk-clip" title="${escapeHtml(item.project_name || "")}">${escapeHtml(item.project_name || "—")}</td>
         <td>${categoryPill(item.record_type)}</td>
@@ -760,10 +752,10 @@ function renderRows(items) {
         <td>${slaCell(item.follow_up_target)}</td>
         <td class="col-actions">
           <div class="tkm-row-actions">
-            <button type="button" class="tkm-icon-btn" data-edit="${item.id}" title="Lihat / Edit" aria-label="Edit">
+            <a class="tkm-icon-btn" href="/tickets/${item.id}" title="Proses &amp; history" aria-label="Detail">
               <svg viewBox="0 0 24 24" fill="none"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.5" stroke="currentColor" stroke-width="1.7"/></svg>
-            </button>
-            <button type="button" class="tkm-icon-btn" data-edit="${item.id}" title="Edit" aria-label="Edit">
+            </a>
+            <button type="button" class="tkm-icon-btn" data-edit="${item.id}" title="Edit data" aria-label="Edit">
               <svg viewBox="0 0 24 24" fill="none"><path d="M4 20h4.2L19 9.2 14.8 5 4 15.8V20z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M13.2 6.6l4.2 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
             </button>
             <button type="button" class="tkm-icon-btn is-danger" data-delete="${item.id}" title="Hapus" aria-label="Hapus">
@@ -902,12 +894,8 @@ async function saveTicket(event) {
     description: els.description.value.trim() || null,
     priority: els.priority.value,
     environment: els.environment.value,
-    follow_up_target: els.followUp.value || null,
     pic_ids: state.selectedPicIds,
   };
-  if (state.editingId) {
-    payload.status = els.status.value;
-  }
 
   try {
     let ticket;
@@ -935,18 +923,48 @@ async function editTicket(id) {
     const ticket = await api(`/api/tickets/${id}`);
     openModal(ticket);
   } catch (err) {
-    alert(err.message || "Gagal memuat ticket");
+    if (window.pmNotice) {
+      await window.pmNotice({
+        title: "Gagal memuat",
+        message: err.message || "Gagal memuat ticket",
+        tone: "danger",
+        icon: "!",
+        okText: "Mengerti",
+      });
+    } else {
+      alert(err.message || "Gagal memuat ticket");
+    }
   }
 }
 
 async function deleteTicket(id) {
-  if (!confirm("Hapus ticket ini?")) return;
+  const ok = window.pmConfirm
+    ? await window.pmConfirm({
+        title: "Hapus ticket?",
+        message: "Ticket akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.",
+        tone: "danger",
+        icon: "!",
+        okText: "Hapus",
+        cancelText: "Batal",
+      })
+    : window.confirm("Hapus ticket ini?");
+  if (!ok) return;
   try {
     await api(`/api/tickets/${id}`, { method: "DELETE" });
     closeActionMenus();
     await refreshAll();
   } catch (err) {
-    alert(err.message || "Gagal menghapus ticket");
+    if (window.pmNotice) {
+      await window.pmNotice({
+        title: "Gagal menghapus",
+        message: err.message || "Gagal menghapus ticket",
+        tone: "danger",
+        icon: "!",
+        okText: "Mengerti",
+      });
+    } else {
+      alert(err.message || "Gagal menghapus ticket");
+    }
   }
 }
 
@@ -1247,6 +1265,20 @@ function bindEvents() {
   });
 }
 
+async function openEditFromQuery() {
+  const params = new URLSearchParams(window.location.search);
+  const editId = Number(params.get("edit") || 0);
+  if (!editId) return;
+  try {
+    await editTicket(editId);
+    params.delete("edit");
+    const next = `${window.location.pathname}${params.toString() ? `?${params}` : ""}${window.location.hash || ""}`;
+    window.history.replaceState({}, "", next);
+  } catch (err) {
+    console.error(err);
+  }
+}
+
 async function init() {
   bindEvents();
   try {
@@ -1258,6 +1290,7 @@ async function init() {
     state.users = users || [];
     setFilterProject(state.projectId || "", { syncSearch: true });
     await refreshAll();
+    await openEditFromQuery();
   } catch (err) {
     els.list.innerHTML = `<tr><td colspan="9" class="tickets-empty">${escapeHtml(
       err.message || "Gagal memuat data"

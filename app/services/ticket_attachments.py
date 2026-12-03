@@ -30,8 +30,10 @@ ALLOWED_EXTENSIONS = {
     ".zip",
 }
 
-MAX_ATTACHMENTS = 5
+MAX_ATTACHMENTS = 30
+MAX_FILES_PER_UPLOAD = 5
 _SAFE_NAME = re.compile(r"[^A-Za-z0-9._\-\s()]+")
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif"}
 
 
 def uploads_root() -> Path:
@@ -56,14 +58,19 @@ def _extension(name: str) -> str:
 
 
 def attachment_to_out(row: TicketAttachment) -> TicketAttachmentOut:
+    ext = _extension(row.original_name or "")
+    content_type = (row.content_type or "application/octet-stream").lower()
+    is_image = ext in IMAGE_EXTENSIONS or content_type.startswith("image/")
     return TicketAttachmentOut(
         id=row.id,
         ticket_id=row.ticket_id,
+        event_id=row.event_id,
         original_name=row.original_name,
         content_type=row.content_type or "application/octet-stream",
         size_bytes=int(row.size_bytes or 0),
         created_at=row.created_at,
         download_url=f"/api/tickets/{row.ticket_id}/attachments/{row.id}/download",
+        is_image=is_image,
     )
 
 
@@ -93,13 +100,23 @@ async def save_uploads(
     ticket_id: int,
     files: list[UploadFile],
     user: User | None,
+    event_id: int | None = None,
+    commit: bool = True,
+    require_files: bool = True,
 ) -> list[TicketAttachmentOut]:
     settings = get_settings()
     max_bytes = int(settings.max_upload_bytes)
 
     incoming = [f for f in (files or []) if f and f.filename]
     if not incoming:
-        raise HTTPException(status_code=400, detail="Tidak ada file yang diunggah")
+        if require_files:
+            raise HTTPException(status_code=400, detail="Tidak ada file yang diunggah")
+        return []
+    if len(incoming) > MAX_FILES_PER_UPLOAD:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Maksimal {MAX_FILES_PER_UPLOAD} file per unggahan",
+        )
 
     _ensure_capacity(db, ticket_id, len(incoming))
 
@@ -136,6 +153,7 @@ async def save_uploads(
 
         row = TicketAttachment(
             ticket_id=ticket_id,
+            event_id=event_id,
             original_name=original,
             stored_name=stored,
             content_type=content_type[:120],
@@ -145,9 +163,12 @@ async def save_uploads(
         db.add(row)
         saved.append(row)
 
-    db.commit()
-    for row in saved:
-        db.refresh(row)
+    if commit:
+        db.commit()
+        for row in saved:
+            db.refresh(row)
+    else:
+        db.flush()
     return [attachment_to_out(row) for row in saved]
 
 

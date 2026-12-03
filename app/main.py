@@ -223,11 +223,16 @@ class StaticCacheMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         path = request.url.path
         if path.startswith("/static/"):
-            # Query-string cache busting is used across templates (js/css?v=N).
-            response.headers.setdefault(
-                "Cache-Control",
-                "public, max-age=604800, immutable",
-            )
+            # Dev: avoid immutable week-long cache so local CSS/JS edits show up.
+            # Prod: query-string cache busting (?v=N) across templates.
+            env = (settings.app_env or "").strip().lower()
+            if env in {"development", "dev", "local"}:
+                response.headers["Cache-Control"] = "no-store"
+            else:
+                response.headers.setdefault(
+                    "Cache-Control",
+                    "public, max-age=604800, immutable",
+                )
         elif path.startswith("/api/"):
             response.headers.setdefault("Cache-Control", "no-store")
         return response
@@ -472,6 +477,27 @@ def tickets_page(request: Request, db: Session = Depends(get_db)) -> HTMLRespons
         extra={"search_placeholder": "Cari tiket..."},
     )
     return templates.TemplateResponse(request, "pages/tickets.html", context)
+
+
+@app.get("/tickets/{ticket_id}", response_class=HTMLResponse)
+def ticket_detail_page(
+    ticket_id: int, request: Request, db: Session = Depends(get_db)
+) -> HTMLResponse:
+    denied = _require_page_permission(request, db, "tickets.view")
+    if denied:
+        return denied
+    context = _page_context(
+        request,
+        db,
+        active_page="tickets",
+        page_title="Detail Tiket",
+        page_subtitle="Proses penyelesaian dan history tiket.",
+        extra={
+            "search_placeholder": "Cari tiket...",
+            "ticket_id": ticket_id,
+        },
+    )
+    return templates.TemplateResponse(request, "pages/ticket-detail.html", context)
 
 
 @app.get("/projects/{project_id}/edit", response_class=HTMLResponse)

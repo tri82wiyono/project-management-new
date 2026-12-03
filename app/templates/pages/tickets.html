@@ -4,7 +4,7 @@
 
 {% block head_extra %}
   <link rel="stylesheet" href="/static/css/projects.css?v=37" />
-  <link rel="stylesheet" href="/static/css/tickets.css?v=17" />
+  <link rel="stylesheet" href="/static/css/tickets.css?v=19" />
   <style>
     .tickets-page { width: min(1200px, 100%); display: grid; gap: 14px; }
     .tkm-filter-combo {
@@ -334,22 +334,6 @@
           <small class="field-hint">Bisa pilih lebih dari satu orang.</small>
         </div>
 
-        <div class="field-row">
-          <label class="field">
-            <span>Target Tindak Lanjut</span>
-            <input id="field-follow-up" name="follow_up_target" type="date" />
-          </label>
-          <label class="field">
-            <span>Status</span>
-            <select id="field-status" name="status">
-              <option value="open">Open</option>
-              <option value="in_progress">In Progress</option>
-              <option value="done">Resolved</option>
-              <option value="closed">Closed</option>
-            </select>
-          </label>
-        </div>
-
         <div class="field">
           <span>Lampiran</span>
           <div class="doc-dropzone" id="attach-dropzone" tabindex="0" role="button" aria-label="Upload lampiran">
@@ -381,5 +365,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/tickets.js?v=13" defer></script>
+  <script src="/static/js/tickets.js?v=18" defer></script>
 {% endblock %}

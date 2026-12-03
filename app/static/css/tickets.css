@@ -867,8 +867,14 @@
   text-align: left;
   font: inherit;
   color: inherit;
+  text-decoration: none;
   cursor: pointer;
   max-width: 280px;
+}
+
+a.tkm-ticket-main:hover strong {
+  color: #1f5fd6;
+  text-decoration: underline;
 }
 .tkm-ticket-main em {
   display: block;
@@ -1017,6 +1023,8 @@
   display: grid;
   place-items: center;
   cursor: pointer;
+  text-decoration: none;
+  box-sizing: border-box;
 }
 .tkm-icon-btn svg { width: 14px; height: 14px; }
 .tkm-icon-btn:hover { background: #e8f0ff; color: #1f5fd6; }
@@ -1153,4 +1161,177 @@ button.tk-btn-create,
   padding: 10px 12px;
   color: #98a2b3;
   font-size: 0.72rem;
+}
+
+#ticket-modal .tk-process-panel {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e4ebf5;
+  border-radius: 12px;
+  background:
+    radial-gradient(320px 120px at 0% 0%, rgba(31, 95, 214, 0.08), transparent 70%),
+    #f8fbff;
+}
+
+#ticket-modal .tk-process-panel[hidden] {
+  display: none !important;
+}
+
+#ticket-modal .tk-process-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#ticket-modal .tk-process-head h4 {
+  margin: 0 0 2px;
+  font-size: 0.86rem;
+  font-weight: 750;
+  color: #12233f;
+}
+
+#ticket-modal .tk-process-head p {
+  margin: 0;
+  color: #8a94a7;
+  font-size: 0.68rem;
+  line-height: 1.4;
+}
+
+#ticket-modal .tk-process-status {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid #d7e3f7;
+  background: #fff;
+  color: #1f5fd6;
+  font-size: 0.68rem;
+  font-weight: 750;
+}
+
+#ticket-modal .tk-process-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#ticket-modal .tk-process-btn {
+  min-height: 34px !important;
+  height: 34px !important;
+  padding: 0 14px !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+}
+
+#ticket-modal .tk-process-btn-success {
+  background: #059669 !important;
+  border-color: #059669 !important;
+  color: #fff !important;
+}
+
+#ticket-modal .tk-process-btn-danger {
+  background: #dc2626 !important;
+  border-color: #dc2626 !important;
+  color: #fff !important;
+}
+
+#ticket-modal .tk-process-done {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.72rem;
+}
+
+#ticket-modal .tk-process-note-btn {
+  justify-self: start;
+  min-height: 32px !important;
+  height: 32px !important;
+  font-size: 0.7rem !important;
+}
+
+#ticket-modal .tk-history h5 {
+  margin: 0 0 8px;
+  font-size: 0.74rem;
+  font-weight: 750;
+  color: #12233f;
+}
+
+#ticket-modal .tk-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+  max-height: 220px;
+  overflow: auto;
+}
+
+#ticket-modal .tk-history-item {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0;
+  position: relative;
+}
+
+#ticket-modal .tk-history-item:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 20px;
+  bottom: -2px;
+  width: 2px;
+  background: #dbe7f7;
+}
+
+#ticket-modal .tk-history-dot {
+  width: 10px;
+  height: 10px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: #1f5fd6;
+  box-shadow: 0 0 0 3px rgba(31, 95, 214, 0.12);
+}
+
+#ticket-modal .tk-history-item[data-type="created"] .tk-history-dot {
+  background: #64748b;
+  box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.14);
+}
+
+#ticket-modal .tk-history-item[data-type="note"] .tk-history-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16);
+}
+
+#ticket-modal .tk-history-item[data-type="status_change"] .tk-history-dot {
+  background: #059669;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.14);
+}
+
+#ticket-modal .tk-history-body {
+  min-width: 0;
+}
+
+#ticket-modal .tk-history-body strong {
+  display: block;
+  font-size: 0.74rem;
+  color: #12233f;
+}
+
+#ticket-modal .tk-history-meta {
+  display: block;
+  margin-top: 2px;
+  color: #8a94a7;
+  font-size: 0.64rem;
+}
+
+#ticket-modal .tk-history-body p {
+  margin: 6px 0 0;
+  color: #334155;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
 }

@@ -4,10 +4,10 @@ import math
 from datetime import datetime, timezone
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy.sql import ColumnElement
 
 from app.database import get_db
@@ -17,6 +17,7 @@ from app.models.models import (
     TeamMember,
     Ticket,
     TicketAttachment,
+    TicketEvent,
     TicketPic,
     TicketPriority,
     TicketRecordType,
@@ -26,9 +27,12 @@ from app.models.models import (
 from app.schemas.schemas import (
     TicketAttachmentOut,
     TicketCreate,
+    TicketEventOut,
+    TicketHistoryResponse,
     TicketListResponse,
     TicketModulesResponse,
     TicketOut,
+    TicketProcessAction,
     TicketStats,
     TicketUpdate,
     UserOut,
@@ -58,6 +62,75 @@ def _build_ticket_number(ticket_id: int, created_at: datetime | None = None) -> 
     return f"TKT-{when.year}-{ticket_id:05d}"
 
 
+STATUS_FLOW: dict[TicketStatus, list[TicketStatus]] = {
+    TicketStatus.open: [TicketStatus.in_progress],
+    TicketStatus.in_progress: [TicketStatus.done],
+    TicketStatus.done: [TicketStatus.closed],
+    TicketStatus.closed: [],
+}
+
+PROCESS_LABELS: dict[TicketStatus, tuple[str, str]] = {
+    TicketStatus.in_progress: ("Proses", "primary"),
+    TicketStatus.done: ("Selesaikan", "success"),
+    TicketStatus.closed: ("Tutup / Close", "danger"),
+}
+
+
+def _status_value(status: TicketStatus | str | None) -> str | None:
+    if status is None:
+        return None
+    return status.value if hasattr(status, "value") else str(status)
+
+
+def _next_actions(status: TicketStatus) -> list[TicketProcessAction]:
+    actions: list[TicketProcessAction] = []
+    for nxt in STATUS_FLOW.get(status, []):
+        label, tone = PROCESS_LABELS.get(nxt, (nxt.value, "primary"))
+        actions.append(TicketProcessAction(to_status=nxt, label=label, tone=tone))
+    return actions
+
+
+def _allowed_transition(current: TicketStatus, target: TicketStatus) -> bool:
+    return target in STATUS_FLOW.get(current, [])
+
+
+def _add_ticket_event(
+    db: Session,
+    *,
+    ticket: Ticket,
+    event_type: str,
+    actor: User | None,
+    note: str = "",
+    from_status: TicketStatus | str | None = None,
+    to_status: TicketStatus | str | None = None,
+) -> TicketEvent:
+    event = TicketEvent(
+        ticket_id=ticket.id,
+        event_type=event_type,
+        from_status=_status_value(from_status),
+        to_status=_status_value(to_status),
+        note=(note or "").strip(),
+        actor_user_id=actor.id if actor else None,
+    )
+    db.add(event)
+    return event
+
+
+def _event_out(event: TicketEvent) -> TicketEventOut:
+    return TicketEventOut(
+        id=event.id,
+        ticket_id=event.ticket_id,
+        event_type=event.event_type,
+        from_status=event.from_status,
+        to_status=event.to_status,
+        note=event.note or "",
+        actor_user_id=event.actor_user_id,
+        actor_name=event.actor.name if event.actor else None,
+        created_at=event.created_at,
+        attachments=[attach_svc.attachment_to_out(a) for a in (event.attachments or [])],
+    )
+
+
 def _to_out(ticket: Ticket) -> TicketOut:
     pics = []
     pic_ids = []
@@ -81,6 +154,7 @@ def _to_out(ticket: Ticket) -> TicketOut:
         pic_ids=pic_ids,
         pics=pics,
         attachments=[attach_svc.attachment_to_out(a) for a in (ticket.attachments or [])],
+        next_actions=_next_actions(ticket.status),
         created_by_id=ticket.created_by_id,
         created_by_name=ticket.created_by.name if ticket.created_by else None,
         created_at=ticket.created_at,
@@ -342,8 +416,136 @@ def create_ticket(
     db.flush()
     ticket.ticket_number = _build_ticket_number(ticket.id, ticket.created_at)
     _set_pics(db, ticket, payload.pic_ids or [])
+    _add_ticket_event(
+        db,
+        ticket=ticket,
+        event_type="created",
+        actor=user,
+        note="Tiket dibuat",
+        to_status=TicketStatus.open,
+    )
     db.commit()
     return _to_out(_load_ticket(db, ticket.id))
+
+
+@router.get("/{ticket_id}/history", response_model=TicketHistoryResponse)
+def ticket_history(
+    ticket_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("tickets.view")),
+) -> TicketHistoryResponse:
+    ticket = _load_ticket(db, ticket_id)
+    _ensure_ticket_access(db, user, ticket)
+    events = db.scalars(
+        select(TicketEvent)
+        .options(
+            joinedload(TicketEvent.actor),
+            selectinload(TicketEvent.attachments),
+        )
+        .where(TicketEvent.ticket_id == ticket_id)
+        .order_by(TicketEvent.created_at.asc(), TicketEvent.id.asc())
+    ).unique().all()
+    return TicketHistoryResponse(
+        ticket_id=ticket.id,
+        status=ticket.status,
+        next_actions=_next_actions(ticket.status),
+        events=[_event_out(e) for e in events],
+    )
+
+
+@router.post("/{ticket_id}/process", response_model=TicketOut)
+async def process_ticket(
+    ticket_id: int,
+    to_status: TicketStatus = Form(...),
+    note: str = Form(default=""),
+    files: list[UploadFile] | None = File(default=None),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("tickets.manage")),
+) -> TicketOut:
+    ticket = _load_ticket(db, ticket_id)
+    _ensure_ticket_access(db, user, ticket)
+    target = to_status
+    if not _allowed_transition(ticket.status, target):
+        allowed = ", ".join(s.value for s in STATUS_FLOW.get(ticket.status, [])) or "—"
+        raise HTTPException(
+            status_code=400,
+            detail=f"Status {ticket.status.value} tidak bisa diproses ke {target.value}. Langkah berikutnya: {allowed}",
+        )
+    note_text = (note or "").strip()
+    upload_files = [f for f in (files or []) if f and f.filename]
+    if target in {TicketStatus.done, TicketStatus.closed} and not note_text and not upload_files:
+        raise HTTPException(
+            status_code=400,
+            detail="Catatan atau lampiran wajib diisi sebelum menyelesaikan / menutup tiket",
+        )
+    previous = ticket.status
+    ticket.status = target
+    event = _add_ticket_event(
+        db,
+        ticket=ticket,
+        event_type="status_change",
+        actor=user,
+        note=note_text or f"Status diubah ke {target.value}",
+        from_status=previous,
+        to_status=target,
+    )
+    db.flush()
+    await attach_svc.save_uploads(
+        db,
+        ticket_id=ticket.id,
+        files=upload_files,
+        user=user,
+        event_id=event.id,
+        commit=False,
+        require_files=False,
+    )
+    db.commit()
+    return _to_out(_load_ticket(db, ticket.id))
+
+
+@router.post("/{ticket_id}/notes", response_model=TicketEventOut, status_code=status.HTTP_201_CREATED)
+async def add_ticket_note(
+    ticket_id: int,
+    note: str = Form(default=""),
+    files: list[UploadFile] | None = File(default=None),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("tickets.manage")),
+) -> TicketEventOut:
+    ticket = _load_ticket(db, ticket_id)
+    _ensure_ticket_access(db, user, ticket)
+    note_text = (note or "").strip()
+    upload_files = [f for f in (files or []) if f and f.filename]
+    if not note_text and not upload_files:
+        raise HTTPException(status_code=400, detail="Isi catatan atau unggah lampiran")
+    event = _add_ticket_event(
+        db,
+        ticket=ticket,
+        event_type="note",
+        actor=user,
+        note=note_text or "Lampiran ditambahkan",
+        from_status=ticket.status,
+        to_status=ticket.status,
+    )
+    db.flush()
+    await attach_svc.save_uploads(
+        db,
+        ticket_id=ticket.id,
+        files=upload_files,
+        user=user,
+        event_id=event.id,
+        commit=False,
+        require_files=False,
+    )
+    db.commit()
+    event = db.scalar(
+        select(TicketEvent)
+        .options(
+            joinedload(TicketEvent.actor),
+            selectinload(TicketEvent.attachments),
+        )
+        .where(TicketEvent.id == event.id)
+    )
+    return _event_out(event)
 
 
 @router.patch("/{ticket_id}", response_model=TicketOut)
@@ -376,7 +578,24 @@ def update_ticket(
     if "follow_up_target" in data:
         ticket.follow_up_target = data["follow_up_target"]
     if "status" in data and data["status"] is not None:
-        ticket.status = data["status"]
+        target = data["status"]
+        if target != ticket.status:
+            if not _allowed_transition(ticket.status, target):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Gunakan langkah proses berurutan: Open → In Progress → Resolved → Closed",
+                )
+            previous = ticket.status
+            ticket.status = target
+            _add_ticket_event(
+                db,
+                ticket=ticket,
+                event_type="status_change",
+                actor=user,
+                note="Status diubah",
+                from_status=previous,
+                to_status=target,
+            )
     if pic_ids is not None:
         _set_pics(db, ticket, pic_ids)
 
@@ -419,6 +638,7 @@ async def upload_attachments(
 def download_attachment(
     ticket_id: int,
     attachment_id: int,
+    inline: bool = Query(default=False),
     db: Session = Depends(get_db),
     user: User = Depends(require_permission("tickets.view")),
 ):
@@ -433,14 +653,17 @@ def download_attachment(
     if not row:
         raise HTTPException(status_code=404, detail="Lampiran tidak ditemukan")
     path = attach_svc.resolve_file_path(row)
-    # Force download; never inline-render untrusted content in the browser.
     safe_name = quote(row.original_name or "attachment")
+    content_type = (row.content_type or "application/octet-stream").lower()
+    is_image = content_type.startswith("image/")
+    # Only images may be inlined for history thumbnails; other types stay download-only.
+    disposition = "inline" if inline and is_image else "attachment"
     return FileResponse(
         path,
         media_type=row.content_type or "application/octet-stream",
         filename=row.original_name,
         headers={
-            "Content-Disposition": f"attachment; filename*=UTF-8''{safe_name}",
+            "Content-Disposition": f"{disposition}; filename*=UTF-8''{safe_name}",
             "X-Content-Type-Options": "nosniff",
         },
     )

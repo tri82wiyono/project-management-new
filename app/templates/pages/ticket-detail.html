@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Detail Tiket · {{ app_name }}{% endblock %}
+
+{% block head_extra %}
+  <link rel="stylesheet" href="/static/css/tickets.css?v=19" />
+  <link rel="stylesheet" href="/static/css/ticket-detail.css?v=11" />
+  <style>
+    /* Compact history — pre-wrap on td was inflating row height via HTML whitespace */
+    .ticket-detail-history .ticket-history-table th,
+    .ticket-detail-history .ticket-history-table td {
+      padding: 5px 8px !important;
+      line-height: 1.25 !important;
+      vertical-align: middle !important;
+      white-space: normal !important;
+    }
+    .ticket-detail-history .ticket-history-table td:last-child {
+      white-space: normal !important;
+    }
+    .ticket-detail-history .ticket-history-badge {
+      min-height: 0 !important;
+      height: auto !important;
+      padding: 1px 7px !important;
+      font-size: 11px !important;
+      line-height: 1.2 !important;
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+  <div class="ticket-detail-page" id="ticket-detail-page" data-ticket-id="{{ ticket_id }}">
+    <div class="ticket-detail-toolbar">
+      <a class="ticket-detail-back" href="/tickets">← Kembali ke daftar tiket</a>
+      <div class="ticket-detail-toolbar-actions">
+        <a class="btn btn-ghost" id="btn-edit-ticket-meta" href="/tickets">Edit data</a>
+      </div>
+    </div>
+
+    <section class="ticket-detail-hero" id="ticket-detail-hero" aria-live="polite">
+      <div class="ticket-detail-hero-copy">
+        <p class="ticket-detail-code" id="td-code">Memuat…</p>
+        <h1 id="td-title">Detail tiket</h1>
+        <p class="ticket-detail-sub" id="td-sub">Proyek · Modul</p>
+      </div>
+      <span class="ticket-detail-status" id="td-status">—</span>
+    </section>
+
+    <div class="ticket-detail-grid">
+      <section class="ticket-detail-card">
+        <h2>Ringkasan</h2>
+        <dl class="ticket-detail-meta" id="td-meta">
+          <div><dt>Project</dt><dd id="td-project">—</dd></div>
+          <div><dt>Modul</dt><dd id="td-module">—</dd></div>
+          <div><dt>Kategori</dt><dd id="td-category">—</dd></div>
+          <div><dt>Prioritas</dt><dd id="td-priority">—</dd></div>
+          <div><dt>Environment</dt><dd id="td-environment">—</dd></div>
+          <div><dt>Pelapor</dt><dd id="td-reporter">—</dd></div>
+          <div><dt>PIC</dt><dd id="td-pics">—</dd></div>
+          <div><dt>Dibuat</dt><dd id="td-created">—</dd></div>
+        </dl>
+        <div class="ticket-detail-desc">
+          <h3>Deskripsi</h3>
+          <p id="td-description">—</p>
+        </div>
+        <div class="ticket-detail-attachments" id="td-attachments-wrap" hidden>
+          <h3>Lampiran</h3>
+          <ul id="td-attachments"></ul>
+        </div>
+      </section>
+
+      <section class="ticket-detail-card ticket-detail-process">
+        <div class="tk-process-head">
+          <div>
+            <h2>Proses penyelesaian</h2>
+            <p>Lanjutkan status tiket secara berurutan hingga Closed.</p>
+          </div>
+          <span class="tk-process-status" id="ticket-process-status">—</span>
+        </div>
+        <label class="field">
+          <span>Catatan proses</span>
+          <textarea
+            id="field-process-note"
+            rows="3"
+            maxlength="2000"
+            placeholder="Tuliskan progres, solusi, atau alasan penutupan…"
+          ></textarea>
+        </label>
+        <div class="field ticket-process-upload">
+          <span>Lampiran (opsional)</span>
+          <div class="ticket-process-dropzone" id="process-dropzone" tabindex="0" role="button" aria-label="Upload lampiran proses">
+            <input
+              type="file"
+              id="field-process-files"
+              multiple
+              accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.gif,.txt,.csv,.zip,image/png,image/jpeg,image/gif"
+              hidden
+            />
+            <div class="ticket-process-dropzone-inner">
+              <strong>Upload file / gambar</strong>
+              <span>Klik atau drop · maks. 5 file · PDF, Office, gambar, ZIP</span>
+            </div>
+          </div>
+          <ul class="ticket-process-file-list" id="process-file-list" hidden></ul>
+        </div>
+        <p class="form-error" id="td-error" hidden></p>
+        <div class="tk-process-actions" id="ticket-process-actions"></div>
+        <button type="button" class="btn btn-ghost tk-process-note-btn" id="btn-add-process-note">
+          Tambah catatan saja
+        </button>
+      </section>
+    </div>
+
+    <section class="ticket-detail-card ticket-detail-history" id="ticket-history">
+      <div class="ticket-history-head">
+        <h2>History penyelesaian</h2>
+        <p>Catatan aktivitas status dan progres tiket.</p>
+      </div>
+      <div class="ticket-history-table-wrap">
+        <table class="ticket-history-table" id="ticket-history-table">
+          <thead>
+            <tr>
+              <th style="padding:4px 8px!important;line-height:1.25!important;font-size:11px!important">Waktu</th>
+              <th style="padding:4px 8px!important;line-height:1.25!important;font-size:11px!important">Aktivitas</th>
+              <th style="padding:4px 8px!important;line-height:1.25!important;font-size:11px!important">Oleh</th>
+              <th style="padding:4px 8px!important;line-height:1.25!important;font-size:11px!important">Catatan / Lampiran</th>
+            </tr>
+          </thead>
+          <tbody id="ticket-history-body">
+            <tr><td colspan="4" class="muted">Memuat history…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="/static/js/ticket-detail.js?v=9" defer></script>
+{% endblock %}
