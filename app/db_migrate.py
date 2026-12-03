@@ -297,6 +297,27 @@ def ensure_schema() -> None:
     ALTER TABLE ticket_attachments
       ADD COLUMN IF NOT EXISTS event_id INTEGER REFERENCES ticket_events(id) ON DELETE SET NULL;
     CREATE INDEX IF NOT EXISTS ix_ticket_attachments_event_id ON ticket_attachments(event_id);
+
+    ALTER TABLE tickets
+      ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ;
+    CREATE INDEX IF NOT EXISTS ix_tickets_closed_at ON tickets(closed_at);
+
+    -- Backfill closed_at from the first close event, else updated_at for already-closed tickets.
+    UPDATE tickets t
+    SET closed_at = e.closed_at
+    FROM (
+      SELECT ticket_id, MIN(created_at) AS closed_at
+      FROM ticket_events
+      WHERE to_status = 'closed'
+      GROUP BY ticket_id
+    ) e
+    WHERE t.id = e.ticket_id
+      AND t.closed_at IS NULL;
+
+    UPDATE tickets
+    SET closed_at = COALESCE(updated_at, created_at, NOW())
+    WHERE status = 'closed'
+      AND closed_at IS NULL;
     """
     organization_sql = """
     CREATE TABLE IF NOT EXISTS divisions (

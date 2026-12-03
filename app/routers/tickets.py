@@ -131,6 +131,34 @@ def _event_out(event: TicketEvent) -> TicketEventOut:
     )
 
 
+def _as_utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def _sla_hours_for(ticket: Ticket) -> tuple[float | None, bool]:
+    """Return (hours since created, completed?). Completed uses closed_at."""
+    start = _as_utc(ticket.created_at)
+    if start is None:
+        return None, False
+    closed = _as_utc(getattr(ticket, "closed_at", None))
+    if ticket.status == TicketStatus.closed:
+        end = closed or _as_utc(ticket.updated_at) or datetime.now(timezone.utc)
+        seconds = max(0.0, (end - start).total_seconds())
+        return round(seconds / 3600, 1), True
+    end = datetime.now(timezone.utc)
+    seconds = max(0.0, (end - start).total_seconds())
+    return round(seconds / 3600, 1), False
+
+
+def _mark_closed_at(ticket: Ticket, *, when: datetime | None = None) -> None:
+    if ticket.closed_at is None:
+        ticket.closed_at = when or datetime.now(timezone.utc)
+
+
 def _to_out(ticket: Ticket) -> TicketOut:
     pics = []
     pic_ids = []
@@ -138,6 +166,7 @@ def _to_out(ticket: Ticket) -> TicketOut:
         if link.user:
             pics.append(_user_out(link.user))
             pic_ids.append(link.user.id)
+    sla_hours, sla_completed = _sla_hours_for(ticket)
     return TicketOut(
         id=ticket.id,
         ticket_number=ticket.ticket_number or _build_ticket_number(ticket.id, ticket.created_at),
@@ -159,6 +188,9 @@ def _to_out(ticket: Ticket) -> TicketOut:
         created_by_name=ticket.created_by.name if ticket.created_by else None,
         created_at=ticket.created_at,
         updated_at=ticket.updated_at,
+        closed_at=ticket.closed_at,
+        sla_hours=sla_hours,
+        sla_completed=sla_completed,
     )
 
 
@@ -480,6 +512,8 @@ async def process_ticket(
         )
     previous = ticket.status
     ticket.status = target
+    if target == TicketStatus.closed:
+        _mark_closed_at(ticket)
     event = _add_ticket_event(
         db,
         ticket=ticket,
@@ -587,6 +621,8 @@ def update_ticket(
                 )
             previous = ticket.status
             ticket.status = target
+            if target == TicketStatus.closed:
+                _mark_closed_at(ticket)
             _add_ticket_event(
                 db,
                 ticket=ticket,

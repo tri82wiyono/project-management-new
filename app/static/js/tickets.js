@@ -576,27 +576,29 @@ function assigneeCell(item) {
   return personCell(`${first.name}${extra}`, first.role || "PIC");
 }
 
-function slaCell(value) {
-  if (!value) return `<span class="tk-muted">—</span>`;
-  try {
-    const end = new Date(`${value}T00:00:00`);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const diff = Math.round((end - today) / 86400000);
-    let relative = formatTarget(value);
-    let tone = "";
-    if (diff < 0) {
-      relative = `Terlambat ${Math.abs(diff)} hari`;
-      tone = "is-late";
-    } else if (diff === 0) relative = "Hari ini";
-    else if (diff === 1) relative = "Besok";
-    else if (diff <= 7) relative = `${diff} hari lagi`;
-    return `<div class="tkm-sla ${tone}"><strong><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7.4" stroke="currentColor" stroke-width="1.7"/><path d="M12 8.5V12l2.5 1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>${escapeHtml(
-      relative
-    )}</strong><span>${escapeHtml(formatTarget(value))}</span></div>`;
-  } catch {
-    return `<span class="tk-muted">${escapeHtml(value)}</span>`;
+function formatSlaHours(hours) {
+  if (hours == null || Number.isNaN(Number(hours))) return null;
+  const value = Math.max(0, Number(hours));
+  if (value < 1) {
+    const minutes = Math.max(1, Math.round(value * 60));
+    return `${minutes} menit`;
   }
+  const rounded = Math.round(value * 10) / 10;
+  const label = Number.isInteger(rounded)
+    ? String(rounded)
+    : String(rounded).replace(".", ",");
+  return `${label} jam`;
+}
+
+function slaCell(item) {
+  const label = formatSlaHours(item?.sla_hours);
+  if (!label) return `<span class="tk-muted">—</span>`;
+  const done = Boolean(item?.sla_completed);
+  const tone = done ? "is-done" : "is-running";
+  const sub = done ? "input → close" : "berjalan";
+  return `<div class="tkm-sla ${tone}"><strong><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7.4" stroke="currentColor" stroke-width="1.7"/><path d="M12 8.5V12l2.5 1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>${escapeHtml(
+    label
+  )}</strong><span>${escapeHtml(sub)}</span></div>`;
 }
 
 function nameInitials(name) {
@@ -749,7 +751,7 @@ function renderRows(items) {
         <td>${assigneeCell(item)}</td>
         <td>${priorityBadge(item.priority)}</td>
         <td>${statusBadge(item.status)}</td>
-        <td>${slaCell(item.follow_up_target)}</td>
+        <td>${slaCell(item)}</td>
         <td class="col-actions">
           <div class="tkm-row-actions">
             <a class="tkm-icon-btn" href="/tickets/${item.id}" title="Proses &amp; history" aria-label="Detail">

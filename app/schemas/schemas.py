@@ -510,6 +510,10 @@ class TicketOut(BaseModel):
     created_by_name: str | None = None
     created_at: datetime
     updated_at: datetime
+    closed_at: datetime | None = None
+    # Hours from created_at until closed_at (final) or until now (still open).
+    sla_hours: float | None = None
+    sla_completed: bool = False
 
 
 class TicketListResponse(BaseModel):

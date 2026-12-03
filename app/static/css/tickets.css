@@ -1007,6 +1007,10 @@ a.tkm-ticket-main:hover strong {
 .tkm-sla span { color: #94a3b8; font-size: 0.66rem; }
 .tkm-sla.is-late strong { color: #dc2626; }
 .tkm-sla.is-late svg { color: #dc2626; }
+.tkm-sla.is-done strong { color: #047857; }
+.tkm-sla.is-done svg { color: #059669; }
+.tkm-sla.is-running strong { color: #1f5fd6; }
+.tkm-sla.is-running svg { color: #1f5fd6; }
 
 .tkm-row-actions {
   display: inline-flex;
