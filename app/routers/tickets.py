@@ -215,19 +215,19 @@ def list_modules(
 
     if project_id:
         _validate_project(db, project_id, user=user)
-        # Modules are sub-units of a project, taken from task categories on that project.
-        categories = db.scalars(
-            select(Task.category)
+        # Modul = task titles for the project (same names shown on Tasks / Sprint / Timeline).
+        titles = db.scalars(
+            select(Task.title)
             .where(
                 Task.project_id == project_id,
-                Task.category.is_not(None),
-                Task.category != "",
+                Task.title.is_not(None),
+                Task.title != "",
             )
-            .order_by(Task.category.asc())
+            .order_by(Task.title.asc())
             .distinct()
         ).all()
-        for category in categories:
-            _push(category)
+        for title in titles:
+            _push(title)
     else:
         # Filter dropdown: modules already used on tickets.
         ticket_mods = db.scalars(
