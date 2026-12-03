@@ -25,6 +25,12 @@ from app.routers import sprints as sprints_router
 from app.routers import tickets as tickets_router
 from app.routers import mobile_auth as mobile_auth_router
 from app.routers import mobile_dashboard as mobile_dashboard_router
+from app.routers import mobile_nav as mobile_nav_router
+from app.routers import mobile_projects as mobile_projects_router
+from app.routers import mobile_sprints as mobile_sprints_router
+from app.routers import mobile_tasks as mobile_tasks_router
+from app.routers import mobile_tickets as mobile_tickets_router
+from app.routers import mobile_account as mobile_account_router
 from app.routers import api_management as api_management_router
 from app.routers import users as users_router
 from app.seed import seed_database
@@ -279,6 +285,12 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 app.include_router(auth_router.router)
 app.include_router(mobile_auth_router.router)
 app.include_router(mobile_dashboard_router.router)
+app.include_router(mobile_nav_router.router)
+app.include_router(mobile_projects_router.router)
+app.include_router(mobile_sprints_router.router)
+app.include_router(mobile_tasks_router.router)
+app.include_router(mobile_tickets_router.router)
+app.include_router(mobile_account_router.router)
 app.include_router(api_management_router.router)
 app.include_router(dashboard.router)
 app.include_router(projects.router)
@@ -779,6 +791,15 @@ def api_docs_flutter_dashboard_spec(request: Request, db: Session = Depends(get_
     if denied:
         return denied
     return _docs_markdown_response("FLUTTER_DASHBOARD_SPEC.md")
+
+
+@app.get("/api-management/docs/flutter-nav-spec.md")
+def api_docs_flutter_nav_spec(request: Request, db: Session = Depends(get_db)):
+    """Raw markdown spek bottom nav mobile — for copy/paste into Cursor AI."""
+    denied = _require_page_permission(request, db, "api.manage", "settings.manage")
+    if denied:
+        return denied
+    return _docs_markdown_response("FLUTTER_NAV_SPEC.md")
 
 
 @app.get("/settings", response_class=HTMLResponse)

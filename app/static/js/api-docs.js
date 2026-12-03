@@ -2,6 +2,7 @@
   const statusEl = document.getElementById("api-docs-copy-status");
   const promptEl = document.getElementById("cursor-prompt-text");
   const dashPromptEl = document.getElementById("cursor-dash-prompt-text");
+  const navPromptEl = document.getElementById("cursor-nav-prompt-text");
 
   function flash(message, ok = true) {
     if (!statusEl) return;
@@ -56,6 +57,14 @@
     }
   });
 
+  document.getElementById("btn-copy-nav-spec")?.addEventListener("click", async (event) => {
+    try {
+      await copySpecFromButton(event.currentTarget, "Spek Nav");
+    } catch (err) {
+      flash(err.message || "Gagal menyalin spek nav", false);
+    }
+  });
+
   document.getElementById("btn-copy-prompt")?.addEventListener("click", async () => {
     try {
       await copyText((promptEl?.textContent || "").trim());
@@ -71,6 +80,15 @@
       flash("Prompt Dashboard disalin.");
     } catch (err) {
       flash(err.message || "Gagal menyalin prompt dashboard", false);
+    }
+  });
+
+  document.getElementById("btn-copy-nav-prompt")?.addEventListener("click", async () => {
+    try {
+      await copyText((navPromptEl?.textContent || "").trim());
+      flash("Prompt Nav disalin.");
+    } catch (err) {
+      flash(err.message || "Gagal menyalin prompt nav", false);
     }
   });
 })();

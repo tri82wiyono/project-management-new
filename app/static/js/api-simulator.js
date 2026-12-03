@@ -17,6 +17,9 @@
     btnSimMe: document.getElementById("btn-sim-me"),
     btnSimRefreshToken: document.getElementById("btn-sim-refresh-token"),
     btnSimDashboard: document.getElementById("btn-sim-dashboard"),
+    btnSimProjects: document.getElementById("btn-sim-projects"),
+    btnSimTasks: document.getElementById("btn-sim-tasks"),
+    btnSimAccount: document.getElementById("btn-sim-account"),
     btnSimTickets: document.getElementById("btn-sim-tickets"),
     btnSimSend: document.getElementById("btn-sim-send"),
   };
@@ -73,11 +76,18 @@
       els.simTokenPill.textContent = loggedIn ? "JWT aktif" : "Belum login JWT";
       els.simTokenPill.className = `api-mgmt-pill ${loggedIn ? "is-on" : ""}`;
     }
-    [els.btnSimLogout, els.btnSimMe, els.btnSimRefreshToken, els.btnSimDashboard, els.btnSimTickets].forEach(
-      (btn) => {
-        if (btn) btn.disabled = !loggedIn;
-      }
-    );
+    [
+      els.btnSimLogout,
+      els.btnSimMe,
+      els.btnSimRefreshToken,
+      els.btnSimDashboard,
+      els.btnSimProjects,
+      els.btnSimTasks,
+      els.btnSimAccount,
+      els.btnSimTickets,
+    ].forEach((btn) => {
+      if (btn) btn.disabled = !loggedIn;
+    });
   }
 
   function showSimResponse(meta, payload) {
@@ -192,9 +202,33 @@
     }
   });
 
+  els.btnSimProjects?.addEventListener("click", async () => {
+    try {
+      await simFetch("/api/mobile/projects?page=1&page_size=10");
+    } catch {
+      /* response already shown */
+    }
+  });
+
+  els.btnSimTasks?.addEventListener("click", async () => {
+    try {
+      await simFetch("/api/mobile/tasks");
+    } catch {
+      /* response already shown */
+    }
+  });
+
+  els.btnSimAccount?.addEventListener("click", async () => {
+    try {
+      await simFetch("/api/mobile/account");
+    } catch {
+      /* response already shown */
+    }
+  });
+
   els.btnSimTickets?.addEventListener("click", async () => {
     try {
-      await simFetch("/api/tickets?page=1&page_size=5");
+      await simFetch("/api/mobile/tickets?page=1&page_size=5");
     } catch {
       /* response already shown */
     }

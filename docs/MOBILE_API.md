@@ -6,39 +6,51 @@ Web UI tetap memakai **session cookie**. Android / Flutter memakai **JWT Bearer*
 
 | Fase | Dokumen | In-app |
 |------|---------|--------|
-| 1 Auth | [`FLUTTER_AUTH_SPEC.md`](./FLUTTER_AUTH_SPEC.md) | `/api-management/docs` + salin spek Auth |
-| 2 Dashboard | [`FLUTTER_DASHBOARD_SPEC.md`](./FLUTTER_DASHBOARD_SPEC.md) | `/api-management/docs` + salin spek Dashboard |
+| 1 Auth | [`FLUTTER_AUTH_SPEC.md`](./FLUTTER_AUTH_SPEC.md) | `/api-management/docs` |
+| 2 Dashboard | [`FLUTTER_DASHBOARD_SPEC.md`](./FLUTTER_DASHBOARD_SPEC.md) | `/api-management/docs` |
+| 3 Bottom nav | [`FLUTTER_NAV_SPEC.md`](./FLUTTER_NAV_SPEC.md) | `/api-management/docs` |
 
 Raw copy:
 
 - `/api-management/docs/flutter-auth-spec.md`
 - `/api-management/docs/flutter-dashboard-spec.md`
+- `/api-management/docs/flutter-nav-spec.md`
 
-## Auth endpoints
+## Auth
 
-| Method | Path | Auth | Keterangan |
-|--------|------|------|------------|
-| POST | `/api/mobile/auth/login` | — | Email + password → tokens |
-| POST | `/api/mobile/auth/refresh` | — | Rotasi access + refresh |
-| POST | `/api/mobile/auth/logout` | opsional Bearer | Cabut refresh (atau semua) |
-| GET | `/api/mobile/auth/me` | Bearer | Profil user |
+| Method | Path | Auth |
+|--------|------|------|
+| POST | `/api/mobile/auth/login` | — |
+| POST | `/api/mobile/auth/refresh` | — |
+| POST | `/api/mobile/auth/logout` | opsional Bearer |
+| GET | `/api/mobile/auth/me` | Bearer |
 
-Login mobile **tanpa captcha dan tanpa MFA**.
+## Dashboard
 
-## Dashboard endpoints (JWT wajib)
+| Method | Path |
+|--------|------|
+| GET | `/api/mobile/dashboard/home` |
+| GET | `/api/mobile/dashboard/summary` |
+| GET | `/api/mobile/dashboard/workspace` |
+| GET | `/api/mobile/dashboard/kpi` |
 
-Prefix `/api/mobile/dashboard/*` **menolak cookie web** — hanya Bearer access token + permission `dashboard.view`.
+## Bottom nav modules
 
-| Method | Path | Keterangan |
+| Method | Path | Permission |
 |--------|------|------------|
-| GET | `/api/mobile/dashboard/home` | Home ringan (disarankan Flutter) |
-| GET | `/api/mobile/dashboard/summary` | Bootstrap penuh |
-| GET | `/api/mobile/dashboard/workspace` | Filter divisi |
-| GET | `/api/mobile/dashboard/kpi` | KPI saja |
+| GET | `/api/mobile/nav/bootstrap` | JWT |
+| GET | `/api/mobile/projects` | `projects.view` |
+| GET | `/api/mobile/projects/stats` | `projects.view` |
+| GET | `/api/mobile/projects/{id}` | `projects.view` |
+| GET | `/api/mobile/sprints` | `sprints.view` / `tasks.view` |
+| GET | `/api/mobile/sprints/{id}` | `sprints.view` / `tasks.view` |
+| GET | `/api/mobile/tasks` | `tasks.view` |
+| GET | `/api/mobile/tasks/{id}` | `tasks.view` |
+| GET | `/api/mobile/tickets` | `tickets.view` |
+| GET | `/api/mobile/tickets/stats` | `tickets.view` |
+| GET | `/api/mobile/tickets/{id}` | `tickets.view` |
+| GET | `/api/mobile/account` | JWT |
+| PATCH | `/api/mobile/account` | JWT |
+| POST | `/api/mobile/account/change-password` | JWT |
 
-Query opsional: `division_id`.
-
-```http
-GET /api/mobile/dashboard/home
-Authorization: Bearer <access_token>
-```
+Semua jalur `/api/mobile/*` bisnis **menolak cookie** — hanya Bearer access token.

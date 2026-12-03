@@ -3,7 +3,7 @@
 {% block title %}Dokumentasi API · {{ app_name }}{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="/static/css/api-management.css?v=6" />
+  <link rel="stylesheet" href="/static/css/api-management.css?v=7" />
 {% endblock %}
 
 {% block content %}
@@ -11,14 +11,16 @@
     <section class="api-mgmt-hero">
       <div>
         <h1>Dokumentasi API Mobile</h1>
-        <p>Spek JWT untuk Flutter: autentikasi + dashboard. Semua API bisnis mobile wajib Bearer.</p>
+        <p>Spek JWT untuk Flutter: auth, dashboard, dan bottom nav (Project / Task / Account).</p>
       </div>
       <div class="api-mgmt-hero-meta">
         <div class="api-docs-actions">
           <button type="button" class="btn btn-primary" id="btn-copy-spec" data-spec-url="/api-management/docs/flutter-auth-spec.md">Salin spek Auth</button>
           <button type="button" class="btn btn-primary" id="btn-copy-dash-spec" data-spec-url="/api-management/docs/flutter-dashboard-spec.md">Salin spek Dashboard</button>
+          <button type="button" class="btn btn-primary" id="btn-copy-nav-spec" data-spec-url="/api-management/docs/flutter-nav-spec.md">Salin spek Nav</button>
           <button type="button" class="btn btn-ghost" id="btn-copy-prompt">Salin prompt Auth</button>
           <button type="button" class="btn btn-ghost" id="btn-copy-dash-prompt">Salin prompt Dashboard</button>
+          <button type="button" class="btn btn-ghost" id="btn-copy-nav-prompt">Salin prompt Nav</button>
           <a class="btn btn-ghost" href="/api-management/simulator">Simulator</a>
         </div>
         <span class="muted" id="api-docs-copy-status" hidden></span>
@@ -35,6 +37,9 @@
         <li><a href="#dash-endpoints">Dashboard — endpoint</a></li>
         <li><a href="#dash-payload">Dashboard — payload home</a></li>
         <li><a href="#dash-prompt">Dashboard — prompt Cursor</a></li>
+        <li><a href="#nav-scope">Bottom nav — endpoint</a></li>
+        <li><a href="#nav-account">Account — ubah password</a></li>
+        <li><a href="#nav-prompt">Nav — prompt Cursor</a></li>
       </ol>
     </nav>
 
@@ -425,10 +430,67 @@ Pull-to-refresh. Bahasa UI Indonesia.{% endraw %}</pre>
         File spek penuh: <code>docs/FLUTTER_DASHBOARD_SPEC.md</code>
       </p>
     </section>
+
+    <section class="api-mgmt-card" id="nav-scope">
+      <h2>13. Bottom nav — endpoint (JWT)</h2>
+      <p>Sesuai tombol: Home, Project, Create, Task, Account. Semua prefix <code>/api/mobile/…</code>, Bearer wajib.</p>
+      <div class="api-mgmt-table-wrap">
+        <table class="api-mgmt-table">
+          <thead>
+            <tr><th>Tab</th><th>Endpoint</th><th>Permission</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Bootstrap</td><td><code>GET /api/mobile/nav/bootstrap</code></td><td>JWT</td></tr>
+            <tr><td>Home</td><td><code>GET /api/mobile/dashboard/home</code></td><td><code>dashboard.view</code></td></tr>
+            <tr><td>Project</td><td><code>GET /api/mobile/projects</code></td><td><code>projects.view</code></td></tr>
+            <tr><td>Sprint</td><td><code>GET /api/mobile/sprints</code></td><td><code>sprints.view</code> / <code>tasks.view</code></td></tr>
+            <tr><td>Tiket</td><td><code>GET /api/mobile/tickets</code></td><td><code>tickets.view</code></td></tr>
+            <tr><td>Task</td><td><code>GET /api/mobile/tasks</code></td><td><code>tasks.view</code></td></tr>
+            <tr><td>Account</td><td><code>GET /api/mobile/account</code></td><td>JWT</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">Detail + query: <code>docs/FLUTTER_NAV_SPEC.md</code></p>
+    </section>
+
+    <section class="api-mgmt-card" id="nav-account">
+      <h2>14. Account — ubah password</h2>
+      <pre class="api-sim-pre">{% raw %}POST /api/mobile/account/change-password
+Authorization: Bearer <access_token>
+Content-Type: application/json
+
+{
+  "current_password": "lama12345",
+  "new_password": "baru12345",
+  "confirm_password": "baru12345"
+}{% endraw %}</pre>
+      <p class="muted">Sukses: <code>{ "ok": true, "message": "Password berhasil diubah" }</code></p>
+    </section>
+
+    <section class="api-mgmt-card" id="nav-prompt">
+      <h2>15. Prompt Cursor — Bottom nav</h2>
+      <pre class="api-sim-pre" id="cursor-nav-prompt-text">{% raw %}Lanjutkan Flutter Bank Sumut PMS. Auth + Dashboard Home sudah ada.
+
+Implementasikan bottom nav: Home, Project, Create, Task, Account.
+
+Setelah login panggil GET /api/mobile/nav/bootstrap (Bearer) untuk enable/disable tab + Create actions.
+
+Halaman:
+- Project → GET /api/mobile/projects?page=&page_size=&q=
+  sub: Sprint GET /api/mobile/sprints , Tiket GET /api/mobile/tickets
+- Task → GET /api/mobile/tasks
+- Account → GET /api/mobile/account
+  ubah password → POST /api/mobile/account/change-password
+  body: {current_password, new_password, confirm_password}
+
+Semua request wajib Authorization: Bearer. Jangan pakai cookie /api web non-mobile.
+Handle 401 refresh, 403 permission. UI Bahasa Indonesia.{% endraw %}</pre>
+      <p class="muted api-docs-note">File spek penuh: <code>docs/FLUTTER_NAV_SPEC.md</code></p>
+    </section>
   </div>
 
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/api-docs.js?v=2" defer></script>
+  <script src="/static/js/api-docs.js?v=3" defer></script>
 {% endblock %}
