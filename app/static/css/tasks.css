@@ -815,6 +815,68 @@
   padding: 10px 4px;
 }
 
+.kanban-quick-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 2px;
+  padding: 10px 12px;
+  border: 1.5px dashed color-mix(in srgb, var(--col-border) 85%, var(--col-accent));
+  border-radius: 8px;
+  background: color-mix(in srgb, #fff 72%, var(--col-bg));
+  color: var(--col-head);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.kanban-quick-add:hover {
+  border-color: var(--col-accent);
+  background: #fff;
+  color: var(--col-accent);
+}
+.kanban-quick-add.is-editing {
+  padding: 6px 8px;
+  cursor: default;
+  border-style: solid;
+  border-color: var(--col-accent);
+  background: #fff;
+}
+.kanban-quick-add.is-busy {
+  opacity: 0.65;
+  pointer-events: none;
+}
+.kanban-quick-add-plus {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--col-chip);
+  color: var(--col-accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+.kanban-quick-add-label {
+  opacity: 0.78;
+}
+.kanban-quick-input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: #1e293b;
+  padding: 4px 2px;
+}
+
 .mini-avatar {
   width: 18px;
   height: 18px;

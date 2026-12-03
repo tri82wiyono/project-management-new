@@ -866,6 +866,15 @@ function renderBoard() {
             <div class="task-card-hint">Drag to move · click to edit · × hapus</div>
           </article>`)
           .join("") || `<div class="kanban-empty">No tasks</div>`}
+        <button
+          type="button"
+          class="kanban-quick-add"
+          data-quick-add="${col.status}"
+          title="Tambah cepat (judul saja)"
+        >
+          <span class="kanban-quick-add-plus" aria-hidden="true">+</span>
+          <span class="kanban-quick-add-label">Tambah judul cepat…</span>
+        </button>
       </div>
     </div>`;
     })
@@ -1377,12 +1386,104 @@ function wireTableEvents() {
   });
 }
 
+function activateQuickAdd(btn) {
+  if (!btn || btn.classList.contains("is-editing")) return;
+  const status = btn.dataset.quickAdd;
+  btn.classList.add("is-editing");
+  btn.innerHTML = `
+    <input
+      type="text"
+      class="kanban-quick-input"
+      data-quick-input="${escapeHtml(status)}"
+      maxlength="200"
+      placeholder="Judul modul / task…"
+      aria-label="Judul cepat"
+    />
+  `;
+  const input = btn.querySelector("[data-quick-input]");
+  input?.focus();
+}
+
+function resetQuickAdd(btn, status) {
+  if (!btn) return;
+  btn.classList.remove("is-editing", "is-busy");
+  btn.dataset.quickAdd = status;
+  btn.innerHTML = `
+    <span class="kanban-quick-add-plus" aria-hidden="true">+</span>
+    <span class="kanban-quick-add-label">Tambah judul cepat…</span>
+  `;
+}
+
+async function submitQuickAdd(input) {
+  const status = input?.dataset.quickInput || "todo";
+  const title = String(input.value || "").trim();
+  const btn = input.closest("[data-quick-add], .kanban-quick-add");
+  if (!title) {
+    resetQuickAdd(btn, status);
+    return;
+  }
+
+  // Tanpa project terpilih: buka modal detail (butuh pilih project).
+  if (!state.projectId) {
+    openModal(null, status);
+    if (els.fieldTitle) els.fieldTitle.value = title;
+    resetQuickAdd(btn, status);
+    return;
+  }
+
+  if (btn) btn.classList.add("is-busy");
+  input.disabled = true;
+  try {
+    const sprintId = state.sprintFilter ? Number(state.sprintFilter) : null;
+    await api("/api/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        title,
+        description: null,
+        project_id: Number(state.projectId),
+        status,
+        category: "General",
+        priority: "medium",
+        sprint_id: Number.isFinite(sprintId) && sprintId > 0 ? sprintId : null,
+        assignee_ids: [],
+        assignee_id: null,
+        due_date: null,
+      }),
+    });
+    await loadBoard();
+  } catch (err) {
+    if (btn) btn.classList.remove("is-busy");
+    input.disabled = false;
+    input.focus();
+    if (window.pmNotice) {
+      await window.pmNotice({
+        title: "Gagal menambah task",
+        message: err.message || "Tidak bisa menyimpan judul cepat.",
+        tone: "danger",
+      });
+    } else {
+      window.alert(err.message || "Gagal menambah task");
+    }
+  }
+}
+
 function wireBoardEvents() {
   if (!els.board) return;
   els.board.addEventListener("click", (e) => {
     const addBtn = e.target.closest("[data-add-status]");
     if (addBtn) {
       openModal(null, addBtn.dataset.addStatus);
+      return;
+    }
+    const quickAdd = e.target.closest("[data-quick-add]");
+    if (quickAdd && !quickAdd.classList.contains("is-editing")) {
+      e.preventDefault();
+      e.stopPropagation();
+      activateQuickAdd(quickAdd);
+      return;
+    }
+    if (e.target.closest("[data-quick-input]")) {
+      e.stopPropagation();
       return;
     }
     const deleteBtn = e.target.closest("[data-delete-task]");
@@ -1404,6 +1505,33 @@ function wireBoardEvents() {
     if (!card) return;
     const task = findTask(card.dataset.taskId);
     if (task) openModal(task);
+  });
+
+  els.board.addEventListener("keydown", (e) => {
+    const input = e.target.closest("[data-quick-input]");
+    if (!input) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      submitQuickAdd(input);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      const status = input.dataset.quickInput || "todo";
+      resetQuickAdd(input.closest(".kanban-quick-add"), status);
+    }
+  });
+
+  els.board.addEventListener("focusout", (e) => {
+    const input = e.target.closest?.("[data-quick-input]");
+    if (!input) return;
+    // Delay so Enter handler can run first / click elsewhere settles.
+    window.setTimeout(() => {
+      if (!input.isConnected || input.disabled) return;
+      const next = document.activeElement;
+      if (next && input.closest(".kanban-quick-add")?.contains(next)) return;
+      const title = String(input.value || "").trim();
+      if (title) submitQuickAdd(input);
+      else resetQuickAdd(input.closest(".kanban-quick-add"), input.dataset.quickInput || "todo");
+    }, 120);
   });
 
   els.board.addEventListener("dragstart", (e) => {
