@@ -19,32 +19,51 @@ def mobile_nav_bootstrap(
     db: Session = Depends(get_db),
     user: User = Depends(require_mobile_jwt),
 ) -> dict:
-    """Konfigurasi bottom nav Flutter (Home / Project / Create / Task / Account)."""
+    """Konfigurasi bottom nav Flutter (Home / Project / Create / Task / Account).
+
+    Mobile **tidak** membuat project — create project hanya di web.
+    Create FAB: tambah task dan/atau tiket.
+    """
     can = {
         "dashboard": user_has_permission(db, user, "dashboard.view"),
         "projects": user_has_permission(db, user, "projects.view"),
-        "projects_create": user_has_permission(db, user, "projects.create")
-        or user_has_permission(db, user, "projects.manage"),
+        "projects_create": False,  # sengaja dinonaktifkan di mobile
         "tasks": user_has_permission(db, user, "tasks.view"),
         "tasks_create": user_has_permission(db, user, "tasks.manage"),
+        "tasks_update_status": user_has_permission(db, user, "tasks.manage"),
+        "tasks_add_note": user_has_permission(db, user, "tasks.manage"),
         "sprints": user_has_permission(db, user, "sprints.view")
         or user_has_permission(db, user, "tasks.view"),
-        "sprints_create": user_has_permission(db, user, "sprints.manage")
+        "sprints_create": False,  # create sprint tidak dari mobile (fase ini)
+        "sprints_update_status": user_has_permission(db, user, "sprints.manage")
         or user_has_permission(db, user, "tasks.manage"),
         "tickets": user_has_permission(db, user, "tickets.view"),
         "tickets_create": user_has_permission(db, user, "tickets.manage"),
+        "notifications": True,
     }
-    # Create FAB: permission flags for Flutter sheet. POST create APIs menyusul;
-    # fase ini fokus list/detail halaman + ubah password.
     create_actions = []
-    if can["projects_create"]:
-        create_actions.append({"key": "project", "label": "Buat Project", "enabled": True})
     if can["tasks_create"]:
-        create_actions.append({"key": "task", "label": "Buat Task", "enabled": True})
-    if can["sprints_create"]:
-        create_actions.append({"key": "sprint", "label": "Buat Sprint", "enabled": True})
+        create_actions.append(
+            {
+                "key": "task",
+                "label": "Buat Task",
+                "enabled": True,
+                "method": "POST",
+                "path": "/api/mobile/tasks",
+                "note": "Wajib pilih project_id. Tidak ada create project di mobile.",
+            }
+        )
     if can["tickets_create"]:
-        create_actions.append({"key": "ticket", "label": "Buat Tiket", "enabled": True})
+        create_actions.append(
+            {
+                "key": "ticket",
+                "label": "Buat Tiket",
+                "enabled": True,
+                "method": "POST",
+                "path": "/api/mobile/tickets",
+                "note": "Wajib project_id + title. Status awal selalu open.",
+            }
+        )
 
     tabs = [
         {
@@ -58,9 +77,20 @@ def mobile_nav_bootstrap(
             "label": "Project",
             "enabled": can["projects"],
             "endpoint": "/api/mobile/projects",
+            "detail_endpoint": "/api/mobile/projects/{id}/workspace",
             "children": [
-                {"key": "sprints", "label": "Sprint", "enabled": can["sprints"], "endpoint": "/api/mobile/sprints"},
-                {"key": "tickets", "label": "Tiket", "enabled": can["tickets"], "endpoint": "/api/mobile/tickets"},
+                {
+                    "key": "sprints",
+                    "label": "Sprint",
+                    "enabled": can["sprints"],
+                    "endpoint": "/api/mobile/sprints",
+                },
+                {
+                    "key": "tickets",
+                    "label": "Tiket",
+                    "enabled": can["tickets"],
+                    "endpoint": "/api/mobile/tickets",
+                },
             ],
         },
         {
@@ -87,4 +117,5 @@ def mobile_nav_bootstrap(
         "user": jwt_svc.user_public(user),
         "permissions": can,
         "tabs": tabs,
+        "notifications_endpoint": "/api/mobile/notifications",
     }

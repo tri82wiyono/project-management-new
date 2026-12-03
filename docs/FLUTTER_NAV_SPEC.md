@@ -60,8 +60,10 @@ Response ringkas:
 }
 ```
 
-UI: sembunyikan / disable tab bila `enabled: false`. Tombol **Create** membuka sheet dari `actions` (permission flags).  
-API **POST create** project/task/sprint/tiket belum di jalur mobile pada fase ini — fokus list/detail + ubah password.
+UI: sembunyikan / disable tab bila `enabled: false`.  
+
+**Penting:** mobile **tidak** create project (`projects_create: false`). Tombol Create hanya untuk **buat task** (`POST /api/mobile/tasks`).  
+Alur lengkap Project → Task → Sprint + notifikasi: lihat `docs/FLUTTER_WORKFLOW_SPEC.md`.
 
 ---
 

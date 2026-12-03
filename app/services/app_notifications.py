@@ -21,16 +21,37 @@ KIND_MENTION = "mention"
 KIND_DISCUSSION = "discussion"
 KIND_TASK_NOTE = "task_note"
 KIND_TICKET_ASSIGN = "ticket_assign"
+KIND_TASK_CREATED = "task_created"
+KIND_TASK_STATUS = "task_status"
+KIND_SPRINT_STATUS = "sprint_status"
 
 ENTITY_DISCUSSION = "discussion_message"
 ENTITY_TASK_NOTE = "task_note"
 ENTITY_TICKET = "ticket"
+ENTITY_TASK = "task"
+ENTITY_SPRINT = "sprint"
 
 KIND_LABELS = {
     KIND_MENTION: "Mention",
     KIND_DISCUSSION: "Diskusi project",
     KIND_TASK_NOTE: "Catatan task",
     KIND_TICKET_ASSIGN: "Tiket baru",
+    KIND_TASK_CREATED: "Task baru",
+    KIND_TASK_STATUS: "Status task",
+    KIND_SPRINT_STATUS: "Status sprint",
+}
+
+TASK_STATUS_LABELS = {
+    "todo": "To Do",
+    "in_progress": "In Progress",
+    "review": "Review",
+    "done": "Done",
+}
+
+SPRINT_STATUS_LABELS = {
+    "planned": "Planned",
+    "active": "Active",
+    "done": "Done",
 }
 
 
@@ -187,6 +208,99 @@ def notify_task_note(
     )
 
 
+def notify_task_created(
+    db: Session,
+    *,
+    project: Project,
+    task_id: int,
+    task_title: str,
+    assignee_ids: list[int] | set[int] | None,
+    actor: User,
+) -> int:
+    """Notify project leaders + assignees when a task is created (mobile/web)."""
+    recipients = project_org_leader_ids(db, project)
+    for uid in assignee_ids or []:
+        if int(uid) > 0:
+            recipients.add(int(uid))
+    return create_notifications(
+        db,
+        recipient_ids=recipients,
+        kind=KIND_TASK_CREATED,
+        project_id=project.id,
+        actor_id=actor.id if actor else None,
+        title=f"Task baru · {project.name}",
+        body=(task_title or f"Task #{task_id}").strip(),
+        entity_type=ENTITY_TASK,
+        entity_id=task_id,
+        open_url=f"/tasks?project_id={project.id}&task_id={task_id}",
+    )
+
+
+def notify_task_status_changed(
+    db: Session,
+    *,
+    project: Project,
+    task_id: int,
+    task_title: str,
+    old_status: str,
+    new_status: str,
+    assignee_ids: list[int] | set[int] | None,
+    actor: User,
+) -> int:
+    """Notify leaders + assignees when task status changes."""
+    if (old_status or "") == (new_status or ""):
+        return 0
+    recipients = project_org_leader_ids(db, project)
+    for uid in assignee_ids or []:
+        if int(uid) > 0:
+            recipients.add(int(uid))
+    old_label = TASK_STATUS_LABELS.get(str(old_status), str(old_status))
+    new_label = TASK_STATUS_LABELS.get(str(new_status), str(new_status))
+    title_text = (task_title or f"Task #{task_id}").strip()
+    return create_notifications(
+        db,
+        recipient_ids=recipients,
+        kind=KIND_TASK_STATUS,
+        project_id=project.id,
+        actor_id=actor.id if actor else None,
+        title=f"Status task · {project.name}",
+        body=f"{title_text}: {old_label} → {new_label}",
+        entity_type=ENTITY_TASK,
+        entity_id=task_id,
+        open_url=f"/tasks?project_id={project.id}&task_id={task_id}",
+    )
+
+
+def notify_sprint_status_changed(
+    db: Session,
+    *,
+    project: Project,
+    sprint_id: int,
+    sprint_name: str,
+    old_status: str,
+    new_status: str,
+    actor: User,
+) -> int:
+    if (old_status or "") == (new_status or ""):
+        return 0
+    recipients = project_org_leader_ids(db, project)
+    old_label = SPRINT_STATUS_LABELS.get(str(old_status), str(old_status))
+    new_label = SPRINT_STATUS_LABELS.get(str(new_status), str(new_status))
+    name = (sprint_name or f"Sprint #{sprint_id}").strip()
+    return create_notifications(
+        db,
+        recipient_ids=recipients,
+        kind=KIND_SPRINT_STATUS,
+        project_id=project.id,
+        actor_id=actor.id if actor else None,
+        title=f"Status sprint · {project.name}",
+        body=f"{name}: {old_label} → {new_label}",
+        entity_type=ENTITY_SPRINT,
+        entity_id=sprint_id,
+        open_url=f"/sprints?project_id={project.id}&sprint_id={sprint_id}",
+    )
+
+
 def notify_ticket_assigned(
     db: Session,
     *,
@@ -247,7 +361,15 @@ def _to_out(row: AppNotification) -> MentionNotificationOut:
             else (
                 f"/tickets/{row.entity_id}"
                 if row.entity_type == ENTITY_TICKET and row.entity_id
-                else "/tasks"
+                else (
+                    f"/tasks?project_id={project_id}&task_id={row.entity_id}"
+                    if row.entity_type == ENTITY_TASK and row.entity_id
+                    else (
+                        f"/sprints?project_id={project_id}&sprint_id={row.entity_id}"
+                        if row.entity_type == ENTITY_SPRINT and row.entity_id
+                        else "/tasks"
+                    )
+                )
             )
         ),
         title=row.title or KIND_LABELS.get(kind, "Notifikasi"),

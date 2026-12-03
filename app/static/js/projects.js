@@ -508,28 +508,11 @@ function renderPicCell(project) {
     </div>`;
 }
 
-function ownershipLabel(project) {
-  const kind = String(project.owner_type || "unassigned");
-  if (kind === "division") {
-    return project.owner_division_name
-      ? `Divisi · ${project.owner_division_name}`
-      : "Divisi";
-  }
-  if (kind === "bidang") {
-    const bidang = project.owner_bidang_name || "";
-    const division = project.owner_division_name || "";
-    if (bidang && division) return `Bidang · ${bidang} (${division})`;
-    if (bidang) return `Bidang · ${bidang}`;
-    return "Bidang";
-  }
-  return "Belum diklasifikasi";
-}
-
 function renderList() {
   if (!state.projects.length) {
     els.list.innerHTML = `
       <tr>
-        <td colspan="10" class="list-empty">No projects found. Click <strong>+ New Project</strong> to create one.</td>
+        <td colspan="9" class="list-empty">No projects found. Click <strong>+ New Project</strong> to create one.</td>
       </tr>`;
     renderPagination();
     return;
@@ -538,7 +521,6 @@ function renderList() {
   els.list.innerHTML = state.projects
     .map((p) => {
       const pct = Math.round(p.progress || 0);
-      const owner = ownershipLabel(p);
       return `
       <tr class="project-row" data-id="${p.id}" tabindex="0" role="link" aria-label="Open ${escapeHtml(p.name)}">
         <td>
@@ -547,7 +529,6 @@ function renderList() {
             ${plainText(p.description) ? `<span>${escapeHtml(plainText(p.description))}</span>` : ""}
           </a>
         </td>
-        <td><span class="owner-pill ${escapeHtml(p.owner_type || "unassigned")}" title="${escapeHtml(owner)}">${escapeHtml(owner)}</span></td>
         <td class="col-pic">${renderPicCell(p)}</td>
         <td><span class="status-badge ${p.status}">${STATUS_LABEL[p.status] || p.status}</span></td>
         <td>

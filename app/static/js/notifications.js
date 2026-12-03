@@ -66,6 +66,15 @@
     if (kind === "ticket_assign") {
       return { label: item.kind_label || "Tiket baru", css: "is-ticket-assign" };
     }
+    if (kind === "task_created") {
+      return { label: item.kind_label || "Task baru", css: "is-task-created" };
+    }
+    if (kind === "task_status") {
+      return { label: item.kind_label || "Status task", css: "is-task-status" };
+    }
+    if (kind === "sprint_status") {
+      return { label: item.kind_label || "Status sprint", css: "is-sprint-status" };
+    }
     return { label: item.kind_label || "Mention", css: "is-mention" };
   }
 

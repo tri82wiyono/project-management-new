@@ -31,6 +31,7 @@ from app.routers import mobile_sprints as mobile_sprints_router
 from app.routers import mobile_tasks as mobile_tasks_router
 from app.routers import mobile_tickets as mobile_tickets_router
 from app.routers import mobile_account as mobile_account_router
+from app.routers import mobile_notifications as mobile_notifications_router
 from app.routers import api_management as api_management_router
 from app.routers import users as users_router
 from app.seed import seed_database
@@ -291,6 +292,7 @@ app.include_router(mobile_sprints_router.router)
 app.include_router(mobile_tasks_router.router)
 app.include_router(mobile_tickets_router.router)
 app.include_router(mobile_account_router.router)
+app.include_router(mobile_notifications_router.router)
 app.include_router(api_management_router.router)
 app.include_router(dashboard.router)
 app.include_router(projects.router)
@@ -800,6 +802,15 @@ def api_docs_flutter_nav_spec(request: Request, db: Session = Depends(get_db)):
     if denied:
         return denied
     return _docs_markdown_response("FLUTTER_NAV_SPEC.md")
+
+
+@app.get("/api-management/docs/flutter-workflow-spec.md")
+def api_docs_flutter_workflow_spec(request: Request, db: Session = Depends(get_db)):
+    """Raw markdown spek alur project/task/sprint + notifikasi mobile."""
+    denied = _require_page_permission(request, db, "api.manage", "settings.manage")
+    if denied:
+        return denied
+    return _docs_markdown_response("FLUTTER_WORKFLOW_SPEC.md")
 
 
 @app.get("/settings", response_class=HTMLResponse)

@@ -3,7 +3,7 @@
 {% block title %}Dokumentasi API · {{ app_name }}{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="/static/css/api-management.css?v=7" />
+  <link rel="stylesheet" href="/static/css/api-management.css?v=8" />
 {% endblock %}
 
 {% block content %}
@@ -18,9 +18,11 @@
           <button type="button" class="btn btn-primary" id="btn-copy-spec" data-spec-url="/api-management/docs/flutter-auth-spec.md">Salin spek Auth</button>
           <button type="button" class="btn btn-primary" id="btn-copy-dash-spec" data-spec-url="/api-management/docs/flutter-dashboard-spec.md">Salin spek Dashboard</button>
           <button type="button" class="btn btn-primary" id="btn-copy-nav-spec" data-spec-url="/api-management/docs/flutter-nav-spec.md">Salin spek Nav</button>
+          <button type="button" class="btn btn-primary" id="btn-copy-workflow-spec" data-spec-url="/api-management/docs/flutter-workflow-spec.md">Salin spek Workflow</button>
           <button type="button" class="btn btn-ghost" id="btn-copy-prompt">Salin prompt Auth</button>
           <button type="button" class="btn btn-ghost" id="btn-copy-dash-prompt">Salin prompt Dashboard</button>
           <button type="button" class="btn btn-ghost" id="btn-copy-nav-prompt">Salin prompt Nav</button>
+          <button type="button" class="btn btn-ghost" id="btn-copy-workflow-prompt">Salin prompt Workflow</button>
           <a class="btn btn-ghost" href="/api-management/simulator">Simulator</a>
         </div>
         <span class="muted" id="api-docs-copy-status" hidden></span>
@@ -40,6 +42,8 @@
         <li><a href="#nav-scope">Bottom nav — endpoint</a></li>
         <li><a href="#nav-account">Account — ubah password</a></li>
         <li><a href="#nav-prompt">Nav — prompt Cursor</a></li>
+        <li><a href="#workflow">Workflow Project→Task→Sprint</a></li>
+        <li><a href="#workflow-prompt">Workflow — prompt Cursor</a></li>
       </ol>
     </nav>
 
@@ -487,10 +491,51 @@ Semua request wajib Authorization: Bearer. Jangan pakai cookie /api web non-mobi
 Handle 401 refresh, 403 permission. UI Bahasa Indonesia.{% endraw %}</pre>
       <p class="muted api-docs-note">File spek penuh: <code>docs/FLUTTER_NAV_SPEC.md</code></p>
     </section>
+
+    <section class="api-mgmt-card" id="workflow">
+      <h2>16. Workflow mobile — Project → Task → Sprint</h2>
+      <p><strong>Tidak ada create project di mobile.</strong> User lihat project → detail workspace → kelola task &amp; sprint.</p>
+      <div class="api-mgmt-table-wrap">
+        <table class="api-mgmt-table">
+          <thead>
+            <tr><th>Aksi</th><th>Endpoint</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Detail workspace</td><td><code>GET /api/mobile/projects/{id}/workspace</code></td></tr>
+            <tr><td>Buat task</td><td><code>POST /api/mobile/tasks</code></td></tr>
+            <tr><td>Status task</td><td><code>PATCH /api/mobile/tasks/{id}/status</code> → todo / in_progress / review / done</td></tr>
+            <tr><td>Catatan task</td><td><code>GET/POST /api/mobile/tasks/{id}/notes</code></td></tr>
+            <tr><td>Buat tiket</td><td><code>POST /api/mobile/tickets</code> (+ <code>GET …/tickets/modules</code>)</td></tr>
+            <tr><td>Status sprint</td><td><code>PATCH /api/mobile/sprints/{id}/status</code> → planned / active / done</td></tr>
+            <tr><td>Notifikasi</td><td><code>GET /api/mobile/notifications</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">Notifikasi otomatis: <code>task_created</code>, <code>task_status</code>, <code>task_note</code>, <code>sprint_status</code>.</p>
+      <p class="muted api-docs-note">File: <code>docs/FLUTTER_WORKFLOW_SPEC.md</code></p>
+    </section>
+
+    <section class="api-mgmt-card" id="workflow-prompt">
+      <h2>17. Prompt Cursor — Workflow</h2>
+      <pre class="api-sim-pre" id="cursor-workflow-prompt-text">{% raw %}Lanjutkan Flutter Bank Sumut PMS.
+
+Alur mobile (JWT Bearer wajib, TIDAK create project):
+1) List project → GET /api/mobile/projects
+2) Detail → GET /api/mobile/projects/{id}/workspace (project+tasks+sprints+capabilities)
+3) Tambah task → POST /api/mobile/tasks {title, project_id, ...}
+4) Update status task → PATCH /api/mobile/tasks/{id}/status {status: todo|in_progress|review|done}
+5) Catatan task → GET/POST /api/mobile/tasks/{id}/notes {body, kind}
+6) Sprint list + PATCH /api/mobile/sprints/{id}/status {status: planned|active|done}
+7) Buat tiket → POST /api/mobile/tickets {project_id, title, module_name, priority, pic_ids, ...}
+   helper modul → GET /api/mobile/tickets/modules?project_id=
+8) Notifikasi → GET /api/mobile/notifications , unread-count, POST /read
+
+Hormati capabilities dari workspace. UI Bahasa Indonesia. Handle 401 refresh.{% endraw %}</pre>
+    </section>
   </div>
 
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/api-docs.js?v=3" defer></script>
+  <script src="/static/js/api-docs.js?v=5" defer></script>
 {% endblock %}

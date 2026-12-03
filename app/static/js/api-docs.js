@@ -3,6 +3,7 @@
   const promptEl = document.getElementById("cursor-prompt-text");
   const dashPromptEl = document.getElementById("cursor-dash-prompt-text");
   const navPromptEl = document.getElementById("cursor-nav-prompt-text");
+  const workflowPromptEl = document.getElementById("cursor-workflow-prompt-text");
 
   function flash(message, ok = true) {
     if (!statusEl) return;
@@ -89,6 +90,23 @@
       flash("Prompt Nav disalin.");
     } catch (err) {
       flash(err.message || "Gagal menyalin prompt nav", false);
+    }
+  });
+
+  document.getElementById("btn-copy-workflow-spec")?.addEventListener("click", async (event) => {
+    try {
+      await copySpecFromButton(event.currentTarget, "Spek Workflow");
+    } catch (err) {
+      flash(err.message || "Gagal menyalin spek workflow", false);
+    }
+  });
+
+  document.getElementById("btn-copy-workflow-prompt")?.addEventListener("click", async () => {
+    try {
+      await copyText((workflowPromptEl?.textContent || "").trim());
+      flash("Prompt Workflow disalin.");
+    } catch (err) {
+      flash(err.message || "Gagal menyalin prompt workflow", false);
     }
   });
 })();

@@ -1,4 +1,4 @@
-"""Mobile projects — JWT Bearer only."""
+"""Mobile projects — JWT Bearer only (view list/detail + nested tasks/sprints)."""
 
 from __future__ import annotations
 
@@ -8,8 +8,11 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.models import ProjectStatus, User
 from app.routers.projects import get_project, list_projects, project_stats
-from app.schemas.schemas import ProjectListResponse, ProjectOut, ProjectStats
-from app.services.mobile_deps import require_mobile_permission
+from app.routers.sprints import list_sprints
+from app.routers.tasks import list_tasks
+from app.schemas.schemas import ProjectListResponse, ProjectOut, ProjectStats, SprintOut, TaskOut
+from app.services.mobile_deps import require_mobile_any_permission, require_mobile_permission
+from app.services.roles import user_has_permission
 
 router = APIRouter(prefix="/api/mobile/projects", tags=["mobile-projects"])
 
@@ -75,3 +78,74 @@ def mobile_get_project(
     user: User = Depends(require_mobile_permission("projects.view")),
 ) -> ProjectOut:
     return get_project(project_id=project_id, db=db, user=user)
+
+
+@router.get("/{project_id}/workspace")
+def mobile_project_workspace(
+    project_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_mobile_permission("projects.view")),
+) -> dict:
+    """Detail project + tasks + sprints untuk layar detail mobile (tanpa create project)."""
+    project = get_project(project_id=project_id, db=db, user=user)
+    tasks: list[TaskOut] = []
+    sprints: list[SprintOut] = []
+    if user_has_permission(db, user, "tasks.view"):
+        tasks = list_tasks(project_id=project_id, db=db, user=user)
+    if user_has_permission(db, user, "sprints.view") or user_has_permission(db, user, "tasks.view"):
+        sprints = list_sprints(project_id=project_id, db=db, user=user)
+    return {
+        "ok": True,
+        "project": project,
+        "tasks": tasks,
+        "sprints": sprints,
+        "capabilities": {
+            "can_create_task": user_has_permission(db, user, "tasks.manage"),
+            "can_update_task_status": user_has_permission(db, user, "tasks.manage"),
+            "can_add_task_note": user_has_permission(db, user, "tasks.manage"),
+            "can_update_sprint_status": user_has_permission(db, user, "sprints.manage")
+            or user_has_permission(db, user, "tasks.manage"),
+            "can_create_ticket": user_has_permission(db, user, "tickets.manage"),
+            "can_create_project": False,
+        },
+    }
+
+
+@router.get("/{project_id}/tasks", response_model=list[TaskOut])
+def mobile_project_tasks(
+    project_id: int,
+    status_filter: str | None = Query(default=None, alias="status"),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_mobile_permission("tasks.view")),
+) -> list[TaskOut]:
+    from fastapi import HTTPException
+
+    from app.models.models import TaskStatus
+
+    status_enum = None
+    if status_filter:
+        try:
+            status_enum = TaskStatus(status_filter)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Status task tidak valid") from exc
+    return list_tasks(project_id=project_id, status_filter=status_enum, db=db, user=user)
+
+
+@router.get("/{project_id}/sprints", response_model=list[SprintOut])
+def mobile_project_sprints(
+    project_id: int,
+    status_filter: str | None = Query(default=None, alias="status"),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_mobile_any_permission("sprints.view", "tasks.view")),
+) -> list[SprintOut]:
+    from fastapi import HTTPException
+
+    from app.models.models import SprintStatus
+
+    status_enum = None
+    if status_filter:
+        try:
+            status_enum = SprintStatus(status_filter)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Status sprint tidak valid") from exc
+    return list_sprints(project_id=project_id, status_filter=status_enum, db=db, user=user)

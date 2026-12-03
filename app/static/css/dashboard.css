@@ -778,6 +778,21 @@ body.pm-busy-open .app-shell.sidebar-collapsed > .app-main {
   color: #6d28d9;
 }
 
+.notif-item.is-task-created .notif-kind {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.notif-item.is-task-status .notif-kind {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.notif-item.is-sprint-status .notif-kind {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
 .notif-item-meta {
   color: #3558c7;
   font-size: var(--text-xs);

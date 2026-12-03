@@ -4,53 +4,22 @@ Web UI tetap memakai **session cookie**. Android / Flutter memakai **JWT Bearer*
 
 ## Spek Flutter
 
-| Fase | Dokumen | In-app |
-|------|---------|--------|
-| 1 Auth | [`FLUTTER_AUTH_SPEC.md`](./FLUTTER_AUTH_SPEC.md) | `/api-management/docs` |
-| 2 Dashboard | [`FLUTTER_DASHBOARD_SPEC.md`](./FLUTTER_DASHBOARD_SPEC.md) | `/api-management/docs` |
-| 3 Bottom nav | [`FLUTTER_NAV_SPEC.md`](./FLUTTER_NAV_SPEC.md) | `/api-management/docs` |
+| Fase | Dokumen |
+|------|---------|
+| 1 Auth | [`FLUTTER_AUTH_SPEC.md`](./FLUTTER_AUTH_SPEC.md) |
+| 2 Dashboard | [`FLUTTER_DASHBOARD_SPEC.md`](./FLUTTER_DASHBOARD_SPEC.md) |
+| 3 Bottom nav | [`FLUTTER_NAV_SPEC.md`](./FLUTTER_NAV_SPEC.md) |
+| 4 Project→Task→Sprint + notifikasi | [`FLUTTER_WORKFLOW_SPEC.md`](./FLUTTER_WORKFLOW_SPEC.md) |
 
-Raw copy:
+In-app: **API Management → Dokumentasi** (tombol salin spek).
 
-- `/api-management/docs/flutter-auth-spec.md`
-- `/api-management/docs/flutter-dashboard-spec.md`
-- `/api-management/docs/flutter-nav-spec.md`
+## Ringkas workflow mobile
 
-## Auth
+- **Tidak** create project dari mobile
+- Lihat project → detail workspace → tasks & sprints
+- Buat task, update status task, catatan task
+- Buat tiket: `POST /api/mobile/tickets`
+- Update status sprint
+- Notifikasi: `/api/mobile/notifications`
 
-| Method | Path | Auth |
-|--------|------|------|
-| POST | `/api/mobile/auth/login` | — |
-| POST | `/api/mobile/auth/refresh` | — |
-| POST | `/api/mobile/auth/logout` | opsional Bearer |
-| GET | `/api/mobile/auth/me` | Bearer |
-
-## Dashboard
-
-| Method | Path |
-|--------|------|
-| GET | `/api/mobile/dashboard/home` |
-| GET | `/api/mobile/dashboard/summary` |
-| GET | `/api/mobile/dashboard/workspace` |
-| GET | `/api/mobile/dashboard/kpi` |
-
-## Bottom nav modules
-
-| Method | Path | Permission |
-|--------|------|------------|
-| GET | `/api/mobile/nav/bootstrap` | JWT |
-| GET | `/api/mobile/projects` | `projects.view` |
-| GET | `/api/mobile/projects/stats` | `projects.view` |
-| GET | `/api/mobile/projects/{id}` | `projects.view` |
-| GET | `/api/mobile/sprints` | `sprints.view` / `tasks.view` |
-| GET | `/api/mobile/sprints/{id}` | `sprints.view` / `tasks.view` |
-| GET | `/api/mobile/tasks` | `tasks.view` |
-| GET | `/api/mobile/tasks/{id}` | `tasks.view` |
-| GET | `/api/mobile/tickets` | `tickets.view` |
-| GET | `/api/mobile/tickets/stats` | `tickets.view` |
-| GET | `/api/mobile/tickets/{id}` | `tickets.view` |
-| GET | `/api/mobile/account` | JWT |
-| PATCH | `/api/mobile/account` | JWT |
-| POST | `/api/mobile/account/change-password` | JWT |
-
-Semua jalur `/api/mobile/*` bisnis **menolak cookie** — hanya Bearer access token.
+Detail request/response: lihat `FLUTTER_WORKFLOW_SPEC.md`.
