@@ -63,6 +63,12 @@ const state = {
   suggestions: [],
   highlightIndex: -1,
   picSearch: "",
+  projectSuggestions: [],
+  projectHighlight: -1,
+  projectSearch: "",
+  filterProjectSuggestions: [],
+  filterProjectHighlight: -1,
+  filterProjectSearch: "",
   editingId: null,
   openMenuId: null,
   suppressBackdropCloseUntil: 0,
@@ -80,6 +86,10 @@ const els = {
   search: document.getElementById("ticket-search"),
   topSearch: document.getElementById("global-search") || document.getElementById("search-input"),
   projectFilter: document.getElementById("ticket-project-filter"),
+  projectFilterWrap: document.getElementById("ticket-project-filter-wrap"),
+  projectFilterSearch: document.getElementById("ticket-project-filter-search"),
+  projectFilterDropdown: document.getElementById("ticket-project-filter-dropdown"),
+  projectFilterOptions: document.getElementById("ticket-project-filter-options"),
   moduleFilter: document.getElementById("ticket-module-filter"),
   categoryFilter: document.getElementById("ticket-category-filter"),
   statusFilter: document.getElementById("ticket-status-filter"),
@@ -98,6 +108,10 @@ const els = {
   ticketNumber: document.getElementById("field-ticket-number"),
   recordType: document.getElementById("field-record-type"),
   project: document.getElementById("field-project"),
+  projectCombo: document.getElementById("project-combobox"),
+  projectSearch: document.getElementById("project-search"),
+  projectDropdown: document.getElementById("project-dropdown"),
+  projectOptions: document.getElementById("project-options"),
   module: document.getElementById("field-module"),
   title: document.getElementById("field-title"),
   description: document.getElementById("field-description"),
@@ -240,12 +254,138 @@ function removePic(userId) {
   if (!els.picDropdown.hidden) renderPicOptions();
 }
 
-function fillProjectSelects() {
-  const options = state.projects
-    .map((p) => `<option value="${p.id}">${escapeHtml(p.name)}</option>`)
+function projectById(id) {
+  const n = Number(id);
+  if (!n) return null;
+  return state.projects.find((p) => Number(p.id) === n) || null;
+}
+
+function filterProjects(query = "") {
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) return state.projects.slice(0, 40);
+  return state.projects
+    .filter((p) => {
+      const name = String(p.name || "").toLowerCase();
+      const code = String(p.code || p.project_code || "").toLowerCase();
+      return name.includes(q) || code.includes(q);
+    })
+    .slice(0, 40);
+}
+
+function setFormProject(projectId, { syncSearch = true, reloadModules = true, moduleName = "" } = {}) {
+  const id = projectId ? String(projectId) : "";
+  if (els.project) els.project.value = id;
+  const project = projectById(id);
+  if (syncSearch && els.projectSearch) {
+    els.projectSearch.value = project?.name || "";
+    state.projectSearch = els.projectSearch.value;
+  }
+  if (reloadModules) {
+    loadModulesForProject(id, moduleName);
+  }
+}
+
+function renderFormProjectOptions() {
+  if (!els.projectOptions) return;
+  state.projectSuggestions = filterProjects(state.projectSearch);
+  if (!state.projectSuggestions.length) {
+    els.projectOptions.innerHTML = `<div class="tk-combobox-empty">${
+      state.projectSearch.trim() ? "Project tidak ditemukan" : "Belum ada project"
+    }</div>`;
+    return;
+  }
+  els.projectOptions.innerHTML = state.projectSuggestions
+    .map((p, index) => {
+      const active = index === state.projectHighlight ? " active" : "";
+      return `<button type="button" class="tk-combobox-option${active}" role="option" data-project-id="${p.id}">${escapeHtml(
+        p.name
+      )}</button>`;
+    })
     .join("");
-  els.projectFilter.innerHTML = `<option value="">Pilih Project</option>${options}`;
-  els.project.innerHTML = `<option value="">Pilih project…</option>${options}`;
+}
+
+function openFormProjectDropdown() {
+  if (!els.projectDropdown || !els.projectSearch) return;
+  els.projectDropdown.hidden = false;
+  els.projectSearch.setAttribute("aria-expanded", "true");
+  state.projectHighlight = state.projectSuggestions.length ? 0 : -1;
+  renderFormProjectOptions();
+}
+
+function closeFormProjectDropdown() {
+  if (!els.projectDropdown || !els.projectSearch) return;
+  els.projectDropdown.hidden = true;
+  els.projectSearch.setAttribute("aria-expanded", "false");
+  state.projectHighlight = -1;
+  // Restore label for selected project if user typed without picking.
+  const selected = projectById(els.project?.value);
+  if (selected && els.projectSearch.value.trim() !== selected.name) {
+    els.projectSearch.value = selected.name;
+    state.projectSearch = selected.name;
+  } else if (!selected && els.projectSearch && !els.project?.value) {
+    // keep typed text
+  }
+}
+
+function setFilterProject(projectId, { syncSearch = true } = {}) {
+  const id = projectId ? String(projectId) : "";
+  state.projectId = id;
+  if (els.projectFilter) els.projectFilter.value = id;
+  const project = projectById(id);
+  if (syncSearch && els.projectFilterSearch) {
+    els.projectFilterSearch.value = project?.name || "";
+    state.filterProjectSearch = els.projectFilterSearch.value;
+  }
+}
+
+function renderFilterProjectOptions() {
+  if (!els.projectFilterOptions) return;
+  const matches = filterProjects(state.filterProjectSearch);
+  const rows = [{ id: "", name: "Semua project" }, ...matches];
+  state.filterProjectSuggestions = rows;
+  els.projectFilterOptions.innerHTML = rows
+    .map((p, index) => {
+      const active = index === state.filterProjectHighlight ? " active" : "";
+      const label = p.id ? escapeHtml(p.name) : "Semua project";
+      return `<button type="button" class="tkm-combobox-option${active}" role="option" data-filter-project-id="${p.id}">${label}</button>`;
+    })
+    .join("");
+}
+
+function openFilterProjectDropdown() {
+  if (!els.projectFilterDropdown || !els.projectFilterSearch) return;
+  els.projectFilterDropdown.hidden = false;
+  els.projectFilterSearch.setAttribute("aria-expanded", "true");
+  state.filterProjectHighlight = 0;
+  renderFilterProjectOptions();
+}
+
+function closeFilterProjectDropdown() {
+  if (!els.projectFilterDropdown || !els.projectFilterSearch) return;
+  els.projectFilterDropdown.hidden = true;
+  els.projectFilterSearch.setAttribute("aria-expanded", "false");
+  state.filterProjectHighlight = -1;
+  const selected = projectById(state.projectId);
+  if (selected) {
+    els.projectFilterSearch.value = selected.name;
+    state.filterProjectSearch = selected.name;
+  } else if (!state.projectId) {
+    els.projectFilterSearch.value = "";
+    state.filterProjectSearch = "";
+  }
+}
+
+async function loadAllProjects() {
+  const items = [];
+  let page = 1;
+  let pages = 1;
+  do {
+    const res = await api(`/api/projects?page=${page}&page_size=100`);
+    items.push(...(res.items || []));
+    pages = Number(res.pages || 1);
+    page += 1;
+  } while (page <= pages && page <= 20);
+  return items;
 }
 
 function fillModuleFilter() {
@@ -273,7 +413,8 @@ function renderModules(selected = "") {
 
   const options = [...state.modules];
   const selectedValue = (selected || "").trim();
-  if (selectedValue && !options.some((m) => m.casefold() === selectedValue.casefold())) {
+  const selectedKey = selectedValue.toLowerCase();
+  if (selectedValue && !options.some((m) => String(m).toLowerCase() === selectedKey)) {
     options.unshift(selectedValue);
   }
 
@@ -290,8 +431,7 @@ function renderModules(selected = "") {
   if (selectedValue) {
     els.module.value = selectedValue;
     if (els.module.value !== selectedValue) {
-      // Fallback if browser option matching is strict
-      const match = options.find((m) => m.casefold() === selectedValue.casefold());
+      const match = options.find((m) => String(m).toLowerCase() === selectedKey);
       if (match) els.module.value = match;
     }
   } else {
@@ -523,7 +663,12 @@ function openModal(edit = null) {
     }
   }
   if (els.recordType) els.recordType.value = edit?.record_type || "ticket_kendala";
-  if (els.project) els.project.value = edit?.project_id ? String(edit.project_id) : "";
+  setFormProject(edit?.project_id || "", {
+    syncSearch: true,
+    reloadModules: true,
+    moduleName: edit?.module_name || "",
+  });
+  closeFormProjectDropdown();
   if (els.title) els.title.value = edit?.title || "";
   if (els.description) els.description.value = edit?.description || "";
   if (els.priority) els.priority.value = edit?.priority || "medium";
@@ -540,15 +685,13 @@ function openModal(edit = null) {
   renderPicChips();
   closePicDropdown();
   renderAttachments();
-  renderModules();
-  loadModulesForProject(els.project?.value || "", edit?.module_name || "");
   state.suppressBackdropCloseUntil = Date.now() + 800;
   els.modal.hidden = false;
   els.modal.classList.add("is-open");
   document.body.classList.add("tk-modal-open");
   // Focus first field so the open button doesn't keep focus / receive the next key/click.
   window.setTimeout(() => {
-    if (els.project && !els.project.value) els.project.focus();
+    if (els.projectSearch && !els.project?.value) els.projectSearch.focus();
     else if (els.module && !els.module.disabled && !els.module.value) els.module.focus();
     else if (els.title) els.title.focus();
   }, 0);
@@ -820,13 +963,6 @@ function bindEvents() {
     onSearch();
   });
 
-  els.projectFilter?.addEventListener("change", async () => {
-    state.projectId = els.projectFilter.value;
-    state.moduleName = "";
-    state.page = 1;
-    await loadFilterModules();
-    loadTickets().catch(console.error);
-  });
   els.moduleFilter?.addEventListener("change", () => {
     state.moduleName = els.moduleFilter.value;
     state.page = 1;
@@ -855,7 +991,8 @@ function bindEvents() {
     state.page = 1;
     if (els.search) els.search.value = "";
     if (els.topSearch) els.topSearch.value = "";
-    if (els.projectFilter) els.projectFilter.value = "";
+    setFilterProject("", { syncSearch: true });
+    closeFilterProjectDropdown();
     if (els.moduleFilter) els.moduleFilter.value = "";
     if (els.categoryFilter) els.categoryFilter.value = "";
     if (els.statusFilter) els.statusFilter.value = "";
@@ -892,6 +1029,10 @@ function bindEvents() {
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && els.modal && !els.modal.hidden) {
+      if (els.projectDropdown && !els.projectDropdown.hidden) {
+        closeFormProjectDropdown();
+        return;
+      }
       if (els.picDropdown && !els.picDropdown.hidden) {
         closePicDropdown();
         return;
@@ -900,8 +1041,104 @@ function bindEvents() {
     }
   });
 
-  els.project?.addEventListener("change", () => {
-    loadModulesForProject(els.project.value, "");
+  els.projectSearch?.addEventListener("focus", () => {
+    state.projectSearch = els.projectSearch.value;
+    openFormProjectDropdown();
+  });
+  els.projectSearch?.addEventListener("input", () => {
+    state.projectSearch = els.projectSearch.value;
+    // Typing clears current selection until user picks again.
+    if (els.project?.value) {
+      els.project.value = "";
+      loadModulesForProject("", "");
+    }
+    openFormProjectDropdown();
+  });
+  els.projectSearch?.addEventListener("keydown", (e) => {
+    if (els.projectDropdown?.hidden) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        openFormProjectDropdown();
+      }
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      state.projectHighlight = Math.min(
+        state.projectHighlight + 1,
+        state.projectSuggestions.length - 1
+      );
+      renderFormProjectOptions();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      state.projectHighlight = Math.max(state.projectHighlight - 1, 0);
+      renderFormProjectOptions();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const pick = state.projectSuggestions[state.projectHighlight];
+      if (pick) {
+        setFormProject(pick.id, { syncSearch: true, reloadModules: true });
+        closeFormProjectDropdown();
+      }
+    } else if (e.key === "Escape") {
+      closeFormProjectDropdown();
+    }
+  });
+  els.projectOptions?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-project-id]");
+    if (!btn) return;
+    setFormProject(btn.dataset.projectId, { syncSearch: true, reloadModules: true });
+    closeFormProjectDropdown();
+  });
+
+  els.projectFilterSearch?.addEventListener("focus", () => {
+    state.filterProjectSearch = els.projectFilterSearch.value;
+    openFilterProjectDropdown();
+  });
+  els.projectFilterSearch?.addEventListener("input", () => {
+    state.filterProjectSearch = els.projectFilterSearch.value;
+    openFilterProjectDropdown();
+  });
+  els.projectFilterSearch?.addEventListener("keydown", (e) => {
+    if (els.projectFilterDropdown?.hidden) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        openFilterProjectDropdown();
+      }
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      state.filterProjectHighlight = Math.min(
+        state.filterProjectHighlight + 1,
+        state.filterProjectSuggestions.length - 1
+      );
+      renderFilterProjectOptions();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      state.filterProjectHighlight = Math.max(state.filterProjectHighlight - 1, 0);
+      renderFilterProjectOptions();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const pick = state.filterProjectSuggestions[state.filterProjectHighlight];
+      if (!pick) return;
+      setFilterProject(pick.id || "", { syncSearch: true });
+      closeFilterProjectDropdown();
+      state.moduleName = "";
+      state.page = 1;
+      loadFilterModules().then(() => loadTickets()).catch(console.error);
+    } else if (e.key === "Escape") {
+      closeFilterProjectDropdown();
+    }
+  });
+  els.projectFilterOptions?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-filter-project-id]");
+    if (!btn) return;
+    setFilterProject(btn.dataset.filterProjectId || "", { syncSearch: true });
+    closeFilterProjectDropdown();
+    state.moduleName = "";
+    state.page = 1;
+    loadFilterModules().then(() => loadTickets()).catch(console.error);
   });
 
   els.picSearch?.addEventListener("focus", openPicDropdown);
@@ -991,6 +1228,8 @@ function bindEvents() {
 
   document.addEventListener("click", (e) => {
     if (!e.target.closest("#pic-multiselect")) closePicDropdown();
+    if (!e.target.closest("#project-combobox")) closeFormProjectDropdown();
+    if (!e.target.closest("#ticket-project-filter-wrap")) closeFilterProjectDropdown();
   });
 
   els.pagination?.addEventListener("click", (e) => {
@@ -1011,13 +1250,13 @@ function bindEvents() {
 async function init() {
   bindEvents();
   try {
-    const [projectsRes, users] = await Promise.all([
-      api("/api/projects?page=1&page_size=100"),
+    const [projects, users] = await Promise.all([
+      loadAllProjects(),
       api("/api/team?active_only=true"),
     ]);
-    state.projects = projectsRes.items || [];
+    state.projects = projects;
     state.users = users || [];
-    fillProjectSelects();
+    setFilterProject(state.projectId || "", { syncSearch: true });
     await refreshAll();
   } catch (err) {
     els.list.innerHTML = `<tr><td colspan="9" class="tickets-empty">${escapeHtml(

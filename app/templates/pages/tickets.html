@@ -4,9 +4,33 @@
 
 {% block head_extra %}
   <link rel="stylesheet" href="/static/css/projects.css?v=37" />
-  <link rel="stylesheet" href="/static/css/tickets.css?v=16" />
+  <link rel="stylesheet" href="/static/css/tickets.css?v=17" />
   <style>
     .tickets-page { width: min(1200px, 100%); display: grid; gap: 14px; }
+    .tkm-filter-combo {
+      position: relative; min-width: 200px; max-width: 240px; flex: 1 1 200px;
+    }
+    .tkm-combobox-input {
+      width: 100%; min-height: 36px; padding: 0 12px; border-radius: 12px;
+      border: 1px solid #e2e8f0; background: #fff; font: inherit; font-weight: 650;
+      color: #0f172a; box-sizing: border-box;
+    }
+    .tkm-combobox-input:focus {
+      outline: none; border-color: #5b8cff;
+      box-shadow: 0 0 0 3px rgba(63, 110, 245, 0.14);
+    }
+    .tkm-combobox-dropdown {
+      position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 4px);
+      max-height: 240px; overflow: auto; border-radius: 12px; border: 1px solid #e4e7ec;
+      background: #fff; box-shadow: 0 12px 28px rgba(16, 24, 40, 0.12);
+    }
+    .tkm-combobox-dropdown[hidden] { display: none !important; }
+    .tkm-combobox-option {
+      display: block; width: 100%; text-align: left; border: 0; background: transparent;
+      padding: 9px 12px; font: inherit; font-size: 0.78rem; color: #12233f; cursor: pointer;
+    }
+    .tkm-combobox-option:hover, .tkm-combobox-option.active { background: #f3f7ff; color: #1f5fd6; }
+    .tkm-combobox-empty { padding: 10px 12px; color: #98a2b3; font-size: 0.74rem; }
     .tkm-hero {
       display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 14px; align-items: stretch;
       padding: 18px 20px; border-radius: 20px; border: 1px solid #e4ecf8;
@@ -134,9 +158,22 @@
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         <input id="ticket-search" type="search" placeholder="Cari tiket, kode, atau pelapor…" autocomplete="off" />
       </label>
-      <select class="tkm-filter" id="ticket-project-filter" aria-label="Filter project">
-        <option value="">Pilih Project</option>
-      </select>
+      <div class="tkm-combobox tkm-filter-combo" id="ticket-project-filter-wrap" aria-label="Filter project">
+        <input type="hidden" id="ticket-project-filter" value="" />
+        <input
+          type="search"
+          id="ticket-project-filter-search"
+          class="tkm-combobox-input"
+          placeholder="Cari / pilih project…"
+          autocomplete="off"
+          aria-autocomplete="list"
+          aria-expanded="false"
+          aria-controls="ticket-project-filter-options"
+        />
+        <div class="tkm-combobox-dropdown" id="ticket-project-filter-dropdown" hidden>
+          <div class="tkm-combobox-options" id="ticket-project-filter-options" role="listbox"></div>
+        </div>
+      </div>
       <select class="tkm-filter" id="ticket-category-filter" aria-label="Filter kategori">
         <option value="">Pilih Kategori</option>
         <option value="ticket_kendala">Kendala / Bug</option>
@@ -217,9 +254,22 @@
         <div class="field-row">
           <label class="field">
             <span>Project <em>*</em></span>
-            <select id="field-project" name="project_id" required>
-              <option value="">Pilih project…</option>
-            </select>
+            <div class="tk-combobox" id="project-combobox">
+              <input type="hidden" id="field-project" name="project_id" value="" required />
+              <input
+                type="search"
+                id="project-search"
+                class="tk-combobox-input"
+                placeholder="Ketik nama project…"
+                autocomplete="off"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="project-options"
+              />
+              <div class="tk-combobox-dropdown" id="project-dropdown" hidden>
+                <div class="tk-combobox-options" id="project-options" role="listbox"></div>
+              </div>
+            </div>
           </label>
           <label class="field">
             <span>Modul <em>*</em></span>
@@ -331,5 +381,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/tickets.js?v=12" defer></script>
+  <script src="/static/js/tickets.js?v=13" defer></script>
 {% endblock %}
