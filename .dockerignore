@@ -18,9 +18,10 @@ secrets/
 prod.env
 *.prod.env
 
-# Docs, tests, backups, local artifacts
+# Docs (keep docs/ in context — Flutter auth spec is served from the image),
+# tests, backups, local artifacts
 *.md
-docs/
+!docs/*.md
 backups/
 tests/
 scripts/run_phase5_e2e.sh
