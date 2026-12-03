@@ -1,8 +1,7 @@
 (() => {
   const statusEl = document.getElementById("api-docs-copy-status");
-  const btnSpec = document.getElementById("btn-copy-spec");
-  const btnPrompt = document.getElementById("btn-copy-prompt");
   const promptEl = document.getElementById("cursor-prompt-text");
+  const dashPromptEl = document.getElementById("cursor-dash-prompt-text");
 
   function flash(message, ok = true) {
     if (!statusEl) return;
@@ -32,27 +31,46 @@
     ta.remove();
   }
 
-  btnSpec?.addEventListener("click", async () => {
+  async function copySpecFromButton(btn, label) {
+    const url = btn?.getAttribute("data-spec-url");
+    if (!url) throw new Error("URL spek tidak ada");
+    const res = await fetch(url, { credentials: "same-origin" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    await copyText(await res.text());
+    flash(`${label} disalin. Tempel ke Cursor.`);
+  }
+
+  document.getElementById("btn-copy-spec")?.addEventListener("click", async (event) => {
     try {
-      const res = await fetch("/api-management/docs/flutter-auth-spec.md", {
-        credentials: "same-origin",
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const text = await res.text();
-      await copyText(text);
-      flash("Spek lengkap disalin. Tempel ke Cursor.");
+      await copySpecFromButton(event.currentTarget, "Spek Auth");
     } catch (err) {
-      flash(err.message || "Gagal menyalin spek", false);
+      flash(err.message || "Gagal menyalin spek auth", false);
     }
   });
 
-  btnPrompt?.addEventListener("click", async () => {
+  document.getElementById("btn-copy-dash-spec")?.addEventListener("click", async (event) => {
     try {
-      const text = (promptEl?.textContent || "").trim();
-      await copyText(text);
-      flash("Prompt Cursor disalin.");
+      await copySpecFromButton(event.currentTarget, "Spek Dashboard");
+    } catch (err) {
+      flash(err.message || "Gagal menyalin spek dashboard", false);
+    }
+  });
+
+  document.getElementById("btn-copy-prompt")?.addEventListener("click", async () => {
+    try {
+      await copyText((promptEl?.textContent || "").trim());
+      flash("Prompt Auth disalin.");
     } catch (err) {
       flash(err.message || "Gagal menyalin prompt", false);
+    }
+  });
+
+  document.getElementById("btn-copy-dash-prompt")?.addEventListener("click", async () => {
+    try {
+      await copyText((dashPromptEl?.textContent || "").trim());
+      flash("Prompt Dashboard disalin.");
+    } catch (err) {
+      flash(err.message || "Gagal menyalin prompt dashboard", false);
     }
   });
 })();

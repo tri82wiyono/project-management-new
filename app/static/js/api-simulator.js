@@ -16,6 +16,7 @@
     btnSimLogout: document.getElementById("btn-sim-logout"),
     btnSimMe: document.getElementById("btn-sim-me"),
     btnSimRefreshToken: document.getElementById("btn-sim-refresh-token"),
+    btnSimDashboard: document.getElementById("btn-sim-dashboard"),
     btnSimTickets: document.getElementById("btn-sim-tickets"),
     btnSimSend: document.getElementById("btn-sim-send"),
   };
@@ -72,9 +73,11 @@
       els.simTokenPill.textContent = loggedIn ? "JWT aktif" : "Belum login JWT";
       els.simTokenPill.className = `api-mgmt-pill ${loggedIn ? "is-on" : ""}`;
     }
-    [els.btnSimLogout, els.btnSimMe, els.btnSimRefreshToken, els.btnSimTickets].forEach((btn) => {
-      if (btn) btn.disabled = !loggedIn;
-    });
+    [els.btnSimLogout, els.btnSimMe, els.btnSimRefreshToken, els.btnSimDashboard, els.btnSimTickets].forEach(
+      (btn) => {
+        if (btn) btn.disabled = !loggedIn;
+      }
+    );
   }
 
   function showSimResponse(meta, payload) {
@@ -176,6 +179,14 @@
         refreshToken: data.refresh_token || "",
         expiresIn: data.expires_in ?? null,
       });
+    } catch {
+      /* response already shown */
+    }
+  });
+
+  els.btnSimDashboard?.addEventListener("click", async () => {
+    try {
+      await simFetch("/api/mobile/dashboard/home");
     } catch {
       /* response already shown */
     }

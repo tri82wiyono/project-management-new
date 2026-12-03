@@ -2,17 +2,19 @@
 
 Web UI tetap memakai **session cookie**. Android / Flutter memakai **JWT Bearer**.
 
-## Spek Flutter (fase 1 — auth only)
+## Spek Flutter
 
-Dokumentasi lengkap untuk generate app Flutter ada di:
+| Fase | Dokumen | In-app |
+|------|---------|--------|
+| 1 Auth | [`FLUTTER_AUTH_SPEC.md`](./FLUTTER_AUTH_SPEC.md) | `/api-management/docs` + salin spek Auth |
+| 2 Dashboard | [`FLUTTER_DASHBOARD_SPEC.md`](./FLUTTER_DASHBOARD_SPEC.md) | `/api-management/docs` + salin spek Dashboard |
 
-- **In-app:** menu **API Management → Dokumentasi** (`/api-management/docs`)
-- **Repo:** [`docs/FLUTTER_AUTH_SPEC.md`](./FLUTTER_AUTH_SPEC.md)
-- **Raw copy:** `/api-management/docs/flutter-auth-spec.md`
+Raw copy:
 
-Fase 1 hanya autentikasi (login / refresh / me / logout). Modul bisnis (tickets, projects, …) spek terpisah.
+- `/api-management/docs/flutter-auth-spec.md`
+- `/api-management/docs/flutter-dashboard-spec.md`
 
-## Ringkas endpoint auth
+## Auth endpoints
 
 | Method | Path | Auth | Keterangan |
 |--------|------|------|------------|
@@ -21,6 +23,22 @@ Fase 1 hanya autentikasi (login / refresh / me / logout). Modul bisnis (tickets,
 | POST | `/api/mobile/auth/logout` | opsional Bearer | Cabut refresh (atau semua) |
 | GET | `/api/mobile/auth/me` | Bearer | Profil user |
 
-Login mobile **tanpa captcha dan tanpa MFA**. Lockout password tetap berlaku.
+Login mobile **tanpa captcha dan tanpa MFA**.
 
-Detail request/response, error codes, arsitektur Flutter, dan prompt Cursor: lihat `FLUTTER_AUTH_SPEC.md`.
+## Dashboard endpoints (JWT wajib)
+
+Prefix `/api/mobile/dashboard/*` **menolak cookie web** — hanya Bearer access token + permission `dashboard.view`.
+
+| Method | Path | Keterangan |
+|--------|------|------------|
+| GET | `/api/mobile/dashboard/home` | Home ringan (disarankan Flutter) |
+| GET | `/api/mobile/dashboard/summary` | Bootstrap penuh |
+| GET | `/api/mobile/dashboard/workspace` | Filter divisi |
+| GET | `/api/mobile/dashboard/kpi` | KPI saja |
+
+Query opsional: `division_id`.
+
+```http
+GET /api/mobile/dashboard/home
+Authorization: Bearer <access_token>
+```

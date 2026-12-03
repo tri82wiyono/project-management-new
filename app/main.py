@@ -24,6 +24,7 @@ from app.routers import settings as settings_router, tasks, team, timeline as ti
 from app.routers import sprints as sprints_router
 from app.routers import tickets as tickets_router
 from app.routers import mobile_auth as mobile_auth_router
+from app.routers import mobile_dashboard as mobile_dashboard_router
 from app.routers import api_management as api_management_router
 from app.routers import users as users_router
 from app.seed import seed_database
@@ -277,6 +278,7 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 
 app.include_router(auth_router.router)
 app.include_router(mobile_auth_router.router)
+app.include_router(mobile_dashboard_router.router)
 app.include_router(api_management_router.router)
 app.include_router(dashboard.router)
 app.include_router(projects.router)
@@ -738,33 +740,45 @@ def api_docs_page(request: Request, db: Session = Depends(get_db)) -> HTMLRespon
         db,
         active_page="api_docs",
         page_title="Dokumentasi API",
-        page_subtitle="Spek autentikasi JWT untuk Flutter Android (fase 1).",
+        page_subtitle="Spek JWT Flutter: auth + dashboard mobile.",
     )
     return templates.TemplateResponse(request, "pages/api-docs.html", context)
 
 
-@app.get("/api-management/docs/flutter-auth-spec.md")
-def api_docs_flutter_auth_spec(request: Request, db: Session = Depends(get_db)):
-    """Raw markdown spek — for copy/paste into Cursor AI."""
+def _docs_markdown_response(filename: str):
     from fastapi.responses import PlainTextResponse
 
-    denied = _require_page_permission(request, db, "api.manage", "settings.manage")
-    if denied:
-        return denied
-    # Repo / Docker: <root>/docs/FLUTTER_AUTH_SPEC.md (WORKDIR /app → /app/docs)
     candidates = [
-        BASE_DIR.parent / "docs" / "FLUTTER_AUTH_SPEC.md",
-        Path("/app/docs/FLUTTER_AUTH_SPEC.md"),
-        BASE_DIR / "docs" / "FLUTTER_AUTH_SPEC.md",
+        BASE_DIR.parent / "docs" / filename,
+        Path("/app/docs") / filename,
+        BASE_DIR / "docs" / filename,
     ]
     path = next((p for p in candidates if p.is_file()), None)
     if path is None:
-        return PlainTextResponse("FLUTTER_AUTH_SPEC.md tidak ditemukan", status_code=404)
+        return PlainTextResponse(f"{filename} tidak ditemukan", status_code=404)
     return PlainTextResponse(
         path.read_text(encoding="utf-8"),
         media_type="text/markdown; charset=utf-8",
         headers={"Cache-Control": "no-store"},
     )
+
+
+@app.get("/api-management/docs/flutter-auth-spec.md")
+def api_docs_flutter_auth_spec(request: Request, db: Session = Depends(get_db)):
+    """Raw markdown spek auth — for copy/paste into Cursor AI."""
+    denied = _require_page_permission(request, db, "api.manage", "settings.manage")
+    if denied:
+        return denied
+    return _docs_markdown_response("FLUTTER_AUTH_SPEC.md")
+
+
+@app.get("/api-management/docs/flutter-dashboard-spec.md")
+def api_docs_flutter_dashboard_spec(request: Request, db: Session = Depends(get_db)):
+    """Raw markdown spek dashboard mobile — for copy/paste into Cursor AI."""
+    denied = _require_page_permission(request, db, "api.manage", "settings.manage")
+    if denied:
+        return denied
+    return _docs_markdown_response("FLUTTER_DASHBOARD_SPEC.md")
 
 
 @app.get("/settings", response_class=HTMLResponse)

@@ -79,7 +79,25 @@ def api_management_overview(
             {"method": "POST", "path": "/api/mobile/auth/refresh", "auth": False, "note": "Refresh token"},
             {"method": "POST", "path": "/api/mobile/auth/logout", "auth": "opsional", "note": "Cabut refresh"},
             {"method": "GET", "path": "/api/mobile/auth/me", "auth": True, "note": "Profil"},
-            {"method": "GET", "path": "/api/tickets", "auth": True, "note": "Contoh API bisnis"},
+            {
+                "method": "GET",
+                "path": "/api/mobile/dashboard/home",
+                "auth": True,
+                "note": "Home dashboard (JWT + dashboard.view)",
+            },
+            {
+                "method": "GET",
+                "path": "/api/mobile/dashboard/summary",
+                "auth": True,
+                "note": "Bootstrap dashboard penuh (JWT)",
+            },
+            {
+                "method": "GET",
+                "path": "/api/mobile/dashboard/workspace",
+                "auth": True,
+                "note": "Filter divisi workspace",
+            },
+            {"method": "GET", "path": "/api/mobile/dashboard/kpi", "auth": True, "note": "KPI ringkas"},
         ],
         "usage": {
             "header": "Authorization: Bearer <access_token>",

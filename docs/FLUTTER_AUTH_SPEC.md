@@ -3,7 +3,8 @@
 > **Tujuan dokumen:** prompt/spek untuk Cursor AI agar generate aplikasi Flutter (Android) yang **hanya mengerjakan autentikasi** dulu terhadap backend Project Management System (PMS) ini.
 >
 > **Scope fase 1:** Login, simpan token, refresh otomatis, profil `/me`, logout.
-> **Out of scope fase 1:** tickets, projects, tasks, notifikasi push, MFA, captcha, registrasi user, lupa password.
+> **Fase 2 (terpisah):** Dashboard — lihat `docs/FLUTTER_DASHBOARD_SPEC.md`.
+> **Out of scope fase 1:** tickets CRUD, edit project/task, notifikasi push, MFA, captcha, registrasi user, lupa password.
 
 ---
 

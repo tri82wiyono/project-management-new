@@ -3,20 +3,22 @@
 {% block title %}Dokumentasi API · {{ app_name }}{% endblock %}
 
 {% block head_extra %}
-  <link rel="stylesheet" href="/static/css/api-management.css?v=5" />
+  <link rel="stylesheet" href="/static/css/api-management.css?v=6" />
 {% endblock %}
 
 {% block content %}
   <div class="api-mgmt-page api-docs-page">
     <section class="api-mgmt-hero">
       <div>
-        <h1>Dokumentasi API — Auth Flutter</h1>
-        <p>Spek lengkap autentikasi JWT untuk generate aplikasi Flutter Android (fase 1: auth only).</p>
+        <h1>Dokumentasi API Mobile</h1>
+        <p>Spek JWT untuk Flutter: autentikasi + dashboard. Semua API bisnis mobile wajib Bearer.</p>
       </div>
       <div class="api-mgmt-hero-meta">
         <div class="api-docs-actions">
-          <button type="button" class="btn btn-primary" id="btn-copy-spec">Salin spek lengkap</button>
-          <button type="button" class="btn btn-ghost" id="btn-copy-prompt">Salin prompt Cursor</button>
+          <button type="button" class="btn btn-primary" id="btn-copy-spec" data-spec-url="/api-management/docs/flutter-auth-spec.md">Salin spek Auth</button>
+          <button type="button" class="btn btn-primary" id="btn-copy-dash-spec" data-spec-url="/api-management/docs/flutter-dashboard-spec.md">Salin spek Dashboard</button>
+          <button type="button" class="btn btn-ghost" id="btn-copy-prompt">Salin prompt Auth</button>
+          <button type="button" class="btn btn-ghost" id="btn-copy-dash-prompt">Salin prompt Dashboard</button>
           <a class="btn btn-ghost" href="/api-management/simulator">Simulator</a>
         </div>
         <span class="muted" id="api-docs-copy-status" hidden></span>
@@ -26,14 +28,13 @@
     <nav class="api-mgmt-card api-docs-toc" aria-label="Daftar isi">
       <strong>Isi</strong>
       <ol>
-        <li><a href="#scope">Scope &amp; konteks</a></li>
-        <li><a href="#base-url">Base URL</a></li>
-        <li><a href="#endpoints">Endpoint auth</a></li>
-        <li><a href="#errors">Error handling</a></li>
-        <li><a href="#token-rules">Aturan token</a></li>
-        <li><a href="#flutter-arch">Arsitektur Flutter</a></li>
-        <li><a href="#acceptance">Acceptance criteria</a></li>
-        <li><a href="#cursor-prompt">Prompt Cursor</a></li>
+        <li><a href="#scope">Auth — scope</a></li>
+        <li><a href="#endpoints">Auth — endpoint</a></li>
+        <li><a href="#cursor-prompt">Auth — prompt Cursor</a></li>
+        <li><a href="#dash-scope">Dashboard — keamanan JWT</a></li>
+        <li><a href="#dash-endpoints">Dashboard — endpoint</a></li>
+        <li><a href="#dash-payload">Dashboard — payload home</a></li>
+        <li><a href="#dash-prompt">Dashboard — prompt Cursor</a></li>
       </ol>
     </nav>
 
@@ -48,7 +49,8 @@
             <tr><th>Auth mobile</th><td>JWT Bearer via <code>/api/mobile/auth/*</code></td></tr>
             <tr><th>User</th><td>Sudah dibuat admin di web. App tidak registrasi user.</td></tr>
             <tr><th>Fase 1</th><td>Login, simpan token, refresh, <code>/me</code>, logout</td></tr>
-            <tr><th>Out of scope</th><td>Tickets, projects, tasks, push, MFA, captcha, lupa password</td></tr>
+            <tr><th>Fase 2</th><td>Dashboard Home via <code>/api/mobile/dashboard/*</code> (JWT wajib)</td></tr>
+            <tr><th>Out of scope</th><td>Tickets CRUD, edit project/task, push, MFA, captcha, lupa password</td></tr>
           </tbody>
         </table>
       </div>
@@ -314,7 +316,113 @@ Aturan:
 - Handle error detail string dari FastAPI (401/403/422/423).
 - Bahasa UI Indonesia.{% endraw %}</pre>
       <p class="muted api-docs-note">
-        File spek penuh juga ada di repo: <code>docs/FLUTTER_AUTH_SPEC.md</code>
+        File spek penuh: <code>docs/FLUTTER_AUTH_SPEC.md</code>
+      </p>
+    </section>
+
+    <section class="api-mgmt-card" id="dash-scope">
+      <h2>9. Dashboard — keamanan JWT</h2>
+      <p>
+        Endpoint dashboard mobile memakai prefix <code>/api/mobile/dashboard/*</code>.
+        Berbeda dari <code>/api/dashboard/*</code> web: jalur mobile <strong>menolak session cookie</strong>
+        dan hanya menerima Bearer access token.
+      </p>
+      <div class="api-mgmt-table-wrap">
+        <table class="api-mgmt-table">
+          <tbody>
+            <tr><th>Header</th><td><code>Authorization: Bearer &lt;access_token&gt;</code></td></tr>
+            <tr><th>Permission</th><td><code>dashboard.view</code></td></tr>
+            <tr><th>Mobile API off</th><td><code>403</code> Mobile API dinonaktifkan…</td></tr>
+            <tr><th>Tanpa Bearer</th><td><code>401</code> Bearer access token wajib…</td></tr>
+            <tr><th>Token invalid/expired</th><td><code>401</code> → refresh lalu retry</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="api-mgmt-card" id="dash-endpoints">
+      <h2>10. Dashboard — endpoint</h2>
+      <div class="api-mgmt-table-wrap">
+        <table class="api-mgmt-table">
+          <thead>
+            <tr><th>Method</th><th>Path</th><th>Fungsi</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="api-mgmt-method">GET</span></td>
+              <td><code>/api/mobile/dashboard/home</code></td>
+              <td>Payload ringan layar Home (disarankan)</td>
+            </tr>
+            <tr>
+              <td><span class="api-mgmt-method">GET</span></td>
+              <td><code>/api/mobile/dashboard/summary</code></td>
+              <td>Bootstrap penuh (home + kpi + charts + …)</td>
+            </tr>
+            <tr>
+              <td><span class="api-mgmt-method">GET</span></td>
+              <td><code>/api/mobile/dashboard/workspace</code></td>
+              <td>Opsi filter divisi</td>
+            </tr>
+            <tr>
+              <td><span class="api-mgmt-method">GET</span></td>
+              <td><code>/api/mobile/dashboard/kpi</code></td>
+              <td>KPI saja</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">Query opsional: <code>division_id</code> (int).</p>
+      <pre class="api-sim-pre">{% raw %}GET /api/mobile/dashboard/home?division_id=2
+Authorization: Bearer eyJ…
+Accept: application/json{% endraw %}</pre>
+    </section>
+
+    <section class="api-mgmt-card" id="dash-payload">
+      <h2>11. Dashboard — ringkas payload <code>/home</code></h2>
+      <pre class="api-sim-pre">{% raw %}{
+  "ok": true,
+  "user": { "id": 1, "name": "…", "email": "…", "role": "…" },
+  "workspace": { "label": "Divisi", "can_switch": true, "division_id": null, "current_name": "Semua Divisi", "divisions": [ … ] },
+  "home": {
+    "stats": {
+      "total_projects": 12,
+      "active_sprints": 3,
+      "total_tasks": 84,
+      "open_tickets": 5,
+      "avg_progress": 62.0,
+      "active_team": 18
+    },
+    "projects": [ { "id": 1, "name": "…", "progress": 72, "health": "on_track", "health_label": "On track" } ],
+    "activity": [ … ],
+    "sprints": [ … ],
+    "deadlines": [ … ],
+    "task_status": { "todo": 20, "in_progress": 30, "review": 10, "done": 24, "total": 84 },
+    "progress_monthly": [ { "label": "Jan", "value": 40.0 } ]
+  }
+}{% endraw %}</pre>
+      <ul class="api-docs-checklist">
+        <li>Tanpa Bearer → 401</li>
+        <li>Bearer + <code>dashboard.view</code> → 200 + <code>home.stats</code></li>
+        <li>Tanpa permission → 403</li>
+        <li>Pull-to-refresh memanggil ulang <code>/home</code></li>
+      </ul>
+    </section>
+
+    <section class="api-mgmt-card" id="dash-prompt">
+      <h2>12. Prompt Cursor — Dashboard</h2>
+      <pre class="api-sim-pre" id="cursor-dash-prompt-text">{% raw %}Lanjutkan app Flutter Bank Sumut PMS. Auth JWT sudah ada.
+
+Tambah modul Dashboard Home yang memanggil API JWT-only:
+- GET /api/mobile/dashboard/home?division_id= (opsional)
+Header wajib: Authorization: Bearer <access_token>
+
+Jangan pakai /api/dashboard/* web. Jangan andalkan cookie.
+
+Tampilkan: kartu stats (projects, sprints, tasks, open tickets), list projects (progress + health), activity, sprints aktif, deadlines.
+Handle 401 (refresh), 403 (tidak ada akses / API off).
+Pull-to-refresh. Bahasa UI Indonesia.{% endraw %}</pre>
+      <p class="muted api-docs-note">
+        File spek penuh: <code>docs/FLUTTER_DASHBOARD_SPEC.md</code>
       </p>
     </section>
   </div>
@@ -322,5 +430,5 @@ Aturan:
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/api-docs.js?v=1" defer></script>
+  <script src="/static/js/api-docs.js?v=2" defer></script>
 {% endblock %}
