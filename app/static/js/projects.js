@@ -512,7 +512,7 @@ function renderList() {
   if (!state.projects.length) {
     els.list.innerHTML = `
       <tr>
-        <td colspan="9" class="list-empty">No projects found. Click <strong>+ New Project</strong> to create one.</td>
+        <td colspan="8" class="list-empty">No projects found. Click <strong>+ New Project</strong> to create one.</td>
       </tr>`;
     renderPagination();
     return;
@@ -537,7 +537,6 @@ function renderList() {
             <em>${pct}%</em>
           </div>
         </td>
-        <td>${formatDate(p.start_date)}</td>
         <td>${formatDate(p.end_date)}</td>
         <td>${Number(p.task_count || 0)}</td>
         <td class="col-actions">
