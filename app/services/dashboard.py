@@ -55,28 +55,56 @@ from app.services.roles import user_has_permission
 from app.services.workspace import workspace_division_id
 
 CONTRACT_NEAR_DAYS = 30
+# Early Warning menu/page is limited to this Bidang (name match, case-insensitive).
+CONTRACT_EW_BIDANG_NEEDLE = "it governance and strategy"
+
+
+def _load_user_primary_bidang(db: Session, user: User | None) -> Bidang | None:
+    if user is None:
+        return None
+    bidang = getattr(user, "primary_bidang", None)
+    if bidang is not None:
+        return bidang
+    if not user.primary_bidang_id:
+        return None
+    return db.get(Bidang, int(user.primary_bidang_id))
+
+
+def user_in_contract_ew_bidang(db: Session, user: User | None) -> bool:
+    """True when user's primary placement is Bidang IT Governance and Strategy."""
+    bidang = _load_user_primary_bidang(db, user)
+    if bidang is None:
+        return False
+    name = f"{bidang.name or ''} {bidang.code or ''}".strip().lower()
+    return CONTRACT_EW_BIDANG_NEEDLE in name
 
 
 def can_manage_contract_viewers(db: Session, user: User | None, division_id: int | None = None) -> bool:
-    """Admin/management, atau pemimpin divisi terkait, boleh kelola akses viewer."""
+    """Kelola akses: Admin atau anggota Bidang IT Governance and Strategy."""
     if user is None:
         return False
     ctx = org_scope.load_user_org_context(db, user)
-    if ctx.is_admin or user_has_permission(db, user, "organization.view"):
+    if ctx.is_admin:
         return True
-    if not ctx.led_division_ids:
+    if not user_in_contract_ew_bidang(db, user):
         return False
     if division_id is None:
         return True
-    return int(division_id) in ctx.led_division_ids
+    # Governance may manage viewers for divisions they lead; otherwise any division ok for Admin only.
+    if ctx.led_division_ids and int(division_id) in ctx.led_division_ids:
+        return True
+    # Non-leader governance staff: still allow manage (oversight role).
+    return True
 
 
 def can_view_all_contracts(db: Session, user: User | None) -> bool:
-    """Hanya Admin melihat seluruh kontrak tanpa checklist viewer."""
+    """Admin atau Bidang IT Governance and Strategy melihat seluruh kontrak EW."""
     if user is None:
         return False
     ctx = org_scope.load_user_org_context(db, user)
-    return bool(ctx.is_admin)
+    if ctx.is_admin:
+        return True
+    return user_in_contract_ew_bidang(db, user)
 
 
 def granted_contract_division_ids(db: Session, user: User | None) -> set[int]:
@@ -92,19 +120,16 @@ def granted_contract_division_ids(db: Session, user: User | None) -> set[int]:
 
 
 def can_view_contract_early_warning(db: Session, user: User | None) -> bool:
-    """Panel Early Warning hanya untuk user yang dicentang di checklist (plus Admin)."""
+    """Menu/panel Early Warning: hanya Bidang IT Governance and Strategy (+ Admin)."""
     if user is None:
         return False
-    if can_view_all_contracts(db, user):
-        return True
-    return bool(granted_contract_division_ids(db, user))
+    return can_view_all_contracts(db, user)
 
 
 def _contract_visibility_filter(db: Session, user: User | None):
-    """Filter kontrak: workspace divisi > all (Admin) > divisi yang di-grant via checklist."""
+    """Filter kontrak: workspace divisi > all (Admin/Governance) > checklist grant."""
     div_ws = workspace_division_id.get()
     if div_ws is not None:
-        # Workspace dipilih: tetap hormati grant kecuali Admin.
         if user and can_view_all_contracts(db, user):
             return Project.owner_division_id == int(div_ws)
         granted = granted_contract_division_ids(db, user)
@@ -122,7 +147,7 @@ def _contract_visibility_filter(db: Session, user: User | None):
 
 
 def list_contract_viewer_candidates(db: Session, division_id: int) -> list[dict]:
-    """User aktif di divisi: penempatan (primary bidang) + pimpinan divisi/bidang."""
+    """Kandidat akses: hanya user Bidang IT Governance and Strategy di divisi tersebut."""
     div_id = int(division_id)
     by_id: dict[int, dict] = {}
 
@@ -132,6 +157,7 @@ def list_contract_viewer_candidates(db: Session, division_id: int) -> list[dict]
         .where(
             Bidang.division_id == div_id,
             User.is_active.is_(True),
+            func.lower(Bidang.name).like(f"%{CONTRACT_EW_BIDANG_NEEDLE}%"),
         )
         .order_by(User.name.asc())
     ).scalars().unique().all()
@@ -144,57 +170,8 @@ def list_contract_viewer_candidates(db: Session, division_id: int) -> list[dict]
             "avatar_url": u.avatar_url,
             "is_division_leader": False,
             "is_bidang_leader": False,
-            "labels": [],
+            "labels": ["IT Governance and Strategy"],
         }
-
-    division = db.get(Division, div_id)
-    if division and division.leader_user_id:
-        leader = db.get(User, int(division.leader_user_id))
-        if leader and leader.is_active:
-            row = by_id.get(leader.id)
-            if not row:
-                row = {
-                    "id": leader.id,
-                    "name": leader.name,
-                    "email": leader.email,
-                    "role": leader.role,
-                    "avatar_url": leader.avatar_url,
-                    "is_division_leader": True,
-                    "is_bidang_leader": False,
-                    "labels": [],
-                }
-                by_id[leader.id] = row
-            row["is_division_leader"] = True
-            if "Pimpinan Divisi" not in row["labels"]:
-                row["labels"].append("Pimpinan Divisi")
-
-    bidang_leaders = db.execute(
-        select(User)
-        .join(Bidang, Bidang.leader_user_id == User.id)
-        .where(
-            Bidang.division_id == div_id,
-            Bidang.is_active.is_(True),
-            User.is_active.is_(True),
-        )
-        .order_by(User.name.asc())
-    ).scalars().unique().all()
-    for u in bidang_leaders:
-        row = by_id.get(u.id)
-        if not row:
-            row = {
-                "id": u.id,
-                "name": u.name,
-                "email": u.email,
-                "role": u.role,
-                "avatar_url": u.avatar_url,
-                "is_division_leader": False,
-                "is_bidang_leader": True,
-                "labels": [],
-            }
-            by_id[u.id] = row
-        row["is_bidang_leader"] = True
-        if "Pimpinan Bidang" not in row["labels"]:
-            row["labels"].append("Pimpinan Bidang")
 
     return sorted(by_id.values(), key=lambda r: (r["name"] or "").lower())
 

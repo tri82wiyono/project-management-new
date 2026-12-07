@@ -679,7 +679,7 @@ def team_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
         db,
         active_page="team",
         page_title="Team",
-        page_subtitle="Ringkasan PIC: project, status task, dan penghematan anggaran.",
+        page_subtitle="Ringkasan PIC: project, status task, dan efisiensi anggaran.",
     )
     return templates.TemplateResponse(request, "pages/team.html", context)
 

@@ -119,7 +119,7 @@
               <strong>${m.project_count || 0} project</strong>
             </div>
             <div class="team-savings${savings <= 0 ? " is-zero" : ""}">
-              <span>Penghematan</span>
+              <span>Efisiensi</span>
               <strong title="Anggaran ${formatRp(m.budget_total)} − Negosiasi ${formatRp(m.negotiation_total)}">${formatRp(savings)}</strong>
             </div>
           </div>
