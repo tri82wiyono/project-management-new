@@ -1227,9 +1227,28 @@ function syncWorkspaceView() {
   }
 }
 
+function currentTopbarDivisionId() {
+  const fromWindow = window.__pmWorkspace?.divisionId;
+  if (fromWindow != null && Number(fromWindow) > 0) return Number(fromWindow);
+  try {
+    const raw = localStorage.getItem("pm_workspace_division_id");
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function workspacesApiUrl() {
+  const divisionId = currentTopbarDivisionId();
+  return divisionId
+    ? `/api/projects/workspaces?division_id=${encodeURIComponent(divisionId)}`
+    : "/api/projects/workspaces";
+}
+
 async function loadWorkspaces() {
   try {
-    const data = await api("/api/projects/workspaces");
+    const data = await api(workspacesApiUrl());
     state.workspacesEnabled = Boolean(data.enabled);
     state.workspaces = Array.isArray(data.items) ? data.items : [];
     state.workspaceDivision = data.division || null;
@@ -1287,6 +1306,20 @@ async function loadWorkspaces() {
   }
   renderWorkspacePicker();
   syncWorkspaceView();
+}
+
+async function onTopbarDivisionChange() {
+  // Leaving a Bidang that no longer belongs to the selected Divisi.
+  if (state.workspaceKind === "bidang") {
+    state.workspace = null;
+    state.workspaceId = null;
+    state.workspaceKind = null;
+    setWorkspaceUrl({});
+  }
+  await loadWorkspaces();
+  if (!state.workspacesEnabled || state.workspaceKind) {
+    await Promise.all([loadStats(), loadProjects()]);
+  }
 }
 
 function enterWorkspace(workspaceId, kind = "bidang") {
@@ -1718,6 +1751,9 @@ async function loadCurrentUser() {
 async function boot() {
   wireEvents();
   populateYearFilter();
+  window.addEventListener("pm:workspace-change", () => {
+    onTopbarDivisionChange().catch(console.error);
+  });
   try {
     await loadCurrentUser();
     await loadWorkspaces();

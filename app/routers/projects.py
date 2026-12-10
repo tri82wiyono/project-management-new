@@ -48,6 +48,7 @@ from app.services import org_scope
 from app.services.project_invites import invite_emails_to_project, normalize_invite_emails
 from app.services.project_progress import recalculate_project_progress
 from app.services.system_parameters import allowed_work_type_values
+from app.services.workspace import resolve_workspace_division_id
 from fastapi import Form, Request
 import json
 
@@ -252,21 +253,38 @@ def _workspace_label(bidang_name: str) -> str:
 
 @router.get("/workspaces")
 def list_project_workspaces(
+    division_id: int | None = Query(default=None, ge=1),
     db: Session = Depends(get_db),
     user: User = Depends(require_permission("projects.view")),
 ) -> dict:
-    """Workspace = Bidang under divisions the user leads (or all bidangs for Admin)."""
+    """Workspace = Bidang under divisions the user leads (or all bidangs for Admin).
+
+    When topbar Divisi is selected, Admin/multi-division leaders only see Bidang
+    for that division (avoids mixing Bidang across divisions).
+    """
     ctx = org_scope.load_user_org_context(db, user)
+    resolved_division = resolve_workspace_division_id(db, user, division_id)
+
     if ctx.is_admin:
-        division_ids = set(db.scalars(select(Division.id).where(Division.is_active.is_(True))).all())
+        all_division_ids = set(
+            db.scalars(select(Division.id).where(Division.is_active.is_(True))).all()
+        )
+        division_ids = (
+            {int(resolved_division)}
+            if resolved_division is not None
+            else set(all_division_ids)
+        )
     else:
         division_ids = set(ctx.led_division_ids)
+        if resolved_division is not None and int(resolved_division) in division_ids:
+            division_ids = {int(resolved_division)}
 
     if not division_ids:
         return {
             "enabled": False,
             "is_admin": bool(ctx.is_admin),
             "division": None,
+            "filter_division_id": resolved_division,
             "items": [],
             "summary": {
                 "total": 0,
@@ -320,8 +338,11 @@ def list_project_workspaces(
         if bidang_id is not None
     }
 
-    # Admin summary across all projects (not limited to led divisions).
-    if ctx.is_admin:
+    scoped_div_ids = list(division_ids) or [-1]
+    division_scope = Project.owner_division_id.in_(scoped_div_ids)
+
+    # Admin summary: all projects when "Semua Divisi", else scoped to selected division.
+    if ctx.is_admin and resolved_division is None:
         total_projects = int(db.scalar(select(func.count()).select_from(Project)) or 0)
         division_owned = int(
             db.scalar(
@@ -351,15 +372,40 @@ def list_project_workspaces(
             )
             or 0
         )
+        status_q = select(Project.status, func.count()).group_by(Project.status)
+    elif ctx.is_admin:
+        total_projects = int(
+            db.scalar(select(func.count()).select_from(Project).where(division_scope)) or 0
+        )
+        division_owned = int(
+            db.scalar(
+                select(func.count())
+                .select_from(Project)
+                .where(
+                    Project.owner_type == ProjectOwnerType.division.value,
+                    division_scope,
+                )
+            )
+            or 0
+        )
+        unassigned = 0
+        bidang_owned = sum(counts.values())
+        status_q = (
+            select(Project.status, func.count())
+            .where(division_scope)
+            .group_by(Project.status)
+        )
     else:
         visible = org_scope.project_visibility_filter(db, user)
-        total_q = select(func.count()).select_from(Project)
+        total_q = (
+            select(func.count()).select_from(Project).where(division_scope)
+        )
         division_q = (
             select(func.count())
             .select_from(Project)
             .where(
                 Project.owner_type == ProjectOwnerType.division.value,
-                Project.owner_division_id.in_(list(division_ids) or [-1]),
+                division_scope,
             )
         )
         if visible is not None:
@@ -369,6 +415,9 @@ def list_project_workspaces(
         division_owned = int(db.scalar(division_q) or 0)
         unassigned = 0
         bidang_owned = sum(counts.values())
+        status_q = select(Project.status, func.count()).where(division_scope).group_by(Project.status)
+        if visible is not None:
+            status_q = status_q.where(visible)
 
     leaders = {}
     leader_ids = [b.leader_user_id for b in bidangs if b.leader_user_id]
@@ -393,12 +442,6 @@ def list_project_workspaces(
         for b in bidangs
     ]
 
-    # Status rollup for workspace picker hero KPIs
-    status_q = select(Project.status, func.count()).group_by(Project.status)
-    if not ctx.is_admin:
-        visible = org_scope.project_visibility_filter(db, user)
-        if visible is not None:
-            status_q = status_q.where(visible)
     status_rows = {row[0]: int(row[1]) for row in db.execute(status_q).all()}
     planning = int(status_rows.get(ProjectStatus.backlog, 0))
     in_progress = sum(
@@ -413,10 +456,15 @@ def list_project_workspaces(
     )
     completed = int(status_rows.get(ProjectStatus.release, 0))
 
-    primary = divisions[0] if divisions else None
+    primary = None
+    if resolved_division is not None:
+        primary = next((d for d in divisions if d.id == int(resolved_division)), None)
+    if primary is None:
+        primary = divisions[0] if divisions else None
     return {
         "enabled": True,
         "is_admin": bool(ctx.is_admin),
+        "filter_division_id": resolved_division,
         "division": (
             {"id": primary.id, "code": primary.code, "name": primary.name}
             if primary
