@@ -655,7 +655,10 @@ class Ticket(Base):
         default=TicketRecordType.ticket_kendala,
         index=True,
     )
-    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    project_id: Mapped[int | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+    # Also stores custom "Other" application name when project_id is null.
     module_name: Mapped[str] = mapped_column(String(200), default="")
     title: Mapped[str] = mapped_column(String(220), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
@@ -680,7 +683,7 @@ class Ticket(Base):
     )
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
 
-    project: Mapped[Project] = relationship(back_populates="tickets")
+    project: Mapped[Project | None] = relationship(back_populates="tickets")
     created_by: Mapped[User | None] = relationship()
     pics: Mapped[list["TicketPic"]] = relationship(
         back_populates="ticket",

@@ -12,6 +12,8 @@ from sqlalchemy.sql import ColumnElement
 
 from app.database import get_db
 from app.models.models import (
+    Bidang,
+    Division,
     Project,
     Task,
     TeamMember,
@@ -168,12 +170,14 @@ def _to_out(ticket: Ticket) -> TicketOut:
             pics.append(_user_out(link.user))
             pic_ids.append(link.user.id)
     sla_hours, sla_completed = _sla_hours_for(ticket)
+    custom_app = (ticket.module_name or "").strip()
+    project_name = ticket.project.name if ticket.project else (custom_app or None)
     return TicketOut(
         id=ticket.id,
         ticket_number=ticket.ticket_number or _build_ticket_number(ticket.id, ticket.created_at),
         record_type=ticket.record_type,
         project_id=ticket.project_id,
-        project_name=ticket.project.name if ticket.project else None,
+        project_name=project_name,
         module_name=ticket.module_name or "",
         title=ticket.title,
         description=ticket.description,
@@ -219,14 +223,15 @@ def _ensure_ticket_access(db: Session, user: User, ticket: Ticket) -> None:
         return
     if any(link.user_id == user.id for link in (ticket.pics or [])):
         return
-    is_member = db.scalar(
-        select(TeamMember.id).where(
-            TeamMember.project_id == ticket.project_id,
-            TeamMember.user_id == user.id,
+    if ticket.project_id:
+        is_member = db.scalar(
+            select(TeamMember.id).where(
+                TeamMember.project_id == ticket.project_id,
+                TeamMember.user_id == user.id,
+            )
         )
-    )
-    if is_member:
-        return
+        if is_member:
+            return
     raise HTTPException(status_code=404, detail="Ticket tidak ditemukan")
 
 
@@ -257,10 +262,49 @@ def _load_ticket(db: Session, ticket_id: int) -> Ticket:
 def _validate_project(db: Session, project_id: int, user: User | None = None) -> Project:
     project = db.get(Project, project_id)
     if not project:
-        raise HTTPException(status_code=400, detail="Project tidak ditemukan")
+        raise HTTPException(status_code=400, detail="Aplikasi tidak ditemukan")
     if user is not None:
         org_scope.require_project_view(db, user, project)
     return project
+
+
+def _resolve_application(
+    db: Session,
+    *,
+    project_id: int | None,
+    module_name: str | None,
+    user: User | None = None,
+) -> tuple[Project | None, str]:
+    """Require either a linked project (Aplikasi) or a custom Other name in module_name."""
+    custom = (module_name or "").strip()
+    if project_id:
+        return _validate_project(db, int(project_id), user=user), ""
+    if not custom:
+        raise HTTPException(
+            status_code=400,
+            detail="Pilih Aplikasi, atau pilih Other dan isi nama aplikasinya",
+        )
+    if len(custom) > 200:
+        raise HTTPException(status_code=400, detail="Nama aplikasi maksimal 200 karakter")
+    return None, custom
+
+
+def _ti_division_ids(db: Session) -> list[int]:
+    rows = list(
+        db.scalars(
+            select(Division.id).where(
+                Division.is_active.is_(True),
+                Division.name.ilike("%teknologi informasi%"),
+            )
+        ).all()
+    )
+    if rows:
+        return [int(x) for x in rows]
+    # Fallback: common seed code for Divisi TI.
+    by_code = db.scalar(
+        select(Division.id).where(Division.is_active.is_(True), Division.code.ilike("TI")).limit(1)
+    )
+    return [int(by_code)] if by_code else []
 
 
 def _set_pics(db: Session, ticket: Ticket, pic_ids: list[int]) -> set[int]:
@@ -302,6 +346,34 @@ def ticket_stats(
         in_progress=in_progress,
         resolved=resolved,
     )
+
+
+@router.get("/pic-candidates", response_model=list[UserOut])
+def list_ticket_pic_candidates(
+    q: str | None = Query(default=None, max_length=120),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("tickets.view")),
+) -> list[UserOut]:
+    """PIC picker: active users placed under Divisi Teknologi Informasi."""
+    _ = user
+    division_ids = _ti_division_ids(db)
+    if not division_ids:
+        return []
+    stmt = (
+        select(User)
+        .join(Bidang, Bidang.id == User.primary_bidang_id)
+        .where(
+            User.is_active.is_(True),
+            Bidang.division_id.in_(division_ids),
+            Bidang.is_active.is_(True),
+        )
+        .order_by(User.name.asc(), User.id.asc())
+    )
+    if q and q.strip():
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(or_(User.name.ilike(like), User.email.ilike(like)))
+    rows = list(db.scalars(stmt.limit(500)).all())
+    return [_user_out(row) for row in rows]
 
 
 @router.get("/modules", response_model=TicketModulesResponse)
@@ -435,11 +507,16 @@ def create_ticket(
     db: Session = Depends(get_db),
     user: User = Depends(require_permission("tickets.manage")),
 ) -> TicketOut:
-    project = _validate_project(db, payload.project_id, user=user)
+    project, custom_app = _resolve_application(
+        db,
+        project_id=payload.project_id,
+        module_name=payload.module_name,
+        user=user,
+    )
     ticket = Ticket(
         record_type=payload.record_type,
-        project_id=payload.project_id,
-        module_name=(payload.module_name or "").strip(),
+        project_id=project.id if project else None,
+        module_name=custom_app,
         title=payload.title.strip(),
         description=payload.description,
         priority=payload.priority,
@@ -607,14 +684,24 @@ def update_ticket(
     _ensure_ticket_access(db, user, ticket)
     data = payload.model_dump(exclude_unset=True)
     pic_ids = data.pop("pic_ids", None)
+    notify_project = ticket.project
 
-    if "project_id" in data and data["project_id"] is not None:
-        _validate_project(db, data["project_id"], user=user)
-        ticket.project_id = data["project_id"]
+    if "project_id" in data or "module_name" in data:
+        next_project_id = data["project_id"] if "project_id" in data else ticket.project_id
+        next_module = data["module_name"] if "module_name" in data else ticket.module_name
+        project, custom_app = _resolve_application(
+            db,
+            project_id=next_project_id,
+            module_name=next_module,
+            user=user,
+        )
+        ticket.project_id = project.id if project else None
+        ticket.module_name = custom_app
+        notify_project = project
+        data.pop("project_id", None)
+        data.pop("module_name", None)
     if "record_type" in data and data["record_type"] is not None:
         ticket.record_type = data["record_type"]
-    if "module_name" in data and data["module_name"] is not None:
-        ticket.module_name = data["module_name"].strip()
     if "title" in data and data["title"] is not None:
         ticket.title = data["title"].strip()
     if "description" in data:
@@ -651,7 +738,7 @@ def update_ticket(
         if new_assignees:
             notif_svc.notify_ticket_assigned(
                 db,
-                project=ticket.project,
+                project=notify_project,
                 ticket_id=ticket.id,
                 ticket_number=ticket.ticket_number
                 or _build_ticket_number(ticket.id, ticket.created_at),

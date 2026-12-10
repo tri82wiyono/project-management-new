@@ -476,7 +476,8 @@ class TicketAttachmentOut(BaseModel):
 
 class TicketBase(BaseModel):
     record_type: TicketRecordType = TicketRecordType.ticket_kendala
-    project_id: int
+    # Null + module_name = Aplikasi "Other" (custom application name).
+    project_id: int | None = None
     module_name: str = Field(default="", max_length=200)
     title: str = Field(min_length=1, max_length=220)
     description: str | None = None
@@ -541,7 +542,7 @@ class TicketOut(BaseModel):
     id: int
     ticket_number: str
     record_type: TicketRecordType
-    project_id: int
+    project_id: int | None = None
     project_name: str | None = None
     module_name: str = ""
     title: str

@@ -35,7 +35,6 @@ const els = {
   sub: document.getElementById("td-sub"),
   status: document.getElementById("td-status"),
   project: document.getElementById("td-project"),
-  module: document.getElementById("td-module"),
   category: document.getElementById("td-category"),
   priority: document.getElementById("td-priority"),
   environment: document.getElementById("td-environment"),
@@ -274,12 +273,11 @@ function renderTicket(ticket) {
   if (els.code) els.code.textContent = ticket.ticket_number || `TKT-${ticket.id}`;
   if (els.title) els.title.textContent = ticket.title || "—";
   if (els.sub) {
-    els.sub.textContent = [ticket.project_name, ticket.module_name].filter(Boolean).join(" · ") || "—";
+    els.sub.textContent = ticket.project_name || "—";
   }
   if (els.status) els.status.textContent = statusLabel(ticket.status);
   if (els.processStatus) els.processStatus.textContent = statusLabel(ticket.status);
   if (els.project) els.project.textContent = ticket.project_name || "—";
-  if (els.module) els.module.textContent = ticket.module_name || "—";
   if (els.category) els.category.textContent = CATEGORY_LABEL[ticket.record_type] || ticket.record_type || "—";
   if (els.priority) els.priority.textContent = PRIORITY_LABEL[ticket.priority] || ticket.priority || "—";
   if (els.environment) {

@@ -274,6 +274,8 @@ def ensure_schema() -> None:
     CREATE INDEX IF NOT EXISTS ix_tickets_project_id ON tickets(project_id);
     CREATE INDEX IF NOT EXISTS ix_tickets_record_type ON tickets(record_type);
     CREATE INDEX IF NOT EXISTS ix_tickets_status ON tickets(status);
+    -- Allow Aplikasi "Other" without linking to a project row.
+    ALTER TABLE tickets ALTER COLUMN project_id DROP NOT NULL;
 
     CREATE TABLE IF NOT EXISTS ticket_pics (
       id SERIAL PRIMARY KEY,

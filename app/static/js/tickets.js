@@ -44,20 +44,19 @@ const CATEGORY_TONE = {
   meeting_notes: "support",
 };
 
+const OTHER_APP_ID = "other";
+
 const state = {
   page: 1,
   pageSize: 6,
   q: "",
   projectId: "",
-  moduleName: "",
   status: "",
   recordType: "",
   priority: "",
   projects: [],
   users: [],
-  filterModules: [],
   selectedPicIds: [],
-  modules: [],
   pendingFiles: [],
   existingAttachments: [],
   suggestions: [],
@@ -69,6 +68,7 @@ const state = {
   filterProjectSuggestions: [],
   filterProjectHighlight: -1,
   filterProjectSearch: "",
+  isOtherApp: false,
   editingId: null,
   openMenuId: null,
   suppressBackdropCloseUntil: 0,
@@ -90,7 +90,6 @@ const els = {
   projectFilterSearch: document.getElementById("ticket-project-filter-search"),
   projectFilterDropdown: document.getElementById("ticket-project-filter-dropdown"),
   projectFilterOptions: document.getElementById("ticket-project-filter-options"),
-  moduleFilter: document.getElementById("ticket-module-filter"),
   categoryFilter: document.getElementById("ticket-category-filter"),
   statusFilter: document.getElementById("ticket-status-filter"),
   priorityFilter: document.getElementById("ticket-priority-filter"),
@@ -112,7 +111,8 @@ const els = {
   projectSearch: document.getElementById("project-search"),
   projectDropdown: document.getElementById("project-dropdown"),
   projectOptions: document.getElementById("project-options"),
-  module: document.getElementById("field-module"),
+  otherAppField: document.getElementById("other-app-field"),
+  applicationOther: document.getElementById("field-application-other"),
   title: document.getElementById("field-title"),
   description: document.getElementById("field-description"),
   priority: document.getElementById("field-priority"),
@@ -195,10 +195,14 @@ function renderPicChips() {
 }
 
 function renderPicOptions() {
-  state.suggestions = availableUsers(state.picSearch).slice(0, 12);
+  state.suggestions = availableUsers(state.picSearch).slice(0, 80);
   if (!state.suggestions.length) {
     els.picOptions.innerHTML = `<div class="pic-empty">${
-      state.picSearch.trim() ? "Tidak ada hasil" : "Semua user sudah dipilih"
+      state.picSearch.trim()
+        ? "Tidak ada hasil"
+        : state.users.length
+          ? "Semua nama sudah dipilih"
+          : "Belum ada anggota Divisi Teknologi Informasi"
     }</div>`;
     return;
   }
@@ -253,42 +257,63 @@ function removePic(userId) {
 }
 
 function projectById(id) {
+  if (String(id) === OTHER_APP_ID) return { id: OTHER_APP_ID, name: "Other" };
   const n = Number(id);
   if (!n) return null;
   return state.projects.find((p) => Number(p.id) === n) || null;
 }
 
-function filterProjects(query = "") {
-  const q = String(query || "").trim().toLowerCase();
-  if (!q) return state.projects.slice(0, 40);
-  return state.projects
-    .filter((p) => {
-      const name = String(p.name || "").toLowerCase();
-      const code = String(p.code || p.project_code || "").toLowerCase();
-      return name.includes(q) || code.includes(q);
-    })
-    .slice(0, 40);
+function syncOtherAppField(show, name = "") {
+  state.isOtherApp = Boolean(show);
+  if (els.otherAppField) els.otherAppField.hidden = !show;
+  if (els.applicationOther) {
+    if (show) {
+      els.applicationOther.value = name || els.applicationOther.value || "";
+      els.applicationOther.required = true;
+    } else {
+      els.applicationOther.value = "";
+      els.applicationOther.required = false;
+    }
+  }
 }
 
-function setFormProject(projectId, { syncSearch = true, reloadModules = true, moduleName = "" } = {}) {
+function filterProjects(query = "", { includeOther = false } = {}) {
+  const q = String(query || "").trim().toLowerCase();
+  const matches = !q
+    ? state.projects.slice(0, 40)
+    : state.projects
+        .filter((p) => {
+          const name = String(p.name || "").toLowerCase();
+          const code = String(p.code || p.project_code || "").toLowerCase();
+          return name.includes(q) || code.includes(q);
+        })
+        .slice(0, 40);
+  if (!includeOther) return matches;
+  const otherMatches = !q || "other".includes(q) || "lainnya".includes(q);
+  if (otherMatches) {
+    return [...matches, { id: OTHER_APP_ID, name: "Other" }];
+  }
+  return matches;
+}
+
+function setFormProject(projectId, { syncSearch = true, otherName = "" } = {}) {
   const id = projectId ? String(projectId) : "";
-  if (els.project) els.project.value = id;
+  const isOther = id === OTHER_APP_ID;
+  if (els.project) els.project.value = isOther ? OTHER_APP_ID : id;
   const project = projectById(id);
   if (syncSearch && els.projectSearch) {
     els.projectSearch.value = project?.name || "";
     state.projectSearch = els.projectSearch.value;
   }
-  if (reloadModules) {
-    loadModulesForProject(id, moduleName);
-  }
+  syncOtherAppField(isOther, isOther ? otherName : "");
 }
 
 function renderFormProjectOptions() {
   if (!els.projectOptions) return;
-  state.projectSuggestions = filterProjects(state.projectSearch);
+  state.projectSuggestions = filterProjects(state.projectSearch, { includeOther: true });
   if (!state.projectSuggestions.length) {
     els.projectOptions.innerHTML = `<div class="tk-combobox-empty">${
-      state.projectSearch.trim() ? "Project tidak ditemukan" : "Belum ada project"
+      state.projectSearch.trim() ? "Aplikasi tidak ditemukan" : "Belum ada aplikasi"
     }</div>`;
     return;
   }
@@ -315,13 +340,10 @@ function closeFormProjectDropdown() {
   els.projectDropdown.hidden = true;
   els.projectSearch.setAttribute("aria-expanded", "false");
   state.projectHighlight = -1;
-  // Restore label for selected project if user typed without picking.
   const selected = projectById(els.project?.value);
   if (selected && els.projectSearch.value.trim() !== selected.name) {
     els.projectSearch.value = selected.name;
     state.projectSearch = selected.name;
-  } else if (!selected && els.projectSearch && !els.project?.value) {
-    // keep typed text
   }
 }
 
@@ -339,12 +361,12 @@ function setFilterProject(projectId, { syncSearch = true } = {}) {
 function renderFilterProjectOptions() {
   if (!els.projectFilterOptions) return;
   const matches = filterProjects(state.filterProjectSearch);
-  const rows = [{ id: "", name: "Semua project" }, ...matches];
+  const rows = [{ id: "", name: "Semua aplikasi" }, ...matches];
   state.filterProjectSuggestions = rows;
   els.projectFilterOptions.innerHTML = rows
     .map((p, index) => {
       const active = index === state.filterProjectHighlight ? " active" : "";
-      const label = p.id ? escapeHtml(p.name) : "Semua project";
+      const label = p.id ? escapeHtml(p.name) : "Semua aplikasi";
       return `<button type="button" class="tkm-combobox-option${active}" role="option" data-filter-project-id="${p.id}">${label}</button>`;
     })
     .join("");
@@ -384,85 +406,6 @@ async function loadAllProjects() {
     page += 1;
   } while (page <= pages && page <= 20);
   return items;
-}
-
-function fillModuleFilter() {
-  const current = state.moduleName;
-  const options = state.filterModules
-    .map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`)
-    .join("");
-  els.moduleFilter.innerHTML = `<option value="">Semua Modul</option>${options}`;
-  if (current && state.filterModules.includes(current)) {
-    els.moduleFilter.value = current;
-  } else {
-    state.moduleName = "";
-    els.moduleFilter.value = "";
-  }
-}
-
-function renderModules(selected = "") {
-  if (!els.module) return;
-  const projectId = els.project?.value || "";
-  if (!projectId) {
-    els.module.disabled = true;
-    els.module.innerHTML = `<option value="">Pilih project dulu…</option>`;
-    return;
-  }
-
-  const options = [...state.modules];
-  const selectedValue = (selected || "").trim();
-  const selectedKey = selectedValue.toLowerCase();
-  if (selectedValue && !options.some((m) => String(m).toLowerCase() === selectedKey)) {
-    options.unshift(selectedValue);
-  }
-
-  if (!options.length) {
-    els.module.disabled = true;
-    els.module.innerHTML = `<option value="">Belum ada modul di project ini</option>`;
-    return;
-  }
-
-  els.module.disabled = false;
-  els.module.innerHTML =
-    `<option value="">Pilih modul…</option>` +
-    options.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
-  if (selectedValue) {
-    els.module.value = selectedValue;
-    if (els.module.value !== selectedValue) {
-      const match = options.find((m) => String(m).toLowerCase() === selectedKey);
-      if (match) els.module.value = match;
-    }
-  } else {
-    els.module.value = "";
-  }
-}
-
-async function loadModulesForProject(projectId, selected = "") {
-  state.modules = [];
-  if (!projectId) {
-    renderModules();
-    return;
-  }
-  try {
-    const data = await api(`/api/tickets/modules?project_id=${projectId}`);
-    state.modules = data.modules || [];
-  } catch {
-    state.modules = [];
-  }
-  renderModules(selected);
-}
-
-async function loadFilterModules() {
-  try {
-    const params = new URLSearchParams();
-    if (state.projectId) params.set("project_id", state.projectId);
-    const qs = params.toString();
-    const data = await api(`/api/tickets/modules${qs ? `?${qs}` : ""}`);
-    state.filterModules = data.modules || [];
-  } catch {
-    state.filterModules = [];
-  }
-  fillModuleFilter();
 }
 
 function renderAttachments() {
@@ -659,11 +602,14 @@ function openModal(edit = null) {
     }
   }
   if (els.recordType) els.recordType.value = edit?.record_type || "ticket_kendala";
-  setFormProject(edit?.project_id || "", {
-    syncSearch: true,
-    reloadModules: true,
-    moduleName: edit?.module_name || "",
-  });
+  if (edit && !edit.project_id && (edit.module_name || "").trim()) {
+    setFormProject(OTHER_APP_ID, {
+      syncSearch: true,
+      otherName: edit.module_name || "",
+    });
+  } else {
+    setFormProject(edit?.project_id || "", { syncSearch: true });
+  }
   closeFormProjectDropdown();
   if (els.title) els.title.value = edit?.title || "";
   if (els.description) els.description.value = edit?.description || "";
@@ -673,7 +619,7 @@ function openModal(edit = null) {
   if (els.modalSubtitle) {
     els.modalSubtitle.textContent = edit
       ? "Perbarui detail pencatatan tiket."
-      : "Isi detail pencatatan untuk project yang dipilih.";
+      : "Isi detail pencatatan untuk aplikasi yang dipilih.";
   }
   showError("");
   renderPicChips();
@@ -683,10 +629,9 @@ function openModal(edit = null) {
   els.modal.hidden = false;
   els.modal.classList.add("is-open");
   document.body.classList.add("tk-modal-open");
-  // Focus first field so the open button doesn't keep focus / receive the next key/click.
   window.setTimeout(() => {
     if (els.projectSearch && !els.project?.value) els.projectSearch.focus();
-    else if (els.module && !els.module.disabled && !els.module.value) els.module.focus();
+    else if (state.isOtherApp && els.applicationOther) els.applicationOther.focus();
     else if (els.title) els.title.focus();
   }, 0);
 }
@@ -732,7 +677,7 @@ function renderRows(items) {
   }
   els.list.innerHTML = items
     .map((item) => {
-      const desc = String(item.description || item.module_name || "").trim();
+      const desc = String(item.description || "").trim();
       return `
       <tr data-id="${item.id}">
         <td class="ticket-title-cell">
@@ -823,7 +768,6 @@ async function loadTickets() {
   });
   if (state.q) params.set("q", state.q);
   if (state.projectId) params.set("project_id", state.projectId);
-  if (state.moduleName) params.set("module_name", state.moduleName);
   if (state.status) params.set("status", state.status);
   if (state.recordType) params.set("record_type", state.recordType);
   if (state.priority) params.set("priority", state.priority);
@@ -841,7 +785,7 @@ function setStatusTab(status) {
 }
 
 async function refreshAll() {
-  await Promise.all([loadTickets(), loadStats(), loadFilterModules()]);
+  await Promise.all([loadTickets(), loadStats()]);
 }
 
 async function uploadPending(ticketId) {
@@ -865,18 +809,18 @@ async function saveTicket(event) {
   event.preventDefault();
   showError("");
 
-  const projectId = Number(els.project.value);
-  if (!projectId) {
-    showError("Project wajib dipilih");
+  const rawApp = String(els.project?.value || "").trim();
+  const isOther = rawApp === OTHER_APP_ID || state.isOtherApp;
+  const projectId = isOther ? null : Number(rawApp);
+  const otherName = (els.applicationOther?.value || "").trim();
+
+  if (!isOther && !projectId) {
+    showError("Aplikasi wajib dipilih");
     return;
   }
-  const moduleName = (els.module?.value || "").trim();
-  if (!moduleName) {
-    showError(
-      els.module?.disabled
-        ? "Project belum punya modul. Tambah task/modul di project dulu."
-        : "Modul wajib dipilih dari project"
-    );
+  if (isOther && !otherName) {
+    showError("Isi nama aplikasi untuk pilihan Other");
+    if (els.applicationOther) els.applicationOther.focus();
     return;
   }
   if (!els.title.value.trim()) {
@@ -890,8 +834,8 @@ async function saveTicket(event) {
 
   const payload = {
     record_type: els.recordType.value,
-    project_id: projectId,
-    module_name: moduleName,
+    project_id: isOther ? null : projectId,
+    module_name: isOther ? otherName : "",
     title: els.title.value.trim(),
     description: els.description.value.trim() || null,
     priority: els.priority.value,
@@ -983,11 +927,6 @@ function bindEvents() {
     onSearch();
   });
 
-  els.moduleFilter?.addEventListener("change", () => {
-    state.moduleName = els.moduleFilter.value;
-    state.page = 1;
-    loadTickets().catch(console.error);
-  });
   els.categoryFilter?.addEventListener("change", () => {
     state.recordType = els.categoryFilter.value;
     state.page = 1;
@@ -1004,7 +943,6 @@ function bindEvents() {
   els.resetFilters?.addEventListener("click", () => {
     state.q = "";
     state.projectId = "";
-    state.moduleName = "";
     state.status = "";
     state.recordType = "";
     state.priority = "";
@@ -1013,12 +951,11 @@ function bindEvents() {
     if (els.topSearch) els.topSearch.value = "";
     setFilterProject("", { syncSearch: true });
     closeFilterProjectDropdown();
-    if (els.moduleFilter) els.moduleFilter.value = "";
     if (els.categoryFilter) els.categoryFilter.value = "";
     if (els.statusFilter) els.statusFilter.value = "";
     if (els.priorityFilter) els.priorityFilter.value = "";
     syncStatusTabs();
-    loadFilterModules().then(() => loadTickets()).catch(console.error);
+    loadTickets().catch(console.error);
   });
 
   document.querySelectorAll("[data-status-tab]").forEach((btn) => {
@@ -1067,10 +1004,9 @@ function bindEvents() {
   });
   els.projectSearch?.addEventListener("input", () => {
     state.projectSearch = els.projectSearch.value;
-    // Typing clears current selection until user picks again.
     if (els.project?.value) {
       els.project.value = "";
-      loadModulesForProject("", "");
+      syncOtherAppField(false);
     }
     openFormProjectDropdown();
   });
@@ -1097,8 +1033,11 @@ function bindEvents() {
       e.preventDefault();
       const pick = state.projectSuggestions[state.projectHighlight];
       if (pick) {
-        setFormProject(pick.id, { syncSearch: true, reloadModules: true });
+        setFormProject(pick.id, { syncSearch: true });
         closeFormProjectDropdown();
+        if (String(pick.id) === OTHER_APP_ID && els.applicationOther) {
+          els.applicationOther.focus();
+        }
       }
     } else if (e.key === "Escape") {
       closeFormProjectDropdown();
@@ -1107,8 +1046,11 @@ function bindEvents() {
   els.projectOptions?.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-project-id]");
     if (!btn) return;
-    setFormProject(btn.dataset.projectId, { syncSearch: true, reloadModules: true });
+    setFormProject(btn.dataset.projectId, { syncSearch: true });
     closeFormProjectDropdown();
+    if (String(btn.dataset.projectId) === OTHER_APP_ID && els.applicationOther) {
+      els.applicationOther.focus();
+    }
   });
 
   els.projectFilterSearch?.addEventListener("focus", () => {
@@ -1144,9 +1086,8 @@ function bindEvents() {
       if (!pick) return;
       setFilterProject(pick.id || "", { syncSearch: true });
       closeFilterProjectDropdown();
-      state.moduleName = "";
       state.page = 1;
-      loadFilterModules().then(() => loadTickets()).catch(console.error);
+      loadTickets().catch(console.error);
     } else if (e.key === "Escape") {
       closeFilterProjectDropdown();
     }
@@ -1156,9 +1097,8 @@ function bindEvents() {
     if (!btn) return;
     setFilterProject(btn.dataset.filterProjectId || "", { syncSearch: true });
     closeFilterProjectDropdown();
-    state.moduleName = "";
     state.page = 1;
-    loadFilterModules().then(() => loadTickets()).catch(console.error);
+    loadTickets().catch(console.error);
   });
 
   els.picSearch?.addEventListener("focus", openPicDropdown);
@@ -1286,7 +1226,7 @@ async function init() {
   try {
     const [projects, users] = await Promise.all([
       loadAllProjects(),
-      api("/api/team?active_only=true"),
+      api("/api/tickets/pic-candidates"),
     ]);
     state.projects = projects;
     state.users = users || [];

@@ -1,0 +1,412 @@
+{
+  "source": "Data Import Pembukaan Penutupan Kantor 2027.xlsx",
+  "marker": "[import:ops-kantor-2027]",
+  "projects": [
+    {
+      "name": "Pembukaan Kantor Baru Tahun 2027",
+      "description": "Import Pembukaan/Penutupan Kantor 2027 — Pembukaan Kantor Baru Tahun 2027",
+      "pic": "Andi Hasudungan Sianturi, Fahrizal Parinduri, Randi Ramanda",
+      "start_date": "2027-01-01",
+      "end_date": "2027-12-31",
+      "developed_by": "internal",
+      "work_type": "infrastructure",
+      "work_categories": [
+        "supporting"
+      ],
+      "owner_division_id": 1,
+      "owner_bidang_id": 3,
+      "color": "#1f5fd6",
+      "tasks": [
+        {
+          "title": "Pembukaan KCP MPP Kota Binjai",
+          "description": "Pembukaan KCP MPP Kota Binjai",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-09-30",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Pembukaan KCP Lintong Nihuta",
+          "description": "Pembukaan KCP Lintong Nihuta",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-12-31",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Pembukaan KCP Halongonan Timur",
+          "description": "Pembukaan KCP Halongonan Timur",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-12-31",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Pembukaan KCPSy Sibuhuan",
+          "description": "Pembukaan KCPSy Sibuhuan",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-12-31",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Pembukaan KCP Tanjung Langkat",
+          "description": "Pembukaan KCP Tanjung Langkat",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-12-31",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Pembukaan KCP Wilayah Jakarta",
+          "description": "Pembukaan KCP Wilayah Jakarta",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-12-31",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Peningkatan Kelas Kantor Tahun 2027",
+      "description": "Import Pembukaan/Penutupan Kantor 2027 — Peningkatan Kelas Kantor Tahun 2027",
+      "pic": "Andi Hasudungan Sianturi, Fahrizal Parinduri, Randi Ramanda",
+      "start_date": "2027-01-01",
+      "end_date": "2027-12-31",
+      "developed_by": "internal",
+      "work_type": "infrastructure",
+      "work_categories": [
+        "supporting"
+      ],
+      "owner_division_id": 1,
+      "owner_bidang_id": 3,
+      "color": "#059669",
+      "tasks": [
+        {
+          "title": "Peningkatan Kelas KCP Air Batu",
+          "description": "Peningkatan Kelas KCP Air Batu",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-03-31",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Peningkatan Kelas KCP Namo Rambe",
+          "description": "Peningkatan Kelas KCP Namo Rambe",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-03-31",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Peningkatan Kelas KCP Tiga Panah",
+          "description": "Peningkatan Kelas KCP Tiga Panah",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-06-30",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Peningkatan Kelas KCP Bangun Purba",
+          "description": "Peningkatan Kelas KCP Bangun Purba",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-06-30",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Peningkatan Kelas KCP Binanga",
+          "description": "Peningkatan Kelas KCP Binanga",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-06-30",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Peningkatan Kelas KCP Ajamu",
+          "description": "Peningkatan Kelas KCP Ajamu",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-06-30",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Peningkatan Kelas KCP Pantai Labu",
+          "description": "Peningkatan Kelas KCP Pantai Labu",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-09-30",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Peningkatan Kelas KCP Tomok",
+          "description": "Peningkatan Kelas KCP Tomok",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-09-30",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Peningkatan Kelas KCP Simpang Kongsi",
+          "description": "Peningkatan Kelas KCP Simpang Kongsi",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-09-30",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Peningkatan Kelas KCP Jamin Ginting",
+          "description": "Peningkatan Kelas KCP Jamin Ginting",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-09-30",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Peningkatan Kelas KCP Cemara",
+          "description": "Peningkatan Kelas KCP Cemara",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-12-31",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Peningkatan Kelas KCP Kampung Durian",
+          "description": "Peningkatan Kelas KCP Kampung Durian",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-12-31",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Pembukaan KM Baru Tahun 2027",
+      "description": "Import Pembukaan/Penutupan Kantor 2027 — Pembukaan KM Baru Tahun 2027",
+      "pic": "Andi Hasudungan Sianturi, Fahrizal Parinduri, Randi Ramanda",
+      "start_date": "2027-01-01",
+      "end_date": "2027-12-31",
+      "developed_by": "internal",
+      "work_type": "infrastructure",
+      "work_categories": [
+        "supporting"
+      ],
+      "owner_division_id": 1,
+      "owner_bidang_id": 3,
+      "color": "#ea580c",
+      "tasks": [
+        {
+          "title": "Pembukaan KM KC Iskandar Muda (ATM)",
+          "description": "Pembukaan KM KC Iskandar Muda (ATM)",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-12-31",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Pembukaan KM KC Pematang Raya (ATM)",
+          "description": "Pembukaan KM KC Pematang Raya (ATM)",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-12-31",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Pembukaan KM KCSy Padang Sidimpuan",
+          "description": "Pembukaan KM KCSy Padang Sidimpuan",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-12-31",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Pembukaan KM KCSy Pematang Siantar",
+          "description": "Pembukaan KM KCSy Pematang Siantar",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-12-31",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Pembukaan KM KC Pematang Raya 2 (KCP Perdagangan)",
+          "description": "Pembukaan KM KC Pematang Raya 2 (KCP Perdagangan)",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-12-31",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Penutupan Kantor Tahun 2027",
+      "description": "Import Pembukaan/Penutupan Kantor 2027 — Penutupan Kantor Tahun 2027",
+      "pic": "Andi Hasudungan Sianturi, Fahrizal Parinduri, Randi Ramanda",
+      "start_date": "2027-01-01",
+      "end_date": "2027-09-30",
+      "developed_by": "internal",
+      "work_type": "infrastructure",
+      "work_categories": [
+        "supporting"
+      ],
+      "owner_division_id": 1,
+      "owner_bidang_id": 3,
+      "color": "#0891b2",
+      "tasks": [
+        {
+          "title": "Penutupan Kantor KCP Pasar Tavip",
+          "description": "Penutupan Kantor KCP Pasar Tavip",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-06-30",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Penutupan Kantor KCP Mabar",
+          "description": "Penutupan Kantor KCP Mabar",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-09-30",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        },
+        {
+          "title": "Penutupan Kantor KCPSy Marelan Raya",
+          "description": "Penutupan Kantor KCPSy Marelan Raya",
+          "priority": "high",
+          "status": "todo",
+          "category": "Backlog",
+          "due_date": "2027-09-30",
+          "assignee_names": [
+            "Andi Hasudungan Sianturi",
+            "Fahrizal Parinduri",
+            "Randi Ramanda"
+          ]
+        }
+      ]
+    }
+  ]
+}

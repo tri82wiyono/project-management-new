@@ -177,7 +177,7 @@ function workspaceCardHtml({
             <strong>${pct}%</strong>
           </div>
           <div class="workspace-progress-track">
-            <div class="workspace-progress-fill" style="width:${pct}%"></div>
+            <div class="workspace-progress-fill${pct === 0 ? " is-empty" : ""}" style="width:${pct === 0 ? 100 : pct}%"></div>
           </div>
         </div>
         <span class="workspace-go" aria-hidden="true">→</span>

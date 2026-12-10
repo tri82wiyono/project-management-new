@@ -158,13 +158,13 @@
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         <input id="ticket-search" type="search" placeholder="Cari tiket, kode, atau pelapor…" autocomplete="off" />
       </label>
-      <div class="tkm-combobox tkm-filter-combo" id="ticket-project-filter-wrap" aria-label="Filter project">
+      <div class="tkm-combobox tkm-filter-combo" id="ticket-project-filter-wrap" aria-label="Filter aplikasi">
         <input type="hidden" id="ticket-project-filter" value="" />
         <input
           type="search"
           id="ticket-project-filter-search"
           class="tkm-combobox-input"
-          placeholder="Cari / pilih project…"
+          placeholder="Cari / pilih aplikasi…"
           autocomplete="off"
           aria-autocomplete="list"
           aria-expanded="false"
@@ -194,9 +194,6 @@
         <option value="medium">Sedang</option>
         <option value="low">Rendah</option>
       </select>
-      <select class="tkm-filter" id="ticket-module-filter" aria-label="Filter modul" hidden>
-        <option value="">Semua Modul</option>
-      </select>
       <button type="button" class="tkm-btn-reset" id="btn-reset-filters">Reset</button>
       <button type="button" class="btn tkm-btn-create" id="btn-new-ticket">+ Buat Ticket</button>
     </section>
@@ -207,7 +204,7 @@
           <thead>
             <tr>
               <th>Ticket ID / Judul</th>
-              <th>Project</th>
+              <th>Aplikasi</th>
               <th>Category</th>
               <th>Pelapor</th>
               <th>Assignee</th>
@@ -229,7 +226,7 @@
       <div class="modal-head">
         <div>
           <h3 id="ticket-modal-title">Tambah Tiket</h3>
-          <p id="ticket-modal-subtitle">Isi detail pencatatan untuk project yang dipilih.</p>
+          <p id="ticket-modal-subtitle">Isi detail pencatatan untuk aplikasi yang dipilih.</p>
         </div>
         <button type="button" class="modal-close" id="btn-close-modal" aria-label="Close">×</button>
       </div>
@@ -251,33 +248,37 @@
           </select>
         </label>
 
-        <div class="field-row">
-          <label class="field">
-            <span>Project <em>*</em></span>
-            <div class="tk-combobox" id="project-combobox">
-              <input type="hidden" id="field-project" name="project_id" value="" required />
-              <input
-                type="search"
-                id="project-search"
-                class="tk-combobox-input"
-                placeholder="Ketik nama project…"
-                autocomplete="off"
-                aria-autocomplete="list"
-                aria-expanded="false"
-                aria-controls="project-options"
-              />
-              <div class="tk-combobox-dropdown" id="project-dropdown" hidden>
-                <div class="tk-combobox-options" id="project-options" role="listbox"></div>
-              </div>
+        <label class="field">
+          <span>Aplikasi <em>*</em></span>
+          <div class="tk-combobox" id="project-combobox">
+            <input type="hidden" id="field-project" name="project_id" value="" />
+            <input
+              type="search"
+              id="project-search"
+              class="tk-combobox-input"
+              placeholder="Ketik nama aplikasi…"
+              autocomplete="off"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-controls="project-options"
+            />
+            <div class="tk-combobox-dropdown" id="project-dropdown" hidden>
+              <div class="tk-combobox-options" id="project-options" role="listbox"></div>
             </div>
-          </label>
-          <label class="field">
-            <span>Modul <em>*</em></span>
-            <select id="field-module" name="module_name" required disabled>
-              <option value="">Pilih project dulu…</option>
-            </select>
-          </label>
-        </div>
+          </div>
+        </label>
+
+        <label class="field" id="other-app-field" hidden>
+          <span>Nama Aplikasi (Other) <em>*</em></span>
+          <input
+            id="field-application-other"
+            name="application_other"
+            type="text"
+            maxlength="200"
+            placeholder="Tulis nama aplikasi…"
+            autocomplete="off"
+          />
+        </label>
 
         <label class="field">
           <span>Judul Kendala <em>*</em></span>
@@ -365,5 +366,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/tickets.js?v=19" defer></script>
+  <script src="/static/js/tickets.js?v=20" defer></script>
 {% endblock %}
