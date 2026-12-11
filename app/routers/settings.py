@@ -103,8 +103,11 @@ def get_nav_order(
     db: Session = Depends(get_db),
     _: User = Depends(require_permission("settings.manage")),
 ) -> dict:
-    row = get_or_create_app_identity(db)
-    return {"items": normalize_sidebar_nav_tree(getattr(row, "sidebar_nav_tree", None))}
+    from app.services import sidebar_menus as menu_svc
+
+    rows = [r for r in menu_svc.list_menu_rows(db, include_inactive=True) if r.is_active]
+    tree = menu_svc.tree_from_rows(rows)
+    return {"items": normalize_sidebar_nav_tree(tree)}
 
 
 @router.put("/nav-order")
@@ -113,19 +116,16 @@ def update_nav_order(
     db: Session = Depends(get_db),
     _: User = Depends(require_permission("settings.manage")),
 ) -> dict:
-    from sqlalchemy.orm.attributes import flag_modified
+    from app.services import sidebar_menus as menu_svc
 
-    row = get_or_create_app_identity(db)
-    tree = normalize_sidebar_nav_tree(
-        [{"key": item.key, "children": item.children} for item in payload.items]
-    )
-    row.sidebar_nav_tree = tree or None
-    flag_modified(row, "sidebar_nav_tree")
-    db.add(row)
-    db.commit()
-    db.refresh(row)
-    saved = normalize_sidebar_nav_tree(getattr(row, "sidebar_nav_tree", None))
-    return {"items": saved, "saved": True, "count": len(saved)}
+    flat: list[dict] = []
+    for item in payload.items:
+        flat.append({"key": item.key, "parent_key": None})
+        for child in item.children or []:
+            flat.append({"key": child, "parent_key": item.key})
+    menu_svc.reorder_menus(db, flat)
+    saved = menu_svc.sync_identity_nav_tree(db)
+    return {"items": normalize_sidebar_nav_tree(saved), "saved": True, "count": len(saved)}
 
 
 @router.get("/parameters/work-types")

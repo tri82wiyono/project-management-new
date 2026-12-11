@@ -26,7 +26,7 @@
         {% if item.parent %}data-parent="{{ item.parent }}"{% endif %}
         title="{{ item.label }}"
       >
-        <span class="icon" aria-hidden="true">{{ nav_icon(item.key) }}</span>
+        <span class="icon" aria-hidden="true">{{ nav_icon(item.icon or item.key) }}</span>
         <span class="nav-label">{{ item.label }}</span>
       </a>
     {% endfor %}

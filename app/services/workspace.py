@@ -22,7 +22,7 @@ workspace_division_id: ContextVar[int | None] = ContextVar("workspace_division_i
 
 def can_switch_divisions(db: Session, user: User) -> bool:
     ctx = org_scope.load_user_org_context(db, user)
-    if ctx.is_admin:
+    if ctx.sees_all_org:
         return True
     if user_has_permission(db, user, "organization.view"):
         return True
@@ -34,7 +34,7 @@ def list_workspace_divisions(db: Session, user: User) -> list[dict]:
     ctx = org_scope.load_user_org_context(db, user)
     stmt = select(Division).where(Division.is_active.is_(True)).order_by(Division.name.asc())
 
-    if ctx.is_admin or user_has_permission(db, user, "organization.view"):
+    if ctx.sees_all_org or user_has_permission(db, user, "organization.view"):
         rows = db.scalars(stmt).all()
     elif ctx.led_division_ids:
         rows = db.scalars(stmt.where(Division.id.in_(ctx.led_division_ids))).all()

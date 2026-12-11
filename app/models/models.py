@@ -92,6 +92,32 @@ class AppIdentity(Base):
     )
 
 
+class SidebarMenuItem(Base):
+    """Admin-managed sidebar menu (system + custom entries)."""
+
+    __tablename__ = "sidebar_menus"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    key: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
+    label: Mapped[str] = mapped_column(String(120), nullable=False)
+    icon_key: Mapped[str] = mapped_column(String(80), default="")
+    href: Mapped[str] = mapped_column(String(255), default="")
+    permissions: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    # Legacy column; unused (sidebar visibility uses role permissions only).
+    audience_levels: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    parent_key: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_system: Mapped[bool] = mapped_column(Boolean, default=False)
+    gate: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
 class SystemParameterOption(Base):
     """Configurable dropdown/lookup values managed from Settings (e.g. work_type)."""
 

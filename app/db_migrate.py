@@ -729,6 +729,27 @@ def ensure_schema() -> None:
     );
 
     ALTER TABLE app_identity ADD COLUMN IF NOT EXISTS sidebar_nav_tree JSONB;
+
+    CREATE TABLE IF NOT EXISTS sidebar_menus (
+      id SERIAL PRIMARY KEY,
+      key VARCHAR(80) NOT NULL UNIQUE,
+      label VARCHAR(120) NOT NULL,
+      icon_key VARCHAR(80) DEFAULT '',
+      href VARCHAR(255) DEFAULT '',
+      permissions JSONB,
+      audience_levels JSONB,
+      parent_key VARCHAR(80),
+      sort_order INTEGER DEFAULT 0,
+      is_active BOOLEAN DEFAULT TRUE,
+      is_system BOOLEAN DEFAULT FALSE,
+      gate VARCHAR(40),
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    ALTER TABLE sidebar_menus ADD COLUMN IF NOT EXISTS audience_levels JSONB;
+    CREATE INDEX IF NOT EXISTS ix_sidebar_menus_key ON sidebar_menus(key);
+    CREATE INDEX IF NOT EXISTS ix_sidebar_menus_parent_key ON sidebar_menus(parent_key);
+    CREATE INDEX IF NOT EXISTS ix_sidebar_menus_sort_order ON sidebar_menus(sort_order);
                 """
             )
         )

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Menu Management · {{ app_name }}{% endblock %}
+
+{% block head_extra %}
+  <link rel="stylesheet" href="/static/css/menu-management.css?v=10" />
+{% endblock %}
+
+{% block content %}
+  <div class="mm-page" id="menu-management-page">
+    <section class="mm-hero">
+      <nav class="mm-crumb" aria-label="Breadcrumb">
+        <a class="mm-crumb-link" href="/settings">Pengaturan</a>
+        <span class="mm-crumb-sep" aria-hidden="true">/</span>
+        <span class="mm-crumb-current">Menu Management</span>
+      </nav>
+      <div class="mm-hero-actions">
+        <button type="button" class="btn btn-ghost" id="btn-mm-reset">Reset default</button>
+        <button type="button" class="btn btn-primary" id="btn-mm-new">+ Menu Custom</button>
+      </div>
+    </section>
+
+    <section class="mm-card">
+      <div class="mm-toolbar">
+        <p class="mm-hint">Seret ⋮⋮ atau ↑↓ untuk mengubah urutan — tersimpan otomatis. Geser ke menu induk untuk submenu.</p>
+      </div>
+      <ol class="mm-list" id="mm-list" aria-label="Daftar menu sidebar"></ol>
+      <p class="mm-status" id="mm-status" aria-live="polite"></p>
+    </section>
+  </div>
+
+  <div class="mm-modal-backdrop" id="mm-modal" hidden>
+    <div class="mm-modal-card" role="dialog" aria-modal="true" aria-labelledby="mm-modal-title">
+      <div class="mm-modal-head">
+        <div>
+          <h3 id="mm-modal-title">Menu Custom</h3>
+          <p id="mm-modal-subtitle">Tambah tautan sidebar baru.</p>
+        </div>
+        <button type="button" class="mm-modal-close" id="btn-mm-close" aria-label="Tutup">×</button>
+      </div>
+
+      <form id="mm-form" class="mm-form" novalidate>
+        <input type="hidden" id="mm-id" value="" />
+
+        <label class="mm-field">
+          <span>Label <em>*</em></span>
+          <input id="mm-label" type="text" maxlength="120" required placeholder="Nama menu" autocomplete="off" />
+        </label>
+
+        <label class="mm-field" id="mm-href-wrap">
+          <span>Href / path <em>*</em></span>
+          <input id="mm-href" type="text" maxlength="255" placeholder="/reports" autocomplete="off" />
+          <small class="mm-field-hint">Path internal saja, contoh: /organization</small>
+        </label>
+
+        <div class="mm-field-row">
+          <label class="mm-field">
+            <span>Parent (submenu)</span>
+            <select id="mm-parent">
+              <option value="">— Menu utama —</option>
+            </select>
+          </label>
+          <div class="mm-field">
+            <span>Status</span>
+            <label class="mm-toggle">
+              <input type="checkbox" id="mm-active" checked />
+              <span>Aktif di sidebar</span>
+            </label>
+          </div>
+        </div>
+
+        <p class="mm-form-error" id="mm-form-error" hidden></p>
+
+        <div class="mm-modal-actions">
+          <button type="button" class="btn btn-ghost" id="btn-mm-cancel">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btn-mm-save">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="/static/js/menu-management.js?v=10" defer></script>
+{% endblock %}

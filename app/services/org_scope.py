@@ -1,7 +1,9 @@
 """Phase 4 — Project/Task organizational authorization.
 
 Combines: action permission + organizational scope + membership + assignment.
-Leadership is derived from trusted Division/Bidang.leader_user_id rows, never from role names alone.
+Leadership is derived from trusted Division/Bidang.leader_user_id rows.
+Placement (primary_bidang_id) grants Bidang-owned project visibility for Staff/Bidang.
+Direksi (+ Admin) may view all projects when enforcement is on.
 """
 
 from __future__ import annotations
@@ -27,17 +29,25 @@ from app.models.models import (
 )
 from app.services.roles import user_has_permission
 
+# Roles that see every project's org scope (not just Admin hard-admin ops).
+GLOBAL_ORG_VIEW_ROLES = frozenset({"Admin", "Direksi"})
+
 
 @dataclass
 class UserOrgContext:
     user_id: int
     is_admin: bool
+    sees_all_org: bool = False
     led_division_ids: set[int] = field(default_factory=set)
     led_bidang_ids: set[int] = field(default_factory=set)
     primary_bidang_id: int | None = None
     primary_division_id: int | None = None
     member_project_ids: set[int] = field(default_factory=set)
     assigned_project_ids: set[int] = field(default_factory=set)
+
+    def __post_init__(self) -> None:
+        if self.is_admin:
+            self.sees_all_org = True
 
 
 def org_scope_enforcement_enabled() -> bool:
@@ -78,9 +88,12 @@ def load_user_org_context(db: Session, user: User) -> UserOrgContext:
             select(Task.project_id).where(Task.assignee_id == user.id)
         ).all()
     )
+    role = str(getattr(user, "role", "") or "")
+    is_admin = role == "Admin"
     return UserOrgContext(
         user_id=user.id,
-        is_admin=(user.role == "Admin"),
+        is_admin=is_admin,
+        sees_all_org=is_admin or role in GLOBAL_ORG_VIEW_ROLES,
         led_division_ids=led_divisions,
         led_bidang_ids=led_bidangs,
         primary_bidang_id=primary_bidang_id,
@@ -209,6 +222,13 @@ def _has_org_ownership(ctx: UserOrgContext, project: Project) -> bool:
         # Pemimpin Divisi may access Bidang-owned projects under their Division.
         if project.owner_division_id and project.owner_division_id in ctx.led_division_ids:
             return True
+        # Staff / Bidang placement: see projects owned by their primary Bidang.
+        if (
+            ctx.primary_bidang_id
+            and project.owner_bidang_id
+            and int(project.owner_bidang_id) == int(ctx.primary_bidang_id)
+        ):
+            return True
     return False
 
 
@@ -223,7 +243,7 @@ def can_view_project(db: Session, user: User, project: Project, *, ctx: UserOrgC
             return False
 
     context = ctx or load_user_org_context(db, user)
-    if context.is_admin:
+    if context.sees_all_org:
         return True
 
     if not org_scope_enforcement_enabled():
@@ -232,7 +252,7 @@ def can_view_project(db: Session, user: User, project: Project, *, ctx: UserOrgC
             db, user, "projects.manage"
         )
 
-    # Enforcement ON — Admin already returned. Legacy broad manage does NOT bypass scope.
+    # Enforcement ON — global viewers already returned. Legacy broad manage does NOT bypass scope.
     if project.id in context.member_project_ids:
         return True
     if project.id in context.assigned_project_ids:
@@ -269,7 +289,7 @@ def can_view_task(db: Session, user: User, task: Task, *, ctx: UserOrgContext | 
     ):
         return False
     context = ctx or load_user_org_context(db, user)
-    if context.is_admin:
+    if context.sees_all_org:
         return True
     if not org_scope_enforcement_enabled():
         # Phase 3 compatibility: tasks.view|manage alone is global.
@@ -315,7 +335,7 @@ def require_task_manage(db: Session, user: User, task: Task) -> None:
 def visible_project_ids_subquery(db: Session, user: User, *, ctx: UserOrgContext | None = None):
     """Return a selectable of project IDs the user may see, or None meaning unrestricted."""
     context = ctx or load_user_org_context(db, user)
-    if context.is_admin:
+    if context.sees_all_org:
         return None
     if not org_scope_enforcement_enabled():
         return None
@@ -345,6 +365,14 @@ def visible_project_ids_subquery(db: Session, user: User, *, ctx: UserOrgContext
                 Project.owner_bidang_id.in_(context.led_bidang_ids),
             )
         )
+    # Placement: Staff / Bidang members see Bidang-owned projects of their unit.
+    if context.primary_bidang_id:
+        clauses.append(
+            and_(
+                Project.owner_type == ProjectOwnerType.bidang.value,
+                Project.owner_bidang_id == int(context.primary_bidang_id),
+            )
+        )
     if not clauses:
         return select(Project.id).where(false())
     return select(Project.id).where(or_(*clauses))
@@ -355,7 +383,7 @@ def project_visibility_filter(
 ) -> ColumnElement[bool] | None:
     """SQLAlchemy filter for Project rows. None = no extra filter (unrestricted)."""
     context = ctx or load_user_org_context(db, user)
-    if context.is_admin or not org_scope_enforcement_enabled():
+    if context.sees_all_org or not org_scope_enforcement_enabled():
         return None
     subq = visible_project_ids_subquery(db, user, ctx=context)
     if subq is None:
@@ -367,7 +395,7 @@ def task_visibility_filter(
     db: Session, user: User, *, ctx: UserOrgContext | None = None
 ) -> ColumnElement[bool] | None:
     context = ctx or load_user_org_context(db, user)
-    if context.is_admin or not org_scope_enforcement_enabled():
+    if context.sees_all_org or not org_scope_enforcement_enabled():
         return None
     subq = visible_project_ids_subquery(db, user, ctx=context)
     if subq is None:
@@ -394,12 +422,16 @@ def scope_status(db: Session, user: User) -> dict:
     return {
         "enforcement_enabled": org_scope_enforcement_enabled(),
         "is_admin": ctx.is_admin,
+        "sees_all_org": ctx.sees_all_org,
         "led_division_ids": sorted(ctx.led_division_ids),
         "led_bidang_ids": sorted(ctx.led_bidang_ids),
+        "primary_bidang_id": ctx.primary_bidang_id,
+        "primary_division_id": ctx.primary_division_id,
         "member_project_count": len(ctx.member_project_ids),
         "unassigned_project_count": unassigned_count,
         "note": (
             "When enforcement is enabled, unclassified projects are visible only to "
-            "Administrators and explicit members/assignees."
+            "Administrators, Direksi, and explicit members/assignees. "
+            "Staff/Bidang see Bidang-owned projects of their placement."
         ),
     }

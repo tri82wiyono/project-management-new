@@ -257,15 +257,16 @@ def list_project_workspaces(
     db: Session = Depends(get_db),
     user: User = Depends(require_permission("projects.view")),
 ) -> dict:
-    """Workspace = Bidang under divisions the user leads (or all bidangs for Admin).
+    """Workspace = Bidang under the user's org scope.
 
-    When topbar Divisi is selected, Admin/multi-division leaders only see Bidang
-    for that division (avoids mixing Bidang across divisions).
+    - Admin / Direksi: semua Divisi (atau filter topbar)
+    - Pemimpin Divisi: Divisi yang dipimpin
+    - Bidang / Staff: Divisi penempatan, lalu Bidang dibatasi ke penempatan / yang dipimpin
     """
     ctx = org_scope.load_user_org_context(db, user)
     resolved_division = resolve_workspace_division_id(db, user, division_id)
 
-    if ctx.is_admin:
+    if ctx.sees_all_org:
         all_division_ids = set(
             db.scalars(select(Division.id).where(Division.is_active.is_(True))).all()
         )
@@ -274,15 +275,20 @@ def list_project_workspaces(
             if resolved_division is not None
             else set(all_division_ids)
         )
-    else:
+    elif ctx.led_division_ids:
         division_ids = set(ctx.led_division_ids)
         if resolved_division is not None and int(resolved_division) in division_ids:
             division_ids = {int(resolved_division)}
+    elif ctx.primary_division_id:
+        division_ids = {int(ctx.primary_division_id)}
+    else:
+        division_ids = set()
 
     if not division_ids:
         return {
             "enabled": False,
             "is_admin": bool(ctx.is_admin),
+            "sees_all_org": bool(ctx.sees_all_org),
             "division": None,
             "filter_division_id": resolved_division,
             "items": [],
@@ -295,7 +301,7 @@ def list_project_workspaces(
                 "in_progress": 0,
                 "completed": 0,
             },
-            "note": "Workspace hanya untuk Pemimpin Divisi (atau Admin).",
+            "note": "Belum ada penempatan Divisi/Bidang atau kepemimpinan unit.",
         }
 
     divisions = list(
@@ -312,6 +318,12 @@ def list_project_workspaces(
             .order_by(Bidang.name.asc())
         ).all()
     )
+    # Bidang/Staff: jangan tampilkan semua Bidang di Divisi — hanya unit sendiri / yang dipimpin.
+    if not ctx.sees_all_org and not ctx.led_division_ids:
+        allowed_bidang_ids = set(ctx.led_bidang_ids)
+        if ctx.primary_bidang_id:
+            allowed_bidang_ids.add(int(ctx.primary_bidang_id))
+        bidangs = [b for b in bidangs if b.id in allowed_bidang_ids]
     bidang_ids = [b.id for b in bidangs] or [-1]
     counts = {
         int(bidang_id): int(count)
@@ -341,8 +353,8 @@ def list_project_workspaces(
     scoped_div_ids = list(division_ids) or [-1]
     division_scope = Project.owner_division_id.in_(scoped_div_ids)
 
-    # Admin summary: all projects when "Semua Divisi", else scoped to selected division.
-    if ctx.is_admin and resolved_division is None:
+    # Global viewer summary: all projects when "Semua Divisi", else scoped to selected division.
+    if ctx.sees_all_org and resolved_division is None:
         total_projects = int(db.scalar(select(func.count()).select_from(Project)) or 0)
         division_owned = int(
             db.scalar(
@@ -373,7 +385,7 @@ def list_project_workspaces(
             or 0
         )
         status_q = select(Project.status, func.count()).group_by(Project.status)
-    elif ctx.is_admin:
+    elif ctx.sees_all_org:
         total_projects = int(
             db.scalar(select(func.count()).select_from(Project).where(division_scope)) or 0
         )
@@ -464,6 +476,7 @@ def list_project_workspaces(
     return {
         "enabled": True,
         "is_admin": bool(ctx.is_admin),
+        "sees_all_org": bool(ctx.sees_all_org),
         "filter_division_id": resolved_division,
         "division": (
             {"id": primary.id, "code": primary.code, "name": primary.name}

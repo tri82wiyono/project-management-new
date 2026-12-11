@@ -20,6 +20,7 @@ from app.routers import chat as chat_router
 from app.routers import notifications as notifications_router
 from app.routers import organization as organization_router
 from app.routers import reports as reports_router
+from app.routers import menu_management as menu_management_router
 from app.routers import settings as settings_router, tasks, team, timeline as timeline_router
 from app.routers import sprints as sprints_router
 from app.routers import tickets as tickets_router
@@ -99,6 +100,9 @@ async def lifespan(_: FastAPI):
         from app.services.system_parameters import ensure_default_work_types
 
         ensure_default_work_types(db)
+        from app.services.sidebar_menus import ensure_sidebar_menus
+
+        ensure_sidebar_menus(db)
         ensure_default_roles(db)
         ensure_default_admin(db)
         # KKS-PM-06: keep device confirmation aligned with production security posture.
@@ -301,6 +305,7 @@ app.include_router(tasks.router)
 app.include_router(sprints_router.router)
 app.include_router(team.router)
 app.include_router(settings_router.router)
+app.include_router(menu_management_router.router)
 app.include_router(users_router.router)
 app.include_router(roles_router.router)
 app.include_router(organization_router.router)
@@ -701,7 +706,7 @@ def users_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
 
 @app.get("/organization", response_class=HTMLResponse)
 def organization_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
-    denied = _require_page_permission(request, db, "organization.view", "organization.manage")
+    denied = _require_page_permission(request, db, "organization.manage")
     if denied:
         return denied
     context = _page_context(
@@ -826,6 +831,21 @@ def api_docs_flutter_workflow_spec(request: Request, db: Session = Depends(get_d
     if denied:
         return denied
     return _docs_markdown_response("FLUTTER_WORKFLOW_SPEC.md")
+
+
+@app.get("/menu-management", response_class=HTMLResponse)
+def menu_management_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
+    denied = _require_page_permission(request, db, "settings.manage")
+    if denied:
+        return denied
+    context = _page_context(
+        request,
+        db,
+        active_page="menu_management",
+        page_title="Menu Management",
+        page_subtitle="Kelola menu sidebar untuk seluruh pengguna.",
+    )
+    return templates.TemplateResponse(request, "pages/menu_management.html", context)
 
 
 @app.get("/settings", response_class=HTMLResponse)

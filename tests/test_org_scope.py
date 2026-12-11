@@ -195,6 +195,48 @@ class OrgScopeUnitTests(unittest.TestCase):
 
     @patch.object(org_scope, "org_scope_enforcement_enabled", return_value=True)
     @patch.object(org_scope, "user_has_permission", return_value=True)
+    def test_direksi_sees_all_when_enforced(self, _perm, _flag):
+        db = MagicMock()
+        user = SimpleNamespace(id=7, role="Direksi")
+        project = SimpleNamespace(
+            id=99,
+            owner_type="unassigned",
+            owner_division_id=None,
+            owner_bidang_id=None,
+        )
+        ctx = org_scope.UserOrgContext(user_id=7, is_admin=False, sees_all_org=True)
+        with patch.object(org_scope, "load_user_org_context", return_value=ctx):
+            self.assertTrue(org_scope.can_view_project(db, user, project, ctx=ctx))
+
+    @patch.object(org_scope, "org_scope_enforcement_enabled", return_value=True)
+    @patch.object(org_scope, "user_has_permission", return_value=True)
+    def test_staff_sees_primary_bidang_projects(self, _perm, _flag):
+        db = MagicMock()
+        user = SimpleNamespace(id=8, role="Staff", primary_bidang_id=11)
+        project_in = SimpleNamespace(
+            id=1,
+            owner_type="bidang",
+            owner_division_id=2,
+            owner_bidang_id=11,
+        )
+        project_out = SimpleNamespace(
+            id=2,
+            owner_type="bidang",
+            owner_division_id=2,
+            owner_bidang_id=12,
+        )
+        ctx = org_scope.UserOrgContext(
+            user_id=8,
+            is_admin=False,
+            primary_bidang_id=11,
+            primary_division_id=2,
+        )
+        with patch.object(org_scope, "load_user_org_context", return_value=ctx):
+            self.assertTrue(org_scope.can_view_project(db, user, project_in, ctx=ctx))
+            self.assertFalse(org_scope.can_view_project(db, user, project_out, ctx=ctx))
+
+    @patch.object(org_scope, "org_scope_enforcement_enabled", return_value=True)
+    @patch.object(org_scope, "user_has_permission", return_value=True)
     def test_manage_requires_view_scope(self, _perm, _flag):
         db = MagicMock()
         user = SimpleNamespace(id=2, role="Manager")

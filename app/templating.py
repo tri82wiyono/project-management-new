@@ -36,7 +36,8 @@ NAV_ITEMS = [
         "label": "Organisasi",
         "icon": "⬡",
         "href": "/organization",
-        "permissions": ["organization.view", "organization.manage"],
+        # Admin-only (via organization.manage / Admin catalog sync).
+        "permissions": ["organization.manage"],
     },
     {"key": "audit", "label": "Log Audit", "icon": "▥", "href": "/audit", "permissions": ["audit.view"]},
     {
@@ -92,6 +93,13 @@ NAV_ITEMS = [
         "href": "/api-management/docs",
         "permissions": ["api.manage", "settings.manage"],
         "default_parent": "api_management",
+    },
+    {
+        "key": "menu_management",
+        "label": "Menu Management",
+        "icon": "☰",
+        "href": "/menu-management",
+        "permissions": ["settings.manage"],
     },
     {
         "key": "settings",
@@ -246,8 +254,27 @@ def build_page_context(
     authenticated = bool(user.get("id")) and (user.get("role") or "") != "Guest"
     # Admin bypass is enforced in user_has_permission; callers should pass the resolved set.
     perms = allowed_permissions if authenticated else set()
-    nav_filtered = filter_nav_items(NAV_ITEMS, allowed_permissions=perms, authenticated=authenticated)
-    nav_tree = get_sidebar_nav_tree() if authenticated else []
+    from app.services.sidebar_menus import list_effective_nav_items
+
+    # Prefer DB-managed menus; fall back to code registry + saved tree.
+    catalog = list_effective_nav_items() if authenticated else []
+    if catalog:
+        nav_filtered = filter_nav_items(
+            catalog,
+            allowed_permissions=perms,
+            authenticated=authenticated,
+        )
+        # Already flattened with parent markers from Menu Management.
+        nav_items = nav_filtered
+        nav_tree = get_sidebar_nav_tree() if authenticated else []
+    else:
+        nav_filtered = filter_nav_items(
+            NAV_ITEMS,
+            allowed_permissions=perms,
+            authenticated=authenticated,
+        )
+        nav_tree = get_sidebar_nav_tree() if authenticated else []
+        nav_items = apply_sidebar_nav_tree(nav_filtered, nav_tree)
     context: dict[str, Any] = {
         "app_name": identity.get("app_name") or "Project Management System",
         "active_page": active_page,
@@ -266,7 +293,7 @@ def build_page_context(
         },
         "organization_name": identity.get("organization_name") or "Bank Sumut",
         "current_user": user,
-        "nav_items": apply_sidebar_nav_tree(nav_filtered, nav_tree),
+        "nav_items": nav_items,
         "sidebar_nav_tree": nav_tree,
         "mobile_nav_items": filter_nav_items(
             MOBILE_NAV_ITEMS, allowed_permissions=perms, authenticated=authenticated

@@ -170,7 +170,7 @@ class RbacIntegrationTests(unittest.TestCase):
         roles = self.client.get("/api/roles")
         self.assertEqual(roles.status_code, 200, roles.text)
         codes = {item["code"] for item in roles.json()["items"]}
-        for expected in ("Admin", "Manager", "Member", "PemimpinDivisi", "PemimpinBidang", "Staff"):
+        for expected in ("Admin", "Manager", "Member", "Direksi", "PemimpinDivisi", "PemimpinBidang", "Staff"):
             self.assertIn(expected, codes)
 
         # Existing custom role still present / not wiped

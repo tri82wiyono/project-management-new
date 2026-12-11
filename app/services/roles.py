@@ -430,6 +430,26 @@ DEFAULT_ROLES = [
         "seed_mode": "legacy_additive",
     },
     {
+        "code": "Direksi",
+        "name": "Direksi",
+        "description": "Template bisnis — akses pantauan tingkat Direksi.",
+        "permissions": [
+            "dashboard.view",
+            "projects.view",
+            "tasks.view",
+            "sprints.view",
+            "tickets.view",
+            "timeline.view",
+            "reports.view",
+            "calendar.view",
+            "chat.view",
+        ],
+        "is_system": True,
+        "is_active": True,
+        "sort_order": 35,
+        "seed_mode": "create_only",
+    },
+    {
         "code": "PemimpinDivisi",
         "name": "Pemimpin Divisi",
         "description": (
@@ -438,7 +458,6 @@ DEFAULT_ROLES = [
         ),
         "permissions": [
             "dashboard.view",
-            "organization.view",
             "projects.view",
             "tasks.view",
             "sprints.view",
@@ -462,7 +481,6 @@ DEFAULT_ROLES = [
         ),
         "permissions": [
             "dashboard.view",
-            "organization.view",
             "projects.view",
             "tasks.view",
             "sprints.view",
@@ -503,6 +521,12 @@ DEFAULT_ROLES = [
 ]
 
 PROTECTED_ROLE_CODES = frozenset({"Admin"})
+
+# Organisasi page/menu is Admin-only; strip from business templates on startup.
+ORG_ADMIN_ONLY_PERMISSIONS = frozenset({"organization.view", "organization.manage"})
+ORG_ADMIN_ONLY_ROLE_CODES = frozenset(
+    {"Direksi", "PemimpinDivisi", "PemimpinBidang", "Staff", "Manager", "Member"}
+)
 
 
 def permission_catalog(*, include_reserved: bool = True) -> list[dict]:
@@ -593,8 +617,6 @@ def ensure_default_roles(db: Session) -> list[Role]:
                     "calendar.view",
                     "chat.view",
                     "users.view",
-                    "organization.view",
-                    "organization.manage",
                     "roles.view",
                     "roles.manage",
                     "settings.manage",
@@ -603,7 +625,14 @@ def ensure_default_roles(db: Session) -> list[Role]:
                 if legacy_safe:
                     existing.permissions = list(current | legacy_safe)
                     dirty = True
-            # create_only: never overwrite admin-managed configuration
+            # Organisasi = Admin only: strip from non-Admin system roles (idempotent).
+            if existing.code in ORG_ADMIN_ONLY_ROLE_CODES:
+                current = list(existing.permissions or [])
+                cleaned = [p for p in current if p not in ORG_ADMIN_ONLY_PERMISSIONS]
+                if cleaned != current:
+                    existing.permissions = cleaned
+                    dirty = True
+            # create_only: never overwrite other admin-managed configuration
             continue
 
         row = Role(

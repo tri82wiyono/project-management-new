@@ -74,7 +74,7 @@ def resolve_report_scope(db: Session, user: User) -> dict:
     """Build filter options visible to the current user based on org role."""
     ctx = org_scope.load_user_org_context(db, user)
 
-    if ctx.is_admin:
+    if ctx.sees_all_org:
         divisions = list(
             db.scalars(select(Division).where(Division.is_active.is_(True)).order_by(Division.name)).all()
         )
