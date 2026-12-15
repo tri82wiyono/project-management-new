@@ -257,7 +257,7 @@
           </div>
 
           <div class="field-row">
-            <label class="field">
+            <label class="field" id="field-task-category-wrap">
               <span>Jenis aktivitas</span>
               <select id="field-task-category">
                 <option value="Analisis">Analisis</option>
@@ -271,6 +271,20 @@
                 <option value="Lainnya">Lainnya</option>
               </select>
             </label>
+            <label class="field" id="field-task-ti-stage-wrap" hidden>
+              <span>Tahapan TI</span>
+              <select id="field-task-ti-stage">
+                <option value="">— Tidak diisi —</option>
+                <option value="Backlog">Backlog</option>
+                <option value="Dev">Dev</option>
+                <option value="SIT">SIT</option>
+                <option value="UAT">UAT</option>
+                <option value="TO">TO</option>
+                <option value="Izin">Izin</option>
+                <option value="Release">Release</option>
+              </select>
+              <small class="field-hint">Khusus proyek TI / delivery aplikasi.</small>
+            </label>
             <label class="field">
               <span>Priority</span>
               <select id="field-task-priority">
@@ -280,21 +294,6 @@
               </select>
             </label>
           </div>
-
-          <label class="field" id="field-task-ti-stage-wrap" hidden>
-            <span>Tahapan TI</span>
-            <select id="field-task-ti-stage">
-              <option value="">— Tidak diisi —</option>
-              <option value="Backlog">Backlog</option>
-              <option value="Dev">Dev</option>
-              <option value="SIT">SIT</option>
-              <option value="UAT">UAT</option>
-              <option value="TO">TO</option>
-              <option value="Izin">Izin</option>
-              <option value="Release">Release</option>
-            </select>
-            <small class="field-hint">Khusus proyek TI / delivery aplikasi.</small>
-          </label>
 
           <label class="field">
             <span>Sprint (opsional)</span>
@@ -413,5 +412,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/tasks.js?v=38" defer></script>
+  <script src="/static/js/tasks.js?v=39" defer></script>
 {% endblock %}

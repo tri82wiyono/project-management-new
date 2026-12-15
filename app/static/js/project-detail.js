@@ -40,7 +40,14 @@
     izin: "Izin",
     release: "Release",
   };
-  const NON_IT_WORK_TYPES = new Set(["non_development"]);
+  const IT_WORK_TYPES = new Set([
+    "new_development",
+    "enhancement",
+    "bug_fix",
+    "maintenance",
+    "infrastructure",
+    "security",
+  ]);
 
   const DEVELOPED_BY_LABEL = {
     internal: "Internal Bank",
@@ -361,10 +368,8 @@
 
   function projectShowsTiStageRail(project, tasks) {
     const wt = String(project?.work_type || "").trim().toLowerCase();
-    if (wt && NON_IT_WORK_TYPES.has(wt)) {
-      return (tasks || []).some((t) => Boolean(String(t.ti_stage || "").trim()));
-    }
-    return true;
+    if (IT_WORK_TYPES.has(wt)) return true;
+    return (tasks || []).some((t) => Boolean(String(t.ti_stage || "").trim()));
   }
 
   function progressFromTasks(tasks) {

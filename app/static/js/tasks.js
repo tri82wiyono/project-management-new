@@ -44,12 +44,19 @@ const TASK_ACTIVITY_TYPES = [
 ];
 const DEFAULT_TASK_CATEGORY = "Implementasi";
 const TI_STAGES = ["Backlog", "Dev", "SIT", "UAT", "TO", "Izin", "Release"];
-const NON_IT_WORK_TYPES = new Set(["non_development"]);
+const IT_WORK_TYPES = new Set([
+  "new_development",
+  "enhancement",
+  "bug_fix",
+  "maintenance",
+  "infrastructure",
+  "security",
+]);
 
-function projectShowsTiStage(project) {
+/** Proyek TI → hanya Tahapan TI; selain itu → hanya Jenis aktivitas. */
+function projectIsTiDelivery(project) {
   const wt = String(project?.work_type || "").trim().toLowerCase();
-  if (!wt) return true;
-  return !NON_IT_WORK_TYPES.has(wt);
+  return IT_WORK_TYPES.has(wt);
 }
 const PAGE_SIZE = 6;
 const PROJECT_TONES = ["blue", "orange", "green", "purple", "sky"];
@@ -153,6 +160,7 @@ const els = {
   fieldProject: document.getElementById("field-task-project"),
   fieldStatus: document.getElementById("field-task-status"),
   fieldCategory: document.getElementById("field-task-category"),
+  fieldCategoryWrap: document.getElementById("field-task-category-wrap"),
   fieldTiStage: document.getElementById("field-task-ti-stage"),
   fieldTiStageWrap: document.getElementById("field-task-ti-stage-wrap"),
   fieldPriority: document.getElementById("field-task-priority"),
@@ -345,15 +353,18 @@ function setTiStageSelect(value) {
   els.fieldTiStage.value = next;
 }
 
-function syncTiStageVisibility(task = null) {
-  if (!els.fieldTiStageWrap) return;
+function syncActivityFieldsVisibility(task = null) {
   const projectId = Number(els.fieldProject?.value || 0);
   const project = state.projects.find((p) => Number(p.id) === projectId);
-  const show =
-    projectShowsTiStage(project) || Boolean(String(task?.ti_stage || "").trim());
-  els.fieldTiStageWrap.hidden = !show;
-  if (!show && els.fieldTiStage) {
+  const hasLegacyStage = Boolean(String(task?.ti_stage || "").trim());
+  const showTi = projectIsTiDelivery(project) || hasLegacyStage;
+  if (els.fieldTiStageWrap) els.fieldTiStageWrap.hidden = !showTi;
+  if (els.fieldCategoryWrap) els.fieldCategoryWrap.hidden = showTi;
+  if (!showTi && els.fieldTiStage) {
     els.fieldTiStage.value = "";
+  }
+  if (showTi && els.fieldCategory && !els.fieldCategory.value) {
+    els.fieldCategory.value = DEFAULT_TASK_CATEGORY;
   }
 }
 
@@ -925,10 +936,9 @@ function renderBoard() {
               ? `<span class="task-sprint-chip" title="Sprint">${escapeHtml(task.sprint_name)}</span>`
               : ""}
             <div class="task-card-foot">
-              <span class="tag ${tagClass(task.category)}">${escapeHtml(task.category || DEFAULT_TASK_CATEGORY)}</span>
               ${task.ti_stage
                 ? `<span class="tag tag-ti-stage ${tagClass(task.ti_stage)}">${escapeHtml(task.ti_stage)}</span>`
-                : ""}
+                : `<span class="tag ${tagClass(task.category)}">${escapeHtml(task.category || DEFAULT_TASK_CATEGORY)}</span>`}
               ${task.notes_count > 0
                 ? `<span class="task-note-badge${task.has_problem ? " is-problem" : ""}" data-open-notes="${task.id}" title="${task.notes_count} catatan — klik untuk buka">
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -1398,7 +1408,7 @@ async function openModal(task = null, presetStatus = "todo", options = {}) {
     resetTaskDocuments();
     loadTaskDocuments(task.id);
     await loadSprintsForProject(task.project_id, task.sprint_id || "");
-    syncTiStageVisibility(task);
+    syncActivityFieldsVisibility(task);
   } else {
     els.modalTitle.textContent = "New Task";
     els.modalSubtitle.textContent = "Isi detail dulu. Catatan bisa ditambah setelah task tersimpan.";
@@ -1417,7 +1427,7 @@ async function openModal(task = null, presetStatus = "todo", options = {}) {
     setNotesPanelMode(false);
     resetTaskDocuments();
     await loadSprintsForProject(els.fieldProject.value, "");
-    syncTiStageVisibility();
+    syncActivityFieldsVisibility();
   }
 
   closeDuePicker();
@@ -1468,7 +1478,9 @@ async function saveTask(event) {
     description: els.fieldDescription.value.trim() || null,
     project_id: projectId,
     status: els.fieldStatus.value,
-    category: (els.fieldCategory.value || "").trim() || DEFAULT_TASK_CATEGORY,
+    category: els.fieldCategoryWrap?.hidden
+      ? DEFAULT_TASK_CATEGORY
+      : ((els.fieldCategory.value || "").trim() || DEFAULT_TASK_CATEGORY),
     ti_stage: els.fieldTiStageWrap?.hidden
       ? null
       : ((els.fieldTiStage?.value || "").trim() || null),
@@ -1958,7 +1970,7 @@ function wireModalEvents() {
   els.fieldProject?.addEventListener("change", () => {
     delete state.sprintsByProject[String(els.fieldProject.value)];
     loadSprintsForProject(els.fieldProject.value, "");
-    syncTiStageVisibility();
+    syncActivityFieldsVisibility();
   });
   els.tabBtnDetail?.addEventListener("click", () => setActiveTab("detail"));
   els.tabBtnNotes?.addEventListener("click", () => setActiveTab("notes"));

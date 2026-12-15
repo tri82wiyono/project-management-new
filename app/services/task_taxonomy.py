@@ -28,8 +28,17 @@ TI_STAGES: tuple[str, ...] = (
     "Release",
 )
 
-# work_type yang tidak menampilkan tahapan TI
-NON_IT_WORK_TYPES = frozenset({"non_development"})
+# work_type proyek delivery TI → UI hanya menampilkan Tahapan TI
+IT_WORK_TYPES = frozenset(
+    {
+        "new_development",
+        "enhancement",
+        "bug_fix",
+        "maintenance",
+        "infrastructure",
+        "security",
+    }
+)
 
 
 def normalize_activity(value: str | None) -> str:
@@ -66,8 +75,6 @@ def is_legacy_ti_stage(value: str | None) -> bool:
 
 
 def project_shows_ti_stage(work_type: str | None) -> bool:
-    """Sembunyikan tahapan TI hanya untuk Non Development; kosong = tampilkan opsional."""
+    """True hanya untuk jenis pekerjaan delivery TI (saling eksklusif dengan jenis aktivitas)."""
     wt = (work_type or "").strip().lower()
-    if not wt:
-        return True
-    return wt not in NON_IT_WORK_TYPES
+    return wt in IT_WORK_TYPES
