@@ -10,6 +10,7 @@ from app.services.email import (
     SMTP_PROVIDERS,
     activate_smtp_provider,
     get_smtp_profile,
+    looks_masked_email,
     send_email,
     send_reset_password_email,
     send_welcome_user_email,
@@ -55,9 +56,9 @@ class SmtpSettingsUpdate(BaseModel):
     host: str = Field(min_length=1, max_length=180)
     port: int = Field(default=587, ge=1, le=65535)
     encryption: str = Field(default="starttls")
-    username: str = Field(default="", max_length=180)
+    username: str = Field(default="", max_length=180)  # "" / masked = keep existing
     password: str | None = None  # None = keep existing; "" = clear
-    from_email: str = Field(min_length=1, max_length=180)
+    from_email: str = Field(default="", max_length=180)  # "" / masked = keep existing
     from_name: str = Field(default="Project Management System", max_length=120)
     activate: bool = False  # true = jadikan profil ini yang aktif
 
@@ -277,8 +278,19 @@ def update_smtp_settings(
     row.host = payload.host.strip()
     row.port = payload.port
     row.encryption = encryption
-    row.username = payload.username.strip()
-    row.from_email = payload.from_email.strip()
+    # API mengembalikan username/from ter-mask; jangan timpa mailbox asli jika
+    # klien mengirim ulang nilai mask / kosong (= pertahankan yang tersimpan).
+    next_username = payload.username.strip()
+    if next_username and not looks_masked_email(next_username):
+        row.username = next_username
+    next_from = payload.from_email.strip()
+    if next_from and not looks_masked_email(next_from):
+        row.from_email = next_from
+    if not (row.from_email or "").strip() or looks_masked_email(row.from_email):
+        raise HTTPException(
+            status_code=400,
+            detail="from_email wajib diisi dengan alamat email lengkap (bukan nilai tersamar).",
+        )
     row.from_name = payload.from_name.strip() or "Project Management System"
     row.label = "Gmail" if provider == "gmail" else "Zimbra"
 

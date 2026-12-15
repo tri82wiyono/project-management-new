@@ -142,6 +142,12 @@ def _mask_email(value: str | None) -> str:
     return f"{keep}***@{domain}"
 
 
+def looks_masked_email(value: str | None) -> bool:
+    """True jika nilai terlihat seperti hasil _mask_email (bukan mailbox asli)."""
+    raw = (value or "").strip()
+    return "***" in raw
+
+
 def _is_personal_mailbox(value: str | None) -> bool:
     domain = ((value or "").strip().split("@")[-1] or "").lower()
     return domain in {
@@ -217,8 +223,18 @@ def send_email(
 
     def _maybe_login(server: smtplib.SMTP) -> None:
         # Password may be intentionally blank (Zimbra relay / internal auth).
-        if cfg.username and cfg.password:
-            server.login(cfg.username, cfg.password)
+        if not cfg.username or not cfg.password:
+            return
+        if looks_masked_email(cfg.username) or looks_masked_email(cfg.from_email):
+            raise RuntimeError(
+                "SMTP username/from_email tersimpan sebagai nilai tersamar. "
+                "Buka Settings → SMTP, isi ulang email lengkap, lalu simpan."
+            )
+        password = cfg.password
+        # App Password Gmail sering disalin dengan spasi; SMTP menerima tanpa spasi.
+        if (cfg.provider or "").lower() == "gmail":
+            password = password.replace(" ", "")
+        server.login(cfg.username, password)
 
     if encryption == "ssl":
         context = ssl.create_default_context()

@@ -720,10 +720,14 @@
     hostEl.value = data.host || "";
     portEl.value = data.port || 587;
     encryptionEl.value = data.encryption || "starttls";
-    usernameEl.value = data.username || "";
+    // API mengembalikan email ter-mask; jangan isi form dengan mask agar tidak
+    // tertimpa ke DB saat Simpan. Kosongkan = pertahankan nilai tersimpan.
+    const maskedUser = data.username || "";
+    const maskedFrom = data.from_email || "";
+    usernameEl.value = "";
     passwordEl.value = "";
     passwordTouched = false;
-    fromEmailEl.value = data.from_email || "";
+    fromEmailEl.value = "";
     fromNameEl.value = data.from_name || "";
     activateEl.checked = Boolean(data.is_active);
 
@@ -737,8 +741,14 @@
         : "Password saat ini kosong (sesuai akun Zimbra).";
 
     hostEl.placeholder = isGmail ? "smtp.gmail.com" : "mail.banksumut.co.id";
-    usernameEl.placeholder = isGmail ? "tri82.wiyono@gmail.com" : "notification@banksumut.co.id";
-    fromEmailEl.placeholder = usernameEl.placeholder;
+    usernameEl.placeholder = maskedUser
+      ? `Tersimpan: ${maskedUser} — isi ulang hanya jika ganti`
+      : isGmail
+        ? "tri82.wiyono@gmail.com"
+        : "notification@banksumut.co.id";
+    fromEmailEl.placeholder = maskedFrom
+      ? `Tersimpan: ${maskedFrom} — isi ulang hanya jika ganti`
+      : usernameEl.placeholder;
   }
 
   function normalizeSmtpPayload(data) {
