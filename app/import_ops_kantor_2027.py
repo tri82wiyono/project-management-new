@@ -33,6 +33,11 @@ from app.services.task_taxonomy import (
     normalize_activity,
     normalize_ti_stage,
 )
+from app.services.task_taxonomy import (
+    is_legacy_ti_stage,
+    normalize_activity,
+    normalize_ti_stage,
+)
 
 DEFAULT_JSON = Path(__file__).resolve().parent / "data" / "ops_kantor_2027_import.json"
 IMPORT_MARKER = "[import:ops-kantor-2027]"
