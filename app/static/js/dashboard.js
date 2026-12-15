@@ -5,6 +5,10 @@ let progressChart = null;
 let statusChart = null;
 let priorityChart = null;
 let homeData = null;
+let projectTab = "on_track";
+
+const PROJECT_TAB_ON_TRACK = new Set(["on_track", "in_progress"]);
+const PROJECT_TAB_DELAYED = new Set(["delayed", "at_risk"]);
 
 function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -205,11 +209,41 @@ function relativeTime(iso) {
   return `${days} hari lalu`;
 }
 
-function renderProjects(rows = []) {
+function projectGroupKey(health) {
+  const key = String(health || "").toLowerCase();
+  if (PROJECT_TAB_DELAYED.has(key)) return "delayed";
+  return "on_track";
+}
+
+function groupHomeProjects(rows = []) {
+  const onTrack = [];
+  const delayed = [];
+  for (const row of rows) {
+    if (projectGroupKey(row.health) === "delayed") delayed.push(row);
+    else onTrack.push(row);
+  }
+  onTrack.sort((a, b) => Number(b.progress || 0) - Number(a.progress || 0));
+  delayed.sort((a, b) => String(a.due_date || "").localeCompare(String(b.due_date || "")));
+  return { onTrack, delayed };
+}
+
+function renderProjects(tab = projectTab) {
   const body = document.getElementById("home-projects-body");
   if (!body) return;
+  projectTab = tab === "delayed" ? "delayed" : "on_track";
+  const { onTrack, delayed } = groupHomeProjects(homeData?.projects || []);
+  const onTrackCount = document.getElementById("tab-on-track-count");
+  const delayedCount = document.getElementById("tab-delayed-count");
+  if (onTrackCount) onTrackCount.textContent = `(${onTrack.length})`;
+  if (delayedCount) delayedCount.textContent = `(${delayed.length})`;
+
+  const rows = projectTab === "delayed" ? delayed : onTrack;
   if (!rows.length) {
-    body.innerHTML = `<tr><td colspan="4" class="muted">Belum ada project aktif.</td></tr>`;
+    const empty =
+      projectTab === "delayed"
+        ? "Tidak ada project delayed."
+        : "Tidak ada project on track.";
+    body.innerHTML = `<tr><td colspan="4" class="muted">${empty}</td></tr>`;
     return;
   }
   body.innerHTML = rows
@@ -335,6 +369,16 @@ function wireTabs() {
     });
   });
 
+  const projectTabs = document.querySelectorAll("#home-project-tabs .home-tab");
+  projectTabs.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      projectTabs.forEach((b) => {
+        b.classList.toggle("is-active", b === btn);
+        b.setAttribute("aria-selected", b === btn ? "true" : "false");
+      });
+      renderProjects(btn.dataset.projectTab || "on_track");
+    });
+  });
 }
 
 function runWhenIdle(fn) {
@@ -399,7 +443,7 @@ async function loadDashboard() {
     throw new Error("Payload dashboard tidak lengkap. Restart aplikasi lalu hard-refresh.");
   }
   renderStats(homeData.stats || {});
-  renderProjects(homeData.projects || []);
+  renderProjects(projectTab);
   renderActivity(homeData.activity || []);
   renderSprintPanel("sprints");
   runWhenIdle(scheduleCharts);

@@ -1,13 +1,23 @@
 from datetime import datetime, timezone
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import delete, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.database import get_db
-from app.models.models import Project, Sprint, Task, TaskAssignee, TaskDocument, TaskNote, TaskStatus, User
+from app.models.models import (
+    Project,
+    Sprint,
+    Task,
+    TaskAssignee,
+    TaskDocument,
+    TaskNote,
+    TaskNoteAttachment,
+    TaskStatus,
+    User,
+)
 from app.schemas.schemas import (
     TaskCreate,
     TaskDocumentOut,
@@ -21,6 +31,7 @@ from app.services.dashboard import _task_out
 from app.services import app_notifications as notif_svc
 from app.services import org_scope
 from app.services import task_documents as docs_svc
+from app.services import task_note_attachments as note_att_svc
 from app.services.project_progress import recalculate_project_progress
 from app.services.sprints import sync_sprint_status_from_tasks
 from app.services.task_taxonomy import (
@@ -66,6 +77,10 @@ def _validate_sprint_for_project(db: Session, project_id: int, sprint_id: int | 
 
 
 def _note_out(note: TaskNote) -> TaskNoteOut:
+    attachments = [
+        note_att_svc.attachment_to_out(row, task_id=note.task_id)
+        for row in (note.attachments or [])
+    ]
     return TaskNoteOut(
         id=note.id,
         task_id=note.task_id,
@@ -74,6 +89,15 @@ def _note_out(note: TaskNote) -> TaskNoteOut:
         author_id=note.author_id,
         author_name=note.author.name if note.author else None,
         created_at=note.created_at,
+        attachments=attachments,
+    )
+
+
+def _load_note(db: Session, note_id: int) -> TaskNote | None:
+    return db.scalar(
+        select(TaskNote)
+        .options(joinedload(TaskNote.author), selectinload(TaskNote.attachments))
+        .where(TaskNote.id == note_id)
     )
 
 
@@ -367,11 +391,19 @@ def list_task_notes(
     org_scope.require_task_view(db, user, task)
     notes = db.scalars(
         select(TaskNote)
-        .options(joinedload(TaskNote.author))
+        .options(joinedload(TaskNote.author), selectinload(TaskNote.attachments))
         .where(TaskNote.task_id == task_id)
         .order_by(TaskNote.created_at.desc())
     ).unique().all()
     return [_note_out(n) for n in notes]
+
+
+def _sanitize_note_body(raw: str) -> str:
+    import html as html_lib
+    import re
+
+    # KKS-PM-08: strip markup before persist (UI already escapes on render).
+    return html_lib.unescape(re.sub(r"<[^>]*>", "", (raw or "").strip())).strip()
 
 
 @router.post("/{task_id}/notes", response_model=TaskNoteOut, status_code=status.HTTP_201_CREATED)
@@ -385,12 +417,8 @@ def create_task_note(
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
     org_scope.require_task_manage(db, user, task)
-    import html as html_lib
-    import re
 
-    # KKS-PM-08: strip markup before persist (UI already escapes on render).
-    raw_body = (payload.body or "").strip()
-    body = html_lib.unescape(re.sub(r"<[^>]*>", "", raw_body)).strip()
+    body = _sanitize_note_body(payload.body)
     if not body:
         raise HTTPException(status_code=400, detail="Catatan tidak boleh kosong")
     note = TaskNote(task_id=task_id, body=body, kind=payload.kind, author_id=user.id)
@@ -411,10 +439,103 @@ def create_task_note(
         )
 
     db.commit()
-    note = db.scalar(
-        select(TaskNote).options(joinedload(TaskNote.author)).where(TaskNote.id == note.id)
-    )
+    note = _load_note(db, note.id)
     return _note_out(note)
+
+
+@router.post(
+    "/{task_id}/notes/compose",
+    response_model=TaskNoteOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def compose_task_note(
+    task_id: int,
+    body: str = Form(default=""),
+    kind: str = Form(default="problem"),
+    files: list[UploadFile] | None = File(default=None),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("tasks.manage")),
+) -> TaskNoteOut:
+    """Create a note with optional image/PDF/Word/Excel attachments (multipart)."""
+    task = db.get(Task, task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    org_scope.require_task_manage(db, user, task)
+
+    text = _sanitize_note_body(body)
+    incoming = [f for f in (files or []) if f and f.filename]
+    if not text and not incoming:
+        raise HTTPException(status_code=400, detail="Isi catatan atau lampirkan file")
+    if not text:
+        text = "(Lampiran)"
+    note_kind = "note" if (kind or "").strip().lower() == "note" else "problem"
+
+    note = TaskNote(task_id=task_id, body=text, kind=note_kind, author_id=user.id)
+    db.add(note)
+    db.flush()
+
+    if incoming:
+        await note_att_svc.save_note_uploads(
+            db,
+            task_id=task_id,
+            note_id=note.id,
+            files=incoming,
+            user=user,
+        )
+
+    project = db.get(Project, task.project_id)
+    if project:
+        notif_svc.notify_task_note(
+            db,
+            project=project,
+            task_id=task.id,
+            task_title=task.title or f"Task #{task.id}",
+            note_id=note.id,
+            note_kind=note_kind,
+            author=user,
+            body=text,
+        )
+
+    db.commit()
+    note = _load_note(db, note.id)
+    return _note_out(note)
+
+
+@router.get("/{task_id}/notes/{note_id}/attachments/{attachment_id}/download")
+def download_note_attachment(
+    task_id: int,
+    note_id: int,
+    attachment_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("tasks.view")),
+):
+    task = db.get(Task, task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    org_scope.require_task_view(db, user, task)
+    note = db.scalar(
+        select(TaskNote).where(TaskNote.id == note_id, TaskNote.task_id == task_id)
+    )
+    if not note:
+        raise HTTPException(status_code=404, detail="Catatan tidak ditemukan")
+    row = db.scalar(
+        select(TaskNoteAttachment).where(
+            TaskNoteAttachment.id == attachment_id,
+            TaskNoteAttachment.note_id == note_id,
+        )
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Lampiran tidak ditemukan")
+    path = note_att_svc.resolve_file_path(row, task_id=task_id)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="File tidak ditemukan di storage")
+    filename = quote(row.original_name or "attachment")
+    return FileResponse(
+        path,
+        media_type=row.content_type or "application/octet-stream",
+        filename=row.original_name or "attachment",
+        headers={"Content-Disposition": f"inline; filename*=UTF-8''{filename}"},
+    )
 
 
 @router.delete("/{task_id}/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -435,3 +556,4 @@ def delete_task_note(
         raise HTTPException(status_code=404, detail="Catatan tidak ditemukan")
     db.delete(note)
     db.commit()
+    note_att_svc.delete_note_files(task_id, note_id)

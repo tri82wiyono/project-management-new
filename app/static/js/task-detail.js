@@ -56,6 +56,12 @@
   ]);
   const TASK_DOC_MAX = 20;
   const TASK_DOC_MAX_BYTES = 10 * 1024 * 1024;
+  const NOTE_FILE_ACCEPT = new Set([
+    ".pdf", ".doc", ".docx", ".xls", ".xlsx",
+    ".png", ".jpg", ".jpeg", ".gif", ".webp",
+  ]);
+  const NOTE_FILE_MAX = 5;
+  const NOTE_FILE_MAX_BYTES = 10 * 1024 * 1024;
 
   const state = {
     mode: page.dataset.mode || "edit",
@@ -65,6 +71,7 @@
     selectedAssigneeIds: [],
     notes: [],
     noteKind: "problem",
+    pendingNoteFiles: [],
     documents: [],
     pendingDocs: [],
     sprintsByProject: {},
@@ -103,6 +110,9 @@
     notesError: document.getElementById("task-notes-form-error"),
     noteInput: document.getElementById("task-note-input"),
     btnAddNote: document.getElementById("btn-add-note"),
+    btnNoteAttach: document.getElementById("btn-note-attach"),
+    noteFileInput: document.getElementById("task-note-file-input"),
+    notePending: document.getElementById("task-note-pending"),
     docDropzone: document.getElementById("task-doc-dropzone"),
     docInput: document.getElementById("field-task-documents"),
     docList: document.getElementById("task-doc-list"),
@@ -285,26 +295,97 @@
     });
   }
 
+  function formatBytes(n) {
+    const bytes = Number(n) || 0;
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function renderNoteAttachments(attachments = []) {
+    if (!attachments.length) return "";
+    const items = attachments
+      .map((att) => {
+        const url = escapeHtml(att.download_url || "#");
+        const name = escapeHtml(att.original_name || "file");
+        const size = escapeHtml(formatBytes(att.size_bytes));
+        if (att.is_image) {
+          return `<a class="task-note-att is-image" href="${url}" target="_blank" rel="noopener">
+            <img src="${url}" alt="${name}" loading="lazy" />
+            <span>${name}</span>
+          </a>`;
+        }
+        return `<a class="task-note-att" href="${url}" target="_blank" rel="noopener">${name} · ${size}</a>`;
+      })
+      .join("");
+    return `<div class="task-note-atts">${items}</div>`;
+  }
+
+  function renderPendingNoteFiles() {
+    if (!els.notePending) return;
+    if (!state.pendingNoteFiles.length) {
+      els.notePending.hidden = true;
+      els.notePending.innerHTML = "";
+      return;
+    }
+    els.notePending.hidden = false;
+    els.notePending.innerHTML = state.pendingNoteFiles
+      .map(
+        (file, idx) => `
+      <span class="task-note-pending-item">
+        <span title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</span>
+        <button type="button" data-remove-note-file="${idx}" title="Hapus">×</button>
+      </span>`
+      )
+      .join("");
+  }
+
+  function addPendingNoteFiles(fileList) {
+    const incoming = [...(fileList || [])];
+    for (const file of incoming) {
+      const ext = `.${String(file.name || "").split(".").pop()}`.toLowerCase();
+      if (!NOTE_FILE_ACCEPT.has(ext)) {
+        setNotesError(`Tipe file tidak diizinkan: ${file.name}`);
+        continue;
+      }
+      if (file.size > NOTE_FILE_MAX_BYTES) {
+        setNotesError(`File terlalu besar (max 10 MB): ${file.name}`);
+        continue;
+      }
+      if (state.pendingNoteFiles.length >= NOTE_FILE_MAX) {
+        setNotesError(`Maksimal ${NOTE_FILE_MAX} file per catatan.`);
+        break;
+      }
+      state.pendingNoteFiles.push(file);
+    }
+    renderPendingNoteFiles();
+  }
+
   function renderNotes() {
     if (!els.notesList) return;
     const count = state.notes.length;
     if (els.notesCount) els.notesCount.textContent = String(count);
     if (!count) {
-      els.notesList.innerHTML = `<div class="task-notes-empty">Belum ada catatan.<br/>Tulis problem atau update di bawah.</div>`;
+      els.notesList.innerHTML = `<div class="task-notes-empty">Belum ada catatan.<br/>Tulis problem/update atau lampirkan file di bawah.</div>`;
       return;
     }
     els.notesList.innerHTML = state.notes
-      .map(
-        (note) => `
+      .map((note) => {
+        const body =
+          note.body && note.body !== "(Lampiran)"
+            ? `<p>${escapeHtml(note.body)}</p>`
+            : "";
+        return `
       <article class="task-note-item kind-${escapeHtml(note.kind || "problem")}">
         <div class="task-note-meta">
           <span class="task-note-kind">${note.kind === "note" ? "Catatan" : "Problem"}</span>
           <span>${escapeHtml(formatNoteTime(note.created_at))}</span>
           <button type="button" class="task-note-delete" data-delete-note="${note.id}" title="Hapus catatan">×</button>
         </div>
-        <p>${escapeHtml(note.body)}</p>
-      </article>`
-      )
+        ${body}
+        ${renderNoteAttachments(note.attachments || [])}
+      </article>`;
+      })
       .join("");
   }
 
@@ -578,19 +659,50 @@
       return;
     }
     const body = (els.noteInput?.value || "").trim();
-    if (!body) {
-      setNotesError("Isi catatan terlebih dahulu.");
+    const files = state.pendingNoteFiles || [];
+    if (!body && !files.length) {
+      setNotesError("Isi catatan atau lampirkan file.");
       return;
     }
     setNotesError("");
     els.btnAddNote.disabled = true;
     try {
-      const note = await api(`/api/tasks/${state.taskId}/notes`, {
-        method: "POST",
-        body: JSON.stringify({ body, kind: state.noteKind === "note" ? "note" : "problem" }),
-      });
+      let note;
+      if (files.length) {
+        const form = new FormData();
+        form.append("body", body);
+        form.append("kind", state.noteKind === "note" ? "note" : "problem");
+        for (const file of files) form.append("files", file, file.name);
+        const res = await fetch(`/api/tasks/${state.taskId}/notes/compose`, {
+          method: "POST",
+          body: form,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const detail = data.detail;
+          const message =
+            typeof detail === "string"
+              ? detail
+              : Array.isArray(detail)
+                ? detail.map((d) => d.msg || JSON.stringify(d)).join(", ")
+                : data.detail || "Gagal menambah catatan";
+          throw new Error(message);
+        }
+        note = data;
+      } else {
+        note = await api(`/api/tasks/${state.taskId}/notes`, {
+          method: "POST",
+          body: JSON.stringify({
+            body,
+            kind: state.noteKind === "note" ? "note" : "problem",
+          }),
+        });
+      }
       state.notes = [note, ...state.notes];
-      els.noteInput.value = "";
+      if (els.noteInput) els.noteInput.value = "";
+      state.pendingNoteFiles = [];
+      if (els.noteFileInput) els.noteFileInput.value = "";
+      renderPendingNoteFiles();
       renderNotes();
     } catch (err) {
       setNotesError(err.message || "Gagal menambah catatan.");
@@ -675,6 +787,19 @@
       });
     });
     els.btnAddNote?.addEventListener("click", addNote);
+    els.btnNoteAttach?.addEventListener("click", () => els.noteFileInput?.click());
+    els.noteFileInput?.addEventListener("change", (e) => {
+      addPendingNoteFiles(e.target.files);
+      e.target.value = "";
+    });
+    els.notePending?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-remove-note-file]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.removeNoteFile);
+      if (Number.isNaN(idx)) return;
+      state.pendingNoteFiles.splice(idx, 1);
+      renderPendingNoteFiles();
+    });
     els.notesList?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-delete-note]");
       if (btn) deleteNote(btn.dataset.deleteNote);

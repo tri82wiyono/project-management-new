@@ -779,6 +779,18 @@ def ensure_schema() -> None:
      WHERE lower(trim(category)) IN (
        'backlog','dev','sit','uat','to','izin','release','izin release','izin/release','general',''
      );
+
+    CREATE TABLE IF NOT EXISTS task_note_attachments (
+      id SERIAL PRIMARY KEY,
+      note_id INTEGER NOT NULL REFERENCES task_notes(id) ON DELETE CASCADE,
+      original_name VARCHAR(255) NOT NULL,
+      stored_name VARCHAR(255) NOT NULL,
+      content_type VARCHAR(120) DEFAULT 'application/octet-stream',
+      size_bytes INTEGER DEFAULT 0,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS ix_task_note_attachments_note_id
+      ON task_note_attachments(note_id);
                 """
             )
         )

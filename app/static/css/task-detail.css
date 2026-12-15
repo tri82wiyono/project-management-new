@@ -227,6 +227,21 @@
   margin-top: auto;
 }
 
+.task-detail-notes-card .task-notes-compose-actions {
+  min-width: 88px;
+}
+
+@media (max-width: 560px) {
+  .task-detail-notes-card .task-notes-compose-row {
+    grid-template-columns: 1fr;
+  }
+
+  .task-detail-notes-card .task-notes-compose-actions {
+    flex-direction: row;
+    min-width: 0;
+  }
+}
+
 .task-detail-notes-card .task-notes-locked {
   flex: 1 1 auto;
   display: flex;

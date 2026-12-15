@@ -1173,8 +1173,9 @@ def get_home_overview(db: Session, user: User | None = None) -> dict:
     proj_stmt = select(Project).where(Project.status != ProjectStatus.release)
     if p_scope is not None:
         proj_stmt = proj_stmt.where(p_scope)
+    # Fetch a wider pool so On Track / Delayed tabs both have enough rows.
     projects = db.scalars(
-        proj_stmt.order_by(Project.progress.desc(), Project.end_date.asc(), Project.name.asc()).limit(6)
+        proj_stmt.order_by(Project.end_date.asc(), Project.progress.asc(), Project.name.asc()).limit(40)
     ).all()
     project_rows = []
     for p in projects:
@@ -1193,6 +1194,14 @@ def get_home_overview(db: Session, user: User | None = None) -> dict:
                 "health_label": health["label"],
             }
         )
+    # Cap each group for the home card (frontend also filters by tab).
+    on_track_rows = [
+        r for r in project_rows if r["health"] in {"on_track", "in_progress"}
+    ][:8]
+    delayed_rows = [
+        r for r in project_rows if r["health"] in {"delayed", "at_risk"}
+    ][:8]
+    project_rows = on_track_rows + delayed_rows
 
     activity: list[dict] = []
     if user is not None and getattr(user, "id", None):

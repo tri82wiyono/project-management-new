@@ -628,6 +628,25 @@ class TaskNote(Base):
 
     task: Mapped[Task] = relationship(back_populates="notes")
     author: Mapped[User | None] = relationship()
+    attachments: Mapped[list["TaskNoteAttachment"]] = relationship(
+        back_populates="note",
+        cascade="all, delete-orphan",
+        order_by="asc(TaskNoteAttachment.id)",
+    )
+
+
+class TaskNoteAttachment(Base):
+    __tablename__ = "task_note_attachments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    note_id: Mapped[int] = mapped_column(ForeignKey("task_notes.id", ondelete="CASCADE"), index=True)
+    original_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    stored_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(120), default="application/octet-stream")
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    note: Mapped[TaskNote] = relationship(back_populates="attachments")
 
 
 class TaskDocument(Base):

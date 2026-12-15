@@ -4,8 +4,8 @@
 
 {% block head_extra %}
   <link rel="stylesheet" href="/static/css/projects.css?v=37" />
-  <link rel="stylesheet" href="/static/css/tasks.css?v=44" />
-  <link rel="stylesheet" href="/static/css/task-detail.css?v=4" />
+  <link rel="stylesheet" href="/static/css/tasks.css?v=45" />
+  <link rel="stylesheet" href="/static/css/task-detail.css?v=5" />
 {% endblock %}
 
 {% block content %}
@@ -174,8 +174,20 @@
             </div>
             <div class="task-notes-compose-row">
               <textarea id="task-note-input" rows="3" maxlength="4000" placeholder="Tulis problem atau catatan…"></textarea>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-add-note">Kirim</button>
+              <div class="task-notes-compose-actions">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-note-attach" title="Lampirkan file">Lampiran</button>
+                <input
+                  type="file"
+                  id="task-note-file-input"
+                  multiple
+                  hidden
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.gif,.webp,image/*,application/pdf"
+                />
+                <button type="button" class="btn btn-primary btn-sm" id="btn-add-note">Kirim</button>
+              </div>
             </div>
+            <div class="task-note-pending" id="task-note-pending" hidden></div>
+            <p class="task-notes-attach-hint">Gambar, PDF, Word, atau Excel · maks 5 file</p>
           </div>
           <p class="form-error" id="task-notes-form-error" hidden></p>
         </section>
@@ -185,5 +197,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/task-detail.js?v=3" defer></script>
+  <script src="/static/js/task-detail.js?v=4" defer></script>
 {% endblock %}

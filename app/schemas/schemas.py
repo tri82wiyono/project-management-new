@@ -275,6 +275,19 @@ class TaskNoteCreate(BaseModel):
     kind: Literal["problem", "note"] = "problem"
 
 
+class TaskNoteAttachmentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    note_id: int
+    original_name: str
+    content_type: str
+    size_bytes: int
+    created_at: datetime
+    download_url: str
+    is_image: bool = False
+
+
 class TaskNoteOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -285,6 +298,7 @@ class TaskNoteOut(BaseModel):
     author_id: int | None = None
     author_name: str | None = None
     created_at: datetime
+    attachments: list[TaskNoteAttachmentOut] = []
 
 
 class ProjectTaskNoteOut(TaskNoteOut):

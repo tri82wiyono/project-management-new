@@ -812,6 +812,12 @@
   gap: 8px;
   align-items: end;
 }
+.task-notes-compose-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+}
 .task-notes-compose textarea {
   width: 100%;
   border: 1px solid var(--line);
@@ -822,6 +828,82 @@
   resize: vertical;
   min-height: 64px;
   background: #fff;
+}
+.task-notes-attach-hint {
+  margin: 0;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+.task-note-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.task-note-pending-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  border: 1px solid var(--line);
+  font-size: 0.72rem;
+  color: var(--ink);
+}
+.task-note-pending-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 180px;
+}
+.task-note-pending-item button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0;
+}
+.task-note-pending-item button:hover {
+  color: #dc2626;
+}
+.task-note-atts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.task-note-att {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #1d4ed8;
+  font-size: 0.74rem;
+  text-decoration: none;
+  word-break: break-all;
+}
+.task-note-att:hover {
+  background: #eff6ff;
+}
+.task-note-att.is-image {
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 6px;
+}
+.task-note-att.is-image img {
+  display: block;
+  max-width: min(220px, 100%);
+  max-height: 140px;
+  border-radius: 6px;
+  object-fit: cover;
 }
 .task-notes-hint {
   margin: auto 0;

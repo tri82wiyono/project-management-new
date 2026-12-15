@@ -145,6 +145,14 @@
           <h2>Kinerja Project Utama</h2>
           <a class="home-link" href="/projects">Lihat semua</a>
         </div>
+        <div class="home-tabs home-project-tabs" id="home-project-tabs" role="tablist" aria-label="Kelompok kinerja project">
+          <button type="button" class="home-tab is-active" data-project-tab="on_track" role="tab" aria-selected="true">
+            On Track <span id="tab-on-track-count">(0)</span>
+          </button>
+          <button type="button" class="home-tab" data-project-tab="delayed" role="tab" aria-selected="false">
+            Delayed <span id="tab-delayed-count">(0)</span>
+          </button>
+        </div>
         <div class="home-table-wrap">
           <table class="home-table" id="home-projects-table">
             <thead>
@@ -186,5 +194,5 @@
 
 {% block scripts %}
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
-  <script src="/static/js/dashboard.js?v=50" defer></script>
+  <script src="/static/js/dashboard.js?v=51" defer></script>
 {% endblock %}

@@ -4149,6 +4149,14 @@ a.home-kpi:focus-visible {
   flex-wrap: wrap;
   margin-bottom: 12px;
 }
+.home-project-tabs {
+  margin-top: -2px;
+  margin-bottom: 10px;
+}
+.home-project-tabs .home-tab[data-project-tab="delayed"].is-active {
+  background: #feeceb;
+  color: #b91c1c;
+}
 .home-tab {
   border: 0;
   background: transparent;
