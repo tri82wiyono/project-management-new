@@ -329,14 +329,14 @@
     showStep("login");
     setStatus(
       statusEl,
-      "Perangkat dikonfirmasi. Silakan login kembali di browser ini.",
+      "Perangkat dikonfirmasi. Kembali ke browser tempat Anda login tadi, lalu masuk lagi.",
       "ok"
     );
   } else if (deviceParam === "invalid") {
     showStep("login");
     setStatus(
       statusEl,
-      "Konfirmasi gagal. Buka tautan email di browser yang sama saat login, atau login ulang untuk kirim email baru.",
+      "Konfirmasi gagal (tautan kedaluwarsa atau sudah dipakai). Login ulang untuk kirim email baru.",
       "err"
     );
   } else if (params.get("session") === "expired") {

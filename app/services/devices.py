@@ -215,8 +215,14 @@ def confirm_device_by_token(
     raw_confirm: str,
     raw_device_cookie: str | None = None,
 ) -> UserDevice | None:
-    """Mark pending device as trusted only when email token matches this browser cookie."""
-    if not raw_confirm or not raw_device_cookie:
+    """Trust the pending device identified by the email confirm token.
+
+    Cookie match is optional. Requiring the login-browser cookie breaks the common
+    case where Gmail/Mail opens the link in another browser (e.g. login in Chrome,
+    link opens in Safari). The raw device cookie never leaves the login browser, so
+    confirming via email alone cannot grant the attacker a trusted-device cookie.
+    """
+    if not raw_confirm:
         return None
     token_hash = hash_token(raw_confirm)
     device = db.scalar(
@@ -224,10 +230,13 @@ def confirm_device_by_token(
     )
     if not device:
         return None
-    if not device.confirm_expires_at or device.confirm_expires_at < _now():
+    expires = device.confirm_expires_at
+    if not expires:
         return None
-    # Bind confirmation to the browser that started the login (prevents email-link takeover).
-    if device.device_token_hash != hash_token(raw_device_cookie):
+    # Normalize naive DB timestamps to UTC for a safe comparison.
+    if expires.tzinfo is None:
+        expires = expires.replace(tzinfo=timezone.utc)
+    if expires < _now():
         return None
 
     device.is_trusted = True

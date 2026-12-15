@@ -508,6 +508,7 @@ def resend_device_confirmation(
 
 @router.get("/api/auth/device/confirm")
 def confirm_device(token: str, request: Request, db: Session = Depends(get_db)):
+    # Cookie is optional — email clients often open the link in another browser.
     device = confirm_device_by_token(
         db,
         (token or "").strip(),
