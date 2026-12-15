@@ -72,9 +72,9 @@
 
   const els = {
     backLink: document.getElementById("task-back-link"),
-    heroTitle: document.getElementById("task-hero-title"),
-    heroSub: document.getElementById("task-hero-sub"),
-    heroStatus: document.getElementById("task-hero-status"),
+    bcProject: document.getElementById("bc-project"),
+    bcProjectSep: document.getElementById("bc-project-sep"),
+    bcCurrent: document.getElementById("bc-current"),
     form: document.getElementById("task-form"),
     formError: document.getElementById("task-form-error"),
     fieldId: document.getElementById("task-id"),
@@ -420,20 +420,46 @@
     renderTaskDocuments();
   }
 
-  function updateHero(task) {
-    if (els.heroTitle) els.heroTitle.textContent = task?.title || (state.mode === "new" ? "Buat Task" : "Detail Task");
-    if (els.heroStatus) {
-      const status = task?.status || els.fieldStatus?.value || "todo";
-      els.heroStatus.textContent = STATUS_LABELS[status] || status;
+  function updateBreadcrumb(task) {
+    const projectId = task?.project_id || els.fieldProject?.value || "";
+    const projectName =
+      task?.project_name ||
+      state.projects.find((p) => String(p.id) === String(projectId))?.name ||
+      "";
+    const currentTitle =
+      (task?.title || els.fieldTitle?.value || "").trim() ||
+      (state.mode === "new" ? "Buat Task" : "Detail Task");
+
+    if (els.backLink) {
+      els.backLink.href = projectId ? `/tasks?project_id=${projectId}` : "/tasks";
     }
-    if (els.heroSub && task?.project_name) {
-      els.heroSub.textContent = `Project: ${task.project_name}`;
+    if (els.bcProject && els.bcProjectSep) {
+      if (projectName) {
+        els.bcProject.hidden = false;
+        els.bcProjectSep.hidden = false;
+        els.bcProject.textContent = projectName;
+        els.bcProject.href = projectId ? `/projects/${projectId}` : "/tasks";
+        els.bcProject.title = projectName;
+      } else {
+        els.bcProject.hidden = true;
+        els.bcProjectSep.hidden = true;
+        els.bcProject.textContent = "";
+      }
     }
+    if (els.bcCurrent) {
+      els.bcCurrent.textContent = currentTitle;
+      els.bcCurrent.title = currentTitle;
+    }
+    const appName = (document.title.split("·").pop() || "App").trim();
+    document.title = `${currentTitle} · ${appName}`;
   }
 
   function updateBackLink(projectId) {
-    if (!els.backLink) return;
-    els.backLink.href = projectId ? `/tasks?project_id=${projectId}` : "/tasks";
+    updateBreadcrumb({
+      project_id: projectId,
+      project_name: state.projects.find((p) => String(p.id) === String(projectId))?.name || "",
+      title: els.fieldTitle?.value || "",
+    });
   }
 
   function fillForm(task) {
@@ -448,8 +474,7 @@
     els.fieldDue.value = task.due_date || "";
     setSelectedAssignees(task);
     syncActivityFieldsVisibility(task);
-    updateHero(task);
-    updateBackLink(task.project_id);
+    updateBreadcrumb(task);
     if (els.btnDelete) els.btnDelete.hidden = !task.id;
   }
 
@@ -606,15 +631,11 @@
       syncActivityFieldsVisibility();
       updateBackLink(projectId);
     });
-    els.fieldStatus?.addEventListener("change", () => {
-      if (els.heroStatus) {
-        els.heroStatus.textContent = STATUS_LABELS[els.fieldStatus.value] || els.fieldStatus.value;
-      }
-    });
     els.fieldTitle?.addEventListener("input", () => {
-      if (els.heroTitle && state.mode === "edit") {
-        els.heroTitle.textContent = els.fieldTitle.value.trim() || "Detail Task";
-      }
+      updateBreadcrumb({
+        project_id: els.fieldProject?.value,
+        title: els.fieldTitle.value,
+      });
     });
 
     els.assigneeWrap?.addEventListener("click", () => {
@@ -745,7 +766,7 @@
       await loadNotes(task.id);
     } catch (err) {
       setFormError(err.message || "Gagal memuat task.");
-      if (els.heroTitle) els.heroTitle.textContent = "Task tidak ditemukan";
+      if (els.bcCurrent) els.bcCurrent.textContent = "Task tidak ditemukan";
     }
   }
 

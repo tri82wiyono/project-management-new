@@ -5,7 +5,7 @@
 {% block head_extra %}
   <link rel="stylesheet" href="/static/css/projects.css?v=37" />
   <link rel="stylesheet" href="/static/css/tasks.css?v=44" />
-  <link rel="stylesheet" href="/static/css/task-detail.css?v=2" />
+  <link rel="stylesheet" href="/static/css/task-detail.css?v=3" />
 {% endblock %}
 
 {% block content %}
@@ -18,21 +18,18 @@
     data-preset-status="{{ preset_status }}"
   >
     <div class="task-detail-toolbar">
-      <a class="task-detail-back" id="task-back-link" href="/tasks">← Kembali ke Tasks</a>
+      <nav class="task-breadcrumb" aria-label="Breadcrumb">
+        <a href="/tasks" id="task-back-link">Tasks</a>
+        <span class="task-breadcrumb-sep" aria-hidden="true">/</span>
+        <a href="/tasks" id="bc-project" hidden></a>
+        <span class="task-breadcrumb-sep" id="bc-project-sep" hidden aria-hidden="true">/</span>
+        <span class="task-breadcrumb-current" id="bc-current">{% if form_mode == 'new' %}Buat Task{% else %}Memuat…{% endif %}</span>
+      </nav>
       <div class="task-detail-toolbar-actions">
         <button type="button" class="btn btn-ghost" id="btn-delete-task" hidden>Hapus</button>
         <button type="submit" form="task-form" class="btn btn-primary" id="btn-save-task">Simpan Task</button>
       </div>
     </div>
-
-    <header class="task-detail-hero">
-      <div>
-        <p class="task-detail-eyebrow" id="task-hero-eyebrow">{% if form_mode == 'new' %}Task baru{% else %}Edit task{% endif %}</p>
-        <h1 id="task-hero-title">{% if form_mode == 'new' %}Buat Task{% else %}Memuat…{% endif %}</h1>
-        <p class="task-detail-sub" id="task-hero-sub">Isi detail di kiri. Catatan di kanan{% if form_mode == 'new' %} setelah task disimpan{% endif %}.</p>
-      </div>
-      <span class="task-detail-status-pill" id="task-hero-status">—</span>
-    </header>
 
     <div class="task-detail-grid">
       <section class="task-detail-card">
@@ -188,5 +185,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/task-detail.js?v=2" defer></script>
+  <script src="/static/js/task-detail.js?v=3" defer></script>
 {% endblock %}
