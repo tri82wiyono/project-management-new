@@ -219,7 +219,9 @@ def send_email(
         message.set_content(body)
 
     encryption = (cfg.encryption or "starttls").lower()
-    timeout = 20
+    # Zimbra/mail.banksumut sering lambat (EHLO saja bisa >10s); 20s terlalu ketat.
+    timeout = 60
+    provider_label = f"{(cfg.provider or 'smtp').lower()} {cfg.host}:{cfg.port}"
 
     def _maybe_login(server: smtplib.SMTP) -> None:
         # Password may be intentionally blank (Zimbra relay / internal auth).
@@ -236,20 +238,23 @@ def send_email(
             password = password.replace(" ", "")
         server.login(cfg.username, password)
 
-    if encryption == "ssl":
-        context = ssl.create_default_context()
-        with smtplib.SMTP_SSL(cfg.host, cfg.port, context=context, timeout=timeout) as server:
-            _maybe_login(server)
-            server.send_message(message)
-    else:
-        with smtplib.SMTP(cfg.host, cfg.port, timeout=timeout) as server:
-            server.ehlo()
-            if encryption == "starttls":
-                context = ssl.create_default_context()
-                server.starttls(context=context)
+    try:
+        if encryption == "ssl":
+            context = ssl.create_default_context()
+            with smtplib.SMTP_SSL(cfg.host, cfg.port, context=context, timeout=timeout) as server:
+                _maybe_login(server)
+                server.send_message(message)
+        else:
+            with smtplib.SMTP(cfg.host, cfg.port, timeout=timeout) as server:
                 server.ehlo()
-            _maybe_login(server)
-            server.send_message(message)
+                if encryption == "starttls":
+                    context = ssl.create_default_context()
+                    server.starttls(context=context)
+                    server.ehlo()
+                _maybe_login(server)
+                server.send_message(message)
+    except (smtplib.SMTPException, OSError, TimeoutError) as exc:
+        raise RuntimeError(f"{provider_label}: {exc}") from exc
 
     return {"ok": True, "to": to_email, "provider": cfg.provider}
 
