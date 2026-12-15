@@ -181,17 +181,18 @@ const els = {
   assigneeDropdown: document.getElementById("assignee-dropdown"),
   assigneeOptions: document.getElementById("assignee-options"),
   assigneeChips: document.getElementById("assignee-chips"),
+  notesModal: document.getElementById("task-notes-modal"),
   notesPanel: document.getElementById("task-notes-panel"),
   notesList: document.getElementById("task-notes-list"),
-  notesCount: document.getElementById("task-notes-count"),
-  notesHint: document.getElementById("task-notes-hint"),
   notesCompose: document.getElementById("task-notes-compose"),
+  notesTaskId: document.getElementById("notes-task-id"),
+  notesTitle: document.getElementById("task-notes-modal-title"),
+  notesSubtitle: document.getElementById("task-notes-modal-subtitle"),
+  notesError: document.getElementById("task-notes-form-error"),
   noteInput: document.getElementById("task-note-input"),
   btnAddNote: document.getElementById("btn-add-note"),
-  tabDetail: document.getElementById("task-tab-detail"),
-  tabNotes: document.getElementById("task-tab-notes"),
-  tabBtnDetail: document.getElementById("tab-btn-detail"),
-  tabBtnNotes: document.getElementById("tab-btn-notes"),
+  btnCloseNotes: document.getElementById("btn-close-notes-modal"),
+  btnCloseNotesFooter: document.getElementById("btn-close-notes-modal-footer"),
   detailActions: document.getElementById("task-detail-actions"),
   docDropzone: document.getElementById("task-doc-dropzone"),
   docInput: document.getElementById("field-task-documents"),
@@ -1040,31 +1041,9 @@ function syncNoteKindButtons() {
   });
 }
 
-function setActiveTab(tab = "detail") {
-  state.activeTab = tab === "notes" ? "notes" : "detail";
-  const isNotes = state.activeTab === "notes";
-  els.tabBtnDetail?.classList.toggle("is-active", !isNotes);
-  els.tabBtnNotes?.classList.toggle("is-active", isNotes);
-  els.tabBtnDetail?.setAttribute("aria-selected", String(!isNotes));
-  els.tabBtnNotes?.setAttribute("aria-selected", String(isNotes));
-  if (els.tabDetail) els.tabDetail.hidden = isNotes;
-  if (els.tabNotes) els.tabNotes.hidden = !isNotes;
-  els.form?.setAttribute("data-active-tab", state.activeTab);
-  if (isNotes) {
-    els.noteInput?.focus();
-  } else {
-    els.fieldTitle?.focus();
-  }
-}
-
 function renderNotes() {
   if (!els.notesList) return;
   const count = state.notes.length;
-  if (els.notesCount) els.notesCount.textContent = String(count);
-  if (!state.notesEditable) {
-    els.notesList.innerHTML = "";
-    return;
-  }
   if (!count) {
     els.notesList.innerHTML = `<div class="task-notes-empty">Belum ada catatan.<br/>Tulis problem atau update di bawah.</div>`;
     return;
@@ -1082,6 +1061,17 @@ function renderNotes() {
       </article>`
     )
     .join("");
+}
+
+function setNotesError(message) {
+  if (!els.notesError) return;
+  if (!message) {
+    els.notesError.hidden = true;
+    els.notesError.textContent = "";
+    return;
+  }
+  els.notesError.hidden = false;
+  els.notesError.textContent = message;
 }
 
 async function loadNotes(taskId) {
@@ -1309,35 +1299,54 @@ function wireTaskDocEvents() {
   });
 }
 
-function setNotesPanelMode(editing) {
-  state.notesEditable = Boolean(editing);
-  if (els.notesCompose) els.notesCompose.hidden = !editing;
-  if (els.notesHint) els.notesHint.hidden = editing;
-  if (els.noteInput) els.noteInput.value = "";
+async function openNotesModal(task) {
+  if (!task?.id || !els.notesModal) return;
+  closeModal();
+  state.notesEditable = true;
   state.noteKind = "problem";
   syncNoteKindButtons();
-  if (!editing) {
-    state.notes = [];
-    if (els.notesCount) els.notesCount.textContent = "0";
+  setNotesError("");
+  if (els.notesTaskId) els.notesTaskId.value = String(task.id);
+  if (els.notesTitle) els.notesTitle.textContent = "Catatan Task";
+  if (els.notesSubtitle) {
+    els.notesSubtitle.textContent = task.title
+      ? `Catatan untuk “${task.title}”.`
+      : "Problem dan catatan untuk task ini.";
   }
-  renderNotes();
+  if (els.noteInput) els.noteInput.value = "";
+  await loadNotes(task.id);
+  if (els.notesModal.parentElement !== document.body) {
+    document.body.appendChild(els.notesModal);
+  }
+  els.notesModal.hidden = false;
+  document.body.classList.add("modal-open");
+  els.noteInput?.focus();
+}
+
+function closeNotesModal() {
+  if (!els.notesModal) return;
+  els.notesModal.hidden = true;
+  state.notes = [];
+  state.notesEditable = false;
+  if (els.notesTaskId) els.notesTaskId.value = "";
+  setNotesError("");
+  if (!els.modal || els.modal.hidden) {
+    document.body.classList.remove("modal-open");
+  }
 }
 
 async function addNote() {
-  const id = els.fieldId.value;
+  const id = els.notesTaskId?.value || "";
   if (!id) {
-    setActiveTab("detail");
-    els.formError.hidden = false;
-    els.formError.textContent = "Simpan detail task dulu sebelum menambah catatan.";
+    setNotesError("Task tidak ditemukan. Buka catatan dari kartu task.");
     return;
   }
   const body = (els.noteInput?.value || "").trim();
   if (!body) {
-    els.formError.hidden = false;
-    els.formError.textContent = "Isi catatan terlebih dahulu.";
+    setNotesError("Isi catatan terlebih dahulu.");
     return;
   }
-  els.formError.hidden = true;
+  setNotesError("");
   els.btnAddNote.disabled = true;
   try {
     const note = await api(`/api/tasks/${id}/notes`, {
@@ -1349,15 +1358,14 @@ async function addNote() {
     renderNotes();
     await loadBoard();
   } catch (err) {
-    els.formError.hidden = false;
-    els.formError.textContent = err.message || "Gagal menambah catatan.";
+    setNotesError(err.message || "Gagal menambah catatan.");
   } finally {
     els.btnAddNote.disabled = false;
   }
 }
 
 async function deleteNote(noteId) {
-  const taskId = els.fieldId.value;
+  const taskId = els.notesTaskId?.value || "";
   if (!taskId || !noteId) return;
   const ok = window.pmConfirm
     ? await window.pmConfirm({
@@ -1376,13 +1384,12 @@ async function deleteNote(noteId) {
     renderNotes();
     await loadBoard();
   } catch (err) {
-    els.formError.hidden = false;
-    els.formError.textContent = err.message || "Gagal menghapus catatan.";
+    setNotesError(err.message || "Gagal menghapus catatan.");
   }
 }
 
-async function openModal(task = null, presetStatus = "todo", options = {}) {
-  const startTab = options.tab === "notes" ? "notes" : "detail";
+async function openModal(task = null, presetStatus = "todo") {
+  closeNotesModal();
   els.form.reset();
   els.formError.hidden = true;
   els.formError.textContent = "";
@@ -1391,7 +1398,7 @@ async function openModal(task = null, presetStatus = "todo", options = {}) {
 
   if (task) {
     els.modalTitle.textContent = "Edit Task";
-    els.modalSubtitle.textContent = "Ubah detail atau catat problem di tab Catatan.";
+    els.modalSubtitle.textContent = "Ubah detail task. Catatan dibuka dari ikon catatan di kartu.";
     els.fieldId.value = task.id;
     els.fieldTitle.value = task.title || "";
     els.fieldDescription.value = task.description || "";
@@ -1402,16 +1409,13 @@ async function openModal(task = null, presetStatus = "todo", options = {}) {
     els.fieldPriority.value = task.priority || "medium";
     setDueDate(task.due_date || "");
     els.btnDelete.hidden = false;
-    setNotesPanelMode(true);
-    if (els.notesCount) els.notesCount.textContent = String(task.notes_count || 0);
-    loadNotes(task.id);
     resetTaskDocuments();
     loadTaskDocuments(task.id);
     await loadSprintsForProject(task.project_id, task.sprint_id || "");
     syncActivityFieldsVisibility(task);
   } else {
     els.modalTitle.textContent = "New Task";
-    els.modalSubtitle.textContent = "Isi detail dulu. Catatan bisa ditambah setelah task tersimpan.";
+    els.modalSubtitle.textContent = "Isi detail task, lalu simpan.";
     els.fieldId.value = "";
     els.fieldStatus.value = presetStatus || "todo";
     setCategorySelect(DEFAULT_TASK_CATEGORY);
@@ -1424,7 +1428,6 @@ async function openModal(task = null, presetStatus = "todo", options = {}) {
         : "";
     setDueDate("");
     els.btnDelete.hidden = true;
-    setNotesPanelMode(false);
     resetTaskDocuments();
     await loadSprintsForProject(els.fieldProject.value, "");
     syncActivityFieldsVisibility();
@@ -1437,14 +1440,16 @@ async function openModal(task = null, presetStatus = "todo", options = {}) {
   }
   els.modal.hidden = false;
   document.body.classList.add("modal-open");
-  setActiveTab(task && startTab === "notes" ? "notes" : "detail");
+  els.fieldTitle?.focus();
 }
 
 function closeModal() {
   closeAssigneeDropdown();
   closeDuePicker();
-  els.modal.hidden = true;
-  document.body.classList.remove("modal-open");
+  if (els.modal) els.modal.hidden = true;
+  if (!els.notesModal || els.notesModal.hidden) {
+    document.body.classList.remove("modal-open");
+  }
 }
 
 async function loadBoard() {
@@ -1503,26 +1508,16 @@ async function saveTask(event) {
       if (state.pendingDocs.length) {
         await uploadTaskDocuments(id, state.pendingDocs);
       }
-      closeModal();
     } else {
       const created = await api("/api/tasks", {
         method: "POST",
         body: JSON.stringify(payload),
       });
-      // Keep modal open so user can add catatan / dokumen right away.
-      els.fieldId.value = String(created.id);
-      els.modalTitle.textContent = "Edit Task";
-      els.modalSubtitle.textContent = "Task tersimpan. Tambahkan dokumen atau catatan bila perlu.";
-      els.btnDelete.hidden = false;
-      setNotesPanelMode(true);
-      await loadNotes(created.id);
       if (state.pendingDocs.length) {
         await uploadTaskDocuments(created.id, state.pendingDocs);
-      } else {
-        await loadTaskDocuments(created.id);
       }
-      setActiveTab("detail");
     }
+    closeModal();
     await loadBoard();
   } catch (err) {
     els.formError.hidden = false;
@@ -1825,7 +1820,7 @@ function wireBoardEvents() {
       e.preventDefault();
       e.stopPropagation();
       const task = findTask(notesBtn.dataset.openNotes);
-      if (task) openModal(task, task.status, { tab: "notes" });
+      if (task) openNotesModal(task);
       return;
     }
     const card = e.target.closest("[data-task-id][data-action='edit']");
@@ -1972,8 +1967,6 @@ function wireModalEvents() {
     loadSprintsForProject(els.fieldProject.value, "");
     syncActivityFieldsVisibility();
   });
-  els.tabBtnDetail?.addEventListener("click", () => setActiveTab("detail"));
-  els.tabBtnNotes?.addEventListener("click", () => setActiveTab("notes"));
   document.querySelectorAll(".note-kind-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.noteKind = btn.dataset.noteKind === "note" ? "note" : "problem";
@@ -1993,11 +1986,16 @@ function wireModalEvents() {
       addNote();
     }
   });
-  els.modal.addEventListener("click", (e) => {
-    if (e.target === els.modal) closeModal();
-  });
+  els.btnCloseNotes?.addEventListener("click", closeNotesModal);
+  els.btnCloseNotesFooter?.addEventListener("click", closeNotesModal);
+  // Jangan tutup modal task / catatan saat klik backdrop — hindari kehilangan input.
   document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || els.modal.hidden) return;
+    if (e.key !== "Escape") return;
+    if (els.notesModal && !els.notesModal.hidden) {
+      closeNotesModal();
+      return;
+    }
+    if (!els.modal || els.modal.hidden) return;
     if (isDueOpen()) {
       closeDuePicker();
       return;
@@ -2097,7 +2095,9 @@ async function boot() {
   const deepLink = getTaskDeepLinkFromUrl();
   if (deepLink) {
     const task = findTask(deepLink.taskId);
-    if (task) openModal(task, task.status, { tab: deepLink.tab });
+    if (!task) return;
+    if (deepLink.tab === "notes") openNotesModal(task);
+    else openModal(task, task.status);
   }
 }
 

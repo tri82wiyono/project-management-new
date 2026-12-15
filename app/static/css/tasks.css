@@ -627,7 +627,8 @@
   background: #f8fafc;
 }
 
-#task-modal.modal-backdrop {
+#task-modal.modal-backdrop,
+#task-notes-modal.modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 200;
@@ -639,7 +640,8 @@
   overscroll-behavior: contain;
 }
 
-#task-modal.modal-backdrop[hidden] {
+#task-modal.modal-backdrop[hidden],
+#task-notes-modal.modal-backdrop[hidden] {
   display: none !important;
 }
 
