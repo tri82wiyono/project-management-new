@@ -31,8 +31,26 @@ const PRIORITY_LABELS = {
 };
 
 const STATUS_ORDER = ["todo", "in_progress", "review", "done"];
-const TASK_CATEGORIES = ["Backlog", "Dev", "SIT", "UAT", "TO", "Izin", "Release"];
-const DEFAULT_TASK_CATEGORY = "Backlog";
+const TASK_ACTIVITY_TYPES = [
+  "Analisis",
+  "Dokumen",
+  "Review & Persetujuan",
+  "Koordinasi",
+  "Implementasi",
+  "Testing & Validasi",
+  "Monitoring & Pelaporan",
+  "Remidiasi",
+  "Lainnya",
+];
+const DEFAULT_TASK_CATEGORY = "Implementasi";
+const TI_STAGES = ["Backlog", "Dev", "SIT", "UAT", "TO", "Izin", "Release"];
+const NON_IT_WORK_TYPES = new Set(["non_development"]);
+
+function projectShowsTiStage(project) {
+  const wt = String(project?.work_type || "").trim().toLowerCase();
+  if (!wt) return true;
+  return !NON_IT_WORK_TYPES.has(wt);
+}
 const PAGE_SIZE = 6;
 const PROJECT_TONES = ["blue", "orange", "green", "purple", "sky"];
 
@@ -135,6 +153,8 @@ const els = {
   fieldProject: document.getElementById("field-task-project"),
   fieldStatus: document.getElementById("field-task-status"),
   fieldCategory: document.getElementById("field-task-category"),
+  fieldTiStage: document.getElementById("field-task-ti-stage"),
+  fieldTiStageWrap: document.getElementById("field-task-ti-stage-wrap"),
   fieldPriority: document.getElementById("field-task-priority"),
   fieldSprint: document.getElementById("field-task-sprint"),
   fieldDue: document.getElementById("field-task-due"),
@@ -298,7 +318,7 @@ function setCategorySelect(value) {
   [...els.fieldCategory.options].forEach((opt) => {
     if (opt.dataset.legacy === "1") opt.remove();
   });
-  const known = TASK_CATEGORIES.includes(next);
+  const known = TASK_ACTIVITY_TYPES.includes(next);
   if (!known) {
     const opt = document.createElement("option");
     opt.value = next;
@@ -307,6 +327,34 @@ function setCategorySelect(value) {
     els.fieldCategory.appendChild(opt);
   }
   els.fieldCategory.value = next;
+}
+
+function setTiStageSelect(value) {
+  if (!els.fieldTiStage) return;
+  const next = String(value || "").trim();
+  [...els.fieldTiStage.options].forEach((opt) => {
+    if (opt.dataset.legacy === "1") opt.remove();
+  });
+  if (next && !TI_STAGES.includes(next)) {
+    const opt = document.createElement("option");
+    opt.value = next;
+    opt.textContent = next;
+    opt.dataset.legacy = "1";
+    els.fieldTiStage.appendChild(opt);
+  }
+  els.fieldTiStage.value = next;
+}
+
+function syncTiStageVisibility(task = null) {
+  if (!els.fieldTiStageWrap) return;
+  const projectId = Number(els.fieldProject?.value || 0);
+  const project = state.projects.find((p) => Number(p.id) === projectId);
+  const show =
+    projectShowsTiStage(project) || Boolean(String(task?.ti_stage || "").trim());
+  els.fieldTiStageWrap.hidden = !show;
+  if (!show && els.fieldTiStage) {
+    els.fieldTiStage.value = "";
+  }
 }
 
 function getProjectIdFromUrl() {
@@ -478,7 +526,7 @@ function taskMatchesFilters(task) {
   const q = state.query.trim().toLowerCase();
   if (!q) return true;
   const names = taskAssignees(task).map((u) => u.name).join(" ");
-  const hay = `${task.title || ""} ${task.category || ""} ${task.project_name || ""} ${task.sprint_name || ""} ${names}`.toLowerCase();
+  const hay = `${task.title || ""} ${task.category || ""} ${task.ti_stage || ""} ${task.project_name || ""} ${task.sprint_name || ""} ${names}`.toLowerCase();
   return hay.includes(q);
 }
 
@@ -878,6 +926,9 @@ function renderBoard() {
               : ""}
             <div class="task-card-foot">
               <span class="tag ${tagClass(task.category)}">${escapeHtml(task.category || DEFAULT_TASK_CATEGORY)}</span>
+              ${task.ti_stage
+                ? `<span class="tag tag-ti-stage ${tagClass(task.ti_stage)}">${escapeHtml(task.ti_stage)}</span>`
+                : ""}
               ${task.notes_count > 0
                 ? `<span class="task-note-badge${task.has_problem ? " is-problem" : ""}" data-open-notes="${task.id}" title="${task.notes_count} catatan — klik untuk buka">
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -1337,6 +1388,7 @@ async function openModal(task = null, presetStatus = "todo", options = {}) {
     els.fieldProject.value = String(task.project_id);
     els.fieldStatus.value = task.status || "todo";
     setCategorySelect(task.category || DEFAULT_TASK_CATEGORY);
+    setTiStageSelect(task.ti_stage || "");
     els.fieldPriority.value = task.priority || "medium";
     setDueDate(task.due_date || "");
     els.btnDelete.hidden = false;
@@ -1346,12 +1398,14 @@ async function openModal(task = null, presetStatus = "todo", options = {}) {
     resetTaskDocuments();
     loadTaskDocuments(task.id);
     await loadSprintsForProject(task.project_id, task.sprint_id || "");
+    syncTiStageVisibility(task);
   } else {
     els.modalTitle.textContent = "New Task";
     els.modalSubtitle.textContent = "Isi detail dulu. Catatan bisa ditambah setelah task tersimpan.";
     els.fieldId.value = "";
     els.fieldStatus.value = presetStatus || "todo";
     setCategorySelect(DEFAULT_TASK_CATEGORY);
+    setTiStageSelect("");
     els.fieldPriority.value = "medium";
     els.fieldProject.value = state.projectId
       ? String(state.projectId)
@@ -1363,6 +1417,7 @@ async function openModal(task = null, presetStatus = "todo", options = {}) {
     setNotesPanelMode(false);
     resetTaskDocuments();
     await loadSprintsForProject(els.fieldProject.value, "");
+    syncTiStageVisibility();
   }
 
   closeDuePicker();
@@ -1414,6 +1469,9 @@ async function saveTask(event) {
     project_id: projectId,
     status: els.fieldStatus.value,
     category: (els.fieldCategory.value || "").trim() || DEFAULT_TASK_CATEGORY,
+    ti_stage: els.fieldTiStageWrap?.hidden
+      ? null
+      : ((els.fieldTiStage?.value || "").trim() || null),
     priority: els.fieldPriority.value,
     sprint_id: els.fieldSprint?.value ? Number(els.fieldSprint.value) : null,
     assignee_ids: assigneeIds,
@@ -1900,6 +1958,7 @@ function wireModalEvents() {
   els.fieldProject?.addEventListener("change", () => {
     delete state.sprintsByProject[String(els.fieldProject.value)];
     loadSprintsForProject(els.fieldProject.value, "");
+    syncTiStageVisibility();
   });
   els.tabBtnDetail?.addEventListener("click", () => setActiveTab("detail"));
   els.tabBtnNotes?.addEventListener("click", () => setActiveTab("notes"));

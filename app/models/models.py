@@ -572,7 +572,10 @@ class Task(Base):
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
-    category: Mapped[str] = mapped_column(String(60), default="General")
+    # Jenis aktivitas lintas unit (Analisis, Dokumen, Implementasi, …).
+    category: Mapped[str] = mapped_column(String(60), default="Implementasi")
+    # Tahapan delivery TI (Backlog → Release); kosong untuk non-TI.
+    ti_stage: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     status: Mapped[TaskStatus] = mapped_column(
         Enum(TaskStatus, name="task_status"),
         default=TaskStatus.todo,

@@ -750,6 +750,35 @@ def ensure_schema() -> None:
     CREATE INDEX IF NOT EXISTS ix_sidebar_menus_key ON sidebar_menus(key);
     CREATE INDEX IF NOT EXISTS ix_sidebar_menus_parent_key ON sidebar_menus(parent_key);
     CREATE INDEX IF NOT EXISTS ix_sidebar_menus_sort_order ON sidebar_menus(sort_order);
+
+    -- Task: global activity (category) + TI delivery stage (ti_stage)
+    ALTER TABLE tasks ADD COLUMN IF NOT EXISTS ti_stage VARCHAR(40);
+    CREATE INDEX IF NOT EXISTS ix_tasks_ti_stage ON tasks(ti_stage);
+    UPDATE tasks
+       SET ti_stage = CASE
+         WHEN lower(trim(category)) IN ('backlog','dev','sit','uat','to','izin','release')
+           THEN initcap(lower(trim(category)))
+         WHEN lower(trim(category)) IN ('izin release','izin/release') THEN 'Izin'
+         ELSE ti_stage
+       END
+     WHERE ti_stage IS NULL
+       AND (
+         lower(trim(category)) IN ('backlog','dev','sit','uat','to','izin','release')
+         OR lower(trim(category)) IN ('izin release','izin/release')
+       );
+    -- initcap makes 'uat'→'Uat'; fix known acronyms
+    UPDATE tasks SET ti_stage = 'UAT' WHERE ti_stage IN ('Uat', 'uat');
+    UPDATE tasks SET ti_stage = 'SIT' WHERE ti_stage IN ('Sit', 'sit');
+    UPDATE tasks SET ti_stage = 'TO' WHERE ti_stage IN ('To', 'to');
+    UPDATE tasks SET ti_stage = 'Backlog' WHERE lower(ti_stage) = 'backlog';
+    UPDATE tasks SET ti_stage = 'Dev' WHERE lower(ti_stage) = 'dev';
+    UPDATE tasks SET ti_stage = 'Izin' WHERE lower(ti_stage) = 'izin';
+    UPDATE tasks SET ti_stage = 'Release' WHERE lower(ti_stage) = 'release';
+    UPDATE tasks
+       SET category = 'Implementasi'
+     WHERE lower(trim(category)) IN (
+       'backlog','dev','sit','uat','to','izin','release','izin release','izin/release','general',''
+     );
                 """
             )
         )

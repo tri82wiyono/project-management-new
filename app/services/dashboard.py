@@ -373,11 +373,13 @@ def _task_out(task: Task) -> TaskOut:
     documents = list(getattr(task, "documents", None) or [])
     documents_count = len(documents)
     sprint = getattr(task, "sprint", None)
+    project = task.project
     return TaskOut(
         id=task.id,
         title=task.title,
         description=task.description,
         category=task.category,
+        ti_stage=getattr(task, "ti_stage", None),
         status=task.status,
         priority=task.priority,
         due_date=task.due_date,
@@ -390,8 +392,9 @@ def _task_out(task: Task) -> TaskOut:
         created_at=task.created_at,
         assignee=primary,
         assignees=assignees,
-        project_name=task.project.name if task.project else None,
-        project_progress=float(task.project.progress) if task.project else None,
+        project_name=project.name if project else None,
+        project_progress=float(project.progress) if project else None,
+        project_work_type=getattr(project, "work_type", None) if project else None,
         notes_count=notes_count,
         has_problem=has_problem,
         documents_count=documents_count,

@@ -357,7 +357,8 @@ def build_projects_excel(projects: list[Project]) -> bytes:
         "Status Project",
         "Nama Task / Modul",
         "Status Task",
-        "Kategori",
+        "Jenis aktivitas",
+        "Tahapan TI",
         "Priority",
         "Assignee",
         "Due Date",
@@ -447,7 +448,8 @@ def build_projects_excel(projects: list[Project]) -> bytes:
                 ws_task.cell(task_row, 8, "")
                 ws_task.cell(task_row, 9, "")
                 ws_task.cell(task_row, 10, "")
-                ws_task.cell(task_row, 11, "Tidak")
+                ws_task.cell(task_row, 11, "")
+                ws_task.cell(task_row, 12, "Tidak")
                 task_row += 1
                 continue
 
@@ -467,15 +469,16 @@ def build_projects_excel(projects: list[Project]) -> bytes:
                 )
                 status_task_cell.fill = done_fill if t_status == "done" else open_fill
                 ws_task.cell(task_row, 7, task.category or "")
-                ws_task.cell(task_row, 8, task.priority or "")
-                ws_task.cell(task_row, 9, assignee_name)
-                ws_task.cell(task_row, 10, task.due_date.isoformat() if task.due_date else "")
-                ws_task.cell(task_row, 11, "Ya" if t_status == "done" else "Tidak")
+                ws_task.cell(task_row, 8, getattr(task, "ti_stage", None) or "")
+                ws_task.cell(task_row, 9, task.priority or "")
+                ws_task.cell(task_row, 10, assignee_name)
+                ws_task.cell(task_row, 11, task.due_date.isoformat() if task.due_date else "")
+                ws_task.cell(task_row, 12, "Ya" if t_status == "done" else "Tidak")
                 task_row += 1
 
     for ws, widths in (
         (ws_proj, [6, 18, 36, 14, 12, 28, 28, 36, 12, 12, 12, 12, 16]),
-        (ws_task, [6, 18, 36, 14, 40, 14, 14, 12, 22, 12, 10]),
+        (ws_task, [6, 18, 36, 14, 40, 14, 18, 12, 12, 22, 12, 10]),
     ):
         for i, width in enumerate(widths, start=1):
             ws.column_dimensions[get_column_letter(i)].width = width

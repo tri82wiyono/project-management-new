@@ -855,6 +855,16 @@
 .tasks-page .tag.izinrelease { background: rgba(249, 115, 22, 0.12); color: #c2410c; }
 .tasks-page .tag.release { background: rgba(34, 197, 94, 0.12); color: #15803d; }
 .tasks-page .tag.general { background: rgba(100, 116, 139, 0.12); color: #475569; }
+.tasks-page .tag.analisis { background: rgba(59, 130, 246, 0.12); color: #1d4ed8; }
+.tasks-page .tag.dokumen { background: rgba(100, 116, 139, 0.12); color: #475569; }
+.tasks-page .tag.reviewpersetujuan { background: rgba(168, 85, 247, 0.12); color: #7e22ce; }
+.tasks-page .tag.koordinasi { background: rgba(14, 165, 233, 0.12); color: #0369a1; }
+.tasks-page .tag.implementasi { background: rgba(31, 95, 214, 0.12); color: #174ab0; }
+.tasks-page .tag.testingvalidasi { background: rgba(245, 158, 11, 0.14); color: #b45309; }
+.tasks-page .tag.monitoringpelaporan { background: rgba(20, 184, 166, 0.14); color: #0f766e; }
+.tasks-page .tag.remidiasi { background: rgba(239, 68, 68, 0.12); color: #b91c1c; }
+.tasks-page .tag.lainnya { background: rgba(100, 116, 139, 0.12); color: #475569; }
+.tasks-page .tag.tag-ti-stage { outline: 1px dashed rgba(71, 85, 105, 0.35); }
 
 .kanban-quick-add {
   display: flex;

@@ -152,7 +152,8 @@ class ProjectProgress(BaseModel):
 class TaskBase(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = None
-    category: str = "Backlog"
+    category: str = "Implementasi"
+    ti_stage: str | None = None
     status: TaskStatus = TaskStatus.todo
     priority: Literal["low", "medium", "high"] = "medium"
     due_date: date | None = None
@@ -169,6 +170,7 @@ class TaskUpdate(BaseModel):
     title: str | None = None
     description: str | None = None
     category: str | None = None
+    ti_stage: str | None = None
     status: TaskStatus | None = None
     priority: Literal["low", "medium", "high"] | None = None
     due_date: date | None = None
@@ -185,6 +187,7 @@ class TaskOut(BaseModel):
     title: str
     description: str | None
     category: str
+    ti_stage: str | None = None
     status: TaskStatus
     priority: str
     due_date: date | None
@@ -199,6 +202,7 @@ class TaskOut(BaseModel):
     assignees: list[UserOut] = []
     project_name: str | None = None
     project_progress: float | None = None
+    project_work_type: str | None = None
     notes_count: int = 0
     has_problem: bool = False
     documents_count: int = 0

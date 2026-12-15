@@ -23,8 +23,25 @@ from app.services import org_scope
 from app.services import task_documents as docs_svc
 from app.services.project_progress import recalculate_project_progress
 from app.services.sprints import sync_sprint_status_from_tasks
+from app.services.task_taxonomy import (
+    normalize_activity,
+    normalize_ti_stage,
+    project_shows_ti_stage,
+)
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
+
+
+def _apply_task_taxonomy(data: dict, *, project: Project | None) -> dict:
+    if "category" in data:
+        data["category"] = normalize_activity(data.get("category"))
+    if "ti_stage" in data:
+        stage = normalize_ti_stage(data.get("ti_stage"))
+        work_type = getattr(project, "work_type", None) if project else None
+        if stage and project is not None and not project_shows_ti_stage(work_type):
+            stage = None
+        data["ti_stage"] = stage
+    return data
 
 
 def _task_query():
@@ -155,6 +172,7 @@ def create_task(
     assignee_ids = _normalize_assignee_ids(data.pop("assignee_ids", []), data.get("assignee_id"))
     data["assignee_id"] = assignee_ids[0] if assignee_ids else None
     _validate_sprint_for_project(db, payload.project_id, data.get("sprint_id"))
+    data = _apply_task_taxonomy(data, project=project)
 
     task = Task(**data)
     if task.status == TaskStatus.done:
@@ -201,6 +219,9 @@ def update_task(
     next_project_id = data.get("project_id", task.project_id)
     if "sprint_id" in data:
         _validate_sprint_for_project(db, next_project_id, data.get("sprint_id"))
+
+    dest_project = db.get(Project, next_project_id) if next_project_id else task.project
+    data = _apply_task_taxonomy(data, project=dest_project)
 
     for key, value in data.items():
         setattr(task, key, value)

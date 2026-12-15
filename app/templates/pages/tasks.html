@@ -4,7 +4,7 @@
 
 {% block head_extra %}
   <link rel="stylesheet" href="/static/css/projects.css?v=37" />
-  <link rel="stylesheet" href="/static/css/tasks.css?v=41" />
+  <link rel="stylesheet" href="/static/css/tasks.css?v=42" />
   <style>
     .tasks-page { width: min(1200px, 100%); display: grid; gap: 16px; }
     .tk-hero-panel {
@@ -258,15 +258,17 @@
 
           <div class="field-row">
             <label class="field">
-              <span>Category</span>
+              <span>Jenis aktivitas</span>
               <select id="field-task-category">
-                <option value="Backlog" selected>Backlog</option>
-                <option value="Dev">Dev</option>
-                <option value="SIT">SIT</option>
-                <option value="UAT">UAT</option>
-                <option value="TO">TO</option>
-                <option value="Izin">Izin</option>
-                <option value="Release">Release</option>
+                <option value="Analisis">Analisis</option>
+                <option value="Dokumen">Dokumen</option>
+                <option value="Review & Persetujuan">Review & Persetujuan</option>
+                <option value="Koordinasi">Koordinasi</option>
+                <option value="Implementasi" selected>Implementasi</option>
+                <option value="Testing & Validasi">Testing & Validasi</option>
+                <option value="Monitoring & Pelaporan">Monitoring & Pelaporan</option>
+                <option value="Remidiasi">Remidiasi</option>
+                <option value="Lainnya">Lainnya</option>
               </select>
             </label>
             <label class="field">
@@ -278,6 +280,21 @@
               </select>
             </label>
           </div>
+
+          <label class="field" id="field-task-ti-stage-wrap" hidden>
+            <span>Tahapan TI</span>
+            <select id="field-task-ti-stage">
+              <option value="">— Tidak diisi —</option>
+              <option value="Backlog">Backlog</option>
+              <option value="Dev">Dev</option>
+              <option value="SIT">SIT</option>
+              <option value="UAT">UAT</option>
+              <option value="TO">TO</option>
+              <option value="Izin">Izin</option>
+              <option value="Release">Release</option>
+            </select>
+            <small class="field-hint">Khusus proyek TI / delivery aplikasi.</small>
+          </label>
 
           <label class="field">
             <span>Sprint (opsional)</span>
@@ -396,5 +413,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/tasks.js?v=37" defer></script>
+  <script src="/static/js/tasks.js?v=38" defer></script>
 {% endblock %}

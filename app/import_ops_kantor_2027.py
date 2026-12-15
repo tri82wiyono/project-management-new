@@ -28,6 +28,11 @@ from app.models.models import (
     User,
 )
 from app.services.project_progress import recalculate_project_progress
+from app.services.task_taxonomy import (
+    is_legacy_ti_stage,
+    normalize_activity,
+    normalize_ti_stage,
+)
 
 DEFAULT_JSON = Path(__file__).resolve().parent / "data" / "ops_kantor_2027_import.json"
 IMPORT_MARKER = "[import:ops-kantor-2027]"
@@ -157,11 +162,20 @@ def run_import(db: Session, payload: dict, *, dry_run: bool = False) -> dict:
                 priority = "high"
             due = _parse_date(t.get("due_date"))
             assignee_users = _resolve_users_by_names(db, list(t.get("assignee_names") or []))
+            raw_category = str(t.get("category") or "").strip()
+            raw_stage = str(t.get("ti_stage") or "").strip()
+            if is_legacy_ti_stage(raw_category) and not raw_stage:
+                activity = "Implementasi"
+                stage = normalize_ti_stage(raw_category)
+            else:
+                activity = normalize_activity(raw_category or "Implementasi")
+                stage = normalize_ti_stage(raw_stage)
             task = Task(
                 project_id=project.id,
                 title=str(t["title"])[:200],
                 description=(t.get("description") or None),
-                category=str(t.get("category") or "Backlog")[:60],
+                category=activity,
+                ti_stage=stage,
                 status=status,
                 priority=priority[:20],
                 due_date=due,

@@ -29,9 +29,9 @@
     release: "Release",
   };
 
-  // Same labels as task category (Tasks modal) — counts shown in the header rail.
-  const TASK_CATEGORIES = ["Backlog", "Dev", "SIT", "UAT", "TO", "Izin", "Release"];
-  const STATUS_TO_CATEGORY = {
+  // TI delivery stages — counts shown in the header rail for IT projects.
+  const TI_STAGES = ["Backlog", "Dev", "SIT", "UAT", "TO", "Izin", "Release"];
+  const STATUS_TO_TI_STAGE = {
     backlog: "Backlog",
     dev: "Dev",
     sit: "SIT",
@@ -40,6 +40,7 @@
     izin: "Izin",
     release: "Release",
   };
+  const NON_IT_WORK_TYPES = new Set(["non_development"]);
 
   const DEVELOPED_BY_LABEL = {
     internal: "Internal Bank",
@@ -338,24 +339,32 @@
     return counts;
   }
 
-  function normalizeTaskCategory(raw) {
+  function normalizeTiStage(raw) {
     const value = String(raw || "").trim();
-    if (!value || /^general$/i.test(value)) return "Backlog";
-    // Legacy combined label → prefer Izin so existing cards stay visible in the rail.
+    if (!value) return "";
     if (/^izin\s*release$/i.test(value)) return "Izin";
-    const hit = TASK_CATEGORIES.find((c) => c.toLowerCase() === value.toLowerCase());
+    const hit = TI_STAGES.find((c) => c.toLowerCase() === value.toLowerCase());
     return hit || value;
   }
 
-  function taskCategoryCounts(tasks) {
-    const counts = Object.fromEntries(TASK_CATEGORIES.map((c) => [c, 0]));
+  function taskTiStageCounts(tasks) {
+    const counts = Object.fromEntries(TI_STAGES.map((c) => [c, 0]));
     let other = 0;
     for (const t of tasks || []) {
-      const cat = normalizeTaskCategory(t.category);
-      if (counts[cat] != null) counts[cat] += 1;
+      const stage = normalizeTiStage(t.ti_stage || "");
+      if (!stage) continue;
+      if (counts[stage] != null) counts[stage] += 1;
       else other += 1;
     }
     return { counts, other };
+  }
+
+  function projectShowsTiStageRail(project, tasks) {
+    const wt = String(project?.work_type || "").trim().toLowerCase();
+    if (wt && NON_IT_WORK_TYPES.has(wt)) {
+      return (tasks || []).some((t) => Boolean(String(t.ti_stage || "").trim()));
+    }
+    return true;
   }
 
   function progressFromTasks(tasks) {
@@ -580,12 +589,13 @@
     }
 
     const counts = taskCounts(state.tasks);
-    const { counts: categoryCounts, other: otherCategoryCount } = taskCategoryCounts(state.tasks);
+    const { counts: stageCounts, other: otherStageCount } = taskTiStageCounts(state.tasks);
+    const showTiRail = projectShowsTiStageRail(p, state.tasks);
     const liveProgress = state.tasks.length
       ? progressFromTasks(state.tasks)
       : Number(p.progress || 0);
     const pct = Math.round(liveProgress || 0);
-    const currentCategory = STATUS_TO_CATEGORY[p.status] || "Backlog";
+    const currentStage = STATUS_TO_TI_STAGE[p.status] || "";
     const related = state.tasks.slice(0, 10);
     const color = p.color || "#4F7CFF";
     const totalTasks = state.tasks.length || Number(p.task_count || 0);
@@ -621,13 +631,15 @@
               <a class="btn btn-ghost btn-sm" href="/sprints?project_id=${p.id}">Sprints</a>
             </div>
           </div>
-          <div class="pw-stage-rail" aria-label="Jumlah task per category">
-            ${TASK_CATEGORIES.map((label) => {
-              const n = categoryCounts[label] || 0;
+          ${
+            showTiRail
+              ? `<div class="pw-stage-rail" aria-label="Jumlah task per tahapan TI">
+            ${TI_STAGES.map((label) => {
+              const n = stageCounts[label] || 0;
               const cls = [
                 "pw-stage-pill",
                 n > 0 ? "has-tasks" : "is-empty",
-                label === currentCategory ? "is-current" : "",
+                label === currentStage ? "is-current" : "",
               ]
                 .filter(Boolean)
                 .join(" ");
@@ -637,14 +649,16 @@
               </span>`;
             }).join("")}
             ${
-              otherCategoryCount > 0
-                ? `<span class="pw-stage-pill has-tasks" title="Category lain: ${otherCategoryCount} task">
+              otherStageCount > 0
+                ? `<span class="pw-stage-pill has-tasks" title="Tahapan lain: ${otherStageCount} task">
                     <span class="pw-stage-label">Lainnya</span>
-                    <strong class="pw-stage-count">${otherCategoryCount}</strong>
+                    <strong class="pw-stage-count">${otherStageCount}</strong>
                   </span>`
                 : ""
             }
-          </div>
+          </div>`
+              : ""
+          }
           <div class="pw-progress-row">
             <div class="pw-progress-copy">
               <span class="pw-progress-label">Progress keseluruhan</span>
@@ -730,7 +744,9 @@
                     <li>
                       <div>
                         <strong>${escapeHtml(t.title)}</strong>
-                        <small>${escapeHtml(normalizeTaskCategory(t.category))}${t.due_date ? ` · due ${formatDate(t.due_date)}` : ""}${
+                        <small>${escapeHtml(
+                          [t.category, normalizeTiStage(t.ti_stage)].filter(Boolean).join(" · ") || "—"
+                        )}${t.due_date ? ` · due ${formatDate(t.due_date)}` : ""}${
                           t.notes_count > 0 ? ` · ${t.notes_count} catatan` : ""
                         }</small>
                       </div>
