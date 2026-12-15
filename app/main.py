@@ -659,6 +659,50 @@ def tasks_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     return templates.TemplateResponse(request, "pages/tasks.html", context)
 
 
+@app.get("/tasks/new", response_class=HTMLResponse)
+def task_new_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
+    denied = _require_page_permission(request, db, "tasks.manage")
+    if denied:
+        return denied
+    context = _page_context(
+        request,
+        db,
+        active_page="tasks",
+        page_title="Buat Task",
+        page_subtitle="Isi detail task. Catatan bisa ditambah setelah task tersimpan.",
+        extra={
+            "task_id": 0,
+            "form_mode": "new",
+            "preset_project_id": request.query_params.get("project_id") or "",
+            "preset_status": request.query_params.get("status") or "todo",
+        },
+    )
+    return templates.TemplateResponse(request, "pages/task_detail.html", context)
+
+
+@app.get("/tasks/{task_id}", response_class=HTMLResponse)
+def task_detail_page(
+    task_id: int, request: Request, db: Session = Depends(get_db)
+) -> HTMLResponse:
+    denied = _require_page_permission(request, db, "tasks.view")
+    if denied:
+        return denied
+    context = _page_context(
+        request,
+        db,
+        active_page="tasks",
+        page_title="Detail Task",
+        page_subtitle="Edit task dan kelola catatan di halaman ini.",
+        extra={
+            "task_id": task_id,
+            "form_mode": "edit",
+            "preset_project_id": "",
+            "preset_status": "todo",
+        },
+    )
+    return templates.TemplateResponse(request, "pages/task_detail.html", context)
+
+
 @app.get("/sprints", response_class=HTMLResponse)
 def sprints_page(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     denied = _require_page_permission(request, db, "sprints.view", "tasks.view")

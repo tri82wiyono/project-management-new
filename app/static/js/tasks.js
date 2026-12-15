@@ -960,7 +960,7 @@ function renderBoard() {
                 : ""}
               ${renderAssigneeAvatars(task)}
             </div>
-            <div class="task-card-hint">Drag to move · click to edit · × hapus</div>
+            <div class="task-card-hint">Drag to move · klik buka halaman · × hapus</div>
           </article>`)
           .join("") || `<div class="kanban-empty">No tasks</div>`}
         <button
@@ -1680,8 +1680,7 @@ function wireTableEvents() {
     }
     const editBtn = e.target.closest("[data-action='edit']");
     if (editBtn) {
-      const task = findTask(editBtn.dataset.taskId);
-      if (task) openModal(task);
+      window.location.href = `/tasks/${editBtn.dataset.taskId}`;
     }
   });
 
@@ -1745,11 +1744,10 @@ async function submitQuickAdd(input) {
     return;
   }
 
-  // Tanpa project terpilih: buka modal detail (butuh pilih project).
+  // Tanpa project terpilih: buka halaman buat task.
   if (!state.projectId) {
-    openModal(null, status);
-    if (els.fieldTitle) els.fieldTitle.value = title;
-    resetQuickAdd(btn, status);
+    const params = new URLSearchParams({ status });
+    window.location.href = `/tasks/new?${params.toString()}`;
     return;
   }
 
@@ -1794,7 +1792,9 @@ function wireBoardEvents() {
   els.board.addEventListener("click", (e) => {
     const addBtn = e.target.closest("[data-add-status]");
     if (addBtn) {
-      openModal(null, addBtn.dataset.addStatus);
+      const params = new URLSearchParams({ status: addBtn.dataset.addStatus || "todo" });
+      if (state.projectId) params.set("project_id", String(state.projectId));
+      window.location.href = `/tasks/new?${params.toString()}`;
       return;
     }
     const quickAdd = e.target.closest("[data-quick-add]");
@@ -1819,14 +1819,12 @@ function wireBoardEvents() {
     if (notesBtn) {
       e.preventDefault();
       e.stopPropagation();
-      const task = findTask(notesBtn.dataset.openNotes);
-      if (task) openNotesModal(task);
+      window.location.href = `/tasks/${notesBtn.dataset.openNotes}`;
       return;
     }
     const card = e.target.closest("[data-task-id][data-action='edit']");
     if (!card) return;
-    const task = findTask(card.dataset.taskId);
-    if (task) openModal(task);
+    window.location.href = `/tasks/${card.dataset.taskId}`;
   });
 
   els.board.addEventListener("keydown", (e) => {
@@ -1942,7 +1940,7 @@ function wireDueDatePicker() {
 }
 
 function wireModalEvents() {
-  els.btnNew.addEventListener("click", async () => {
+  els.btnNew?.addEventListener("click", async () => {
     if (!state.projects.length) {
       if (window.pmNotice) {
         await window.pmNotice({
@@ -1956,55 +1954,11 @@ function wireModalEvents() {
       }
       return;
     }
-    openModal(null, "todo");
+    const params = new URLSearchParams();
+    if (state.projectId) params.set("project_id", String(state.projectId));
+    const q = params.toString();
+    window.location.href = q ? `/tasks/new?${q}` : "/tasks/new";
   });
-  els.btnClose.addEventListener("click", closeModal);
-  els.btnCancel.addEventListener("click", closeModal);
-  els.btnDelete.addEventListener("click", () => deleteTask());
-  els.form.addEventListener("submit", saveTask);
-  els.fieldProject?.addEventListener("change", () => {
-    delete state.sprintsByProject[String(els.fieldProject.value)];
-    loadSprintsForProject(els.fieldProject.value, "");
-    syncActivityFieldsVisibility();
-  });
-  document.querySelectorAll(".note-kind-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.noteKind = btn.dataset.noteKind === "note" ? "note" : "problem";
-      syncNoteKindButtons();
-      els.noteInput?.focus();
-    });
-  });
-  els.btnAddNote?.addEventListener("click", addNote);
-  els.notesList?.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-delete-note]");
-    if (!btn) return;
-    deleteNote(btn.dataset.deleteNote);
-  });
-  els.noteInput?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault();
-      addNote();
-    }
-  });
-  els.btnCloseNotes?.addEventListener("click", closeNotesModal);
-  els.btnCloseNotesFooter?.addEventListener("click", closeNotesModal);
-  // Jangan tutup modal task / catatan saat klik backdrop — hindari kehilangan input.
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    if (els.notesModal && !els.notesModal.hidden) {
-      closeNotesModal();
-      return;
-    }
-    if (!els.modal || els.modal.hidden) return;
-    if (isDueOpen()) {
-      closeDuePicker();
-      return;
-    }
-    if (els.assigneeDropdown.hidden) closeModal();
-  });
-  wireDueDatePicker();
-  syncDueDisplay();
-  wireTaskDocEvents();
 }
 
 function applySearch(value) {
@@ -2087,17 +2041,13 @@ async function boot() {
 
   wireFilterEvents();
   wireModalEvents();
-  wireAssigneeEvents();
   wireTableEvents();
   wireBoardEvents();
   await loadBoard();
 
   const deepLink = getTaskDeepLinkFromUrl();
   if (deepLink) {
-    const task = findTask(deepLink.taskId);
-    if (!task) return;
-    if (deepLink.tab === "notes") openNotesModal(task);
-    else openModal(task, task.status);
+    window.location.replace(`/tasks/${deepLink.taskId}`);
   }
 }
 

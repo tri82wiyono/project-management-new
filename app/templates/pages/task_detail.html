@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}{% if form_mode == 'new' %}Buat Task{% else %}Detail Task{% endif %} · {{ app_name }}{% endblock %}
+
+{% block head_extra %}
+  <link rel="stylesheet" href="/static/css/tasks.css?v=44" />
+  <link rel="stylesheet" href="/static/css/task-detail.css?v=1" />
+{% endblock %}
+
+{% block content %}
+  <div
+    class="task-detail-page"
+    id="task-detail-page"
+    data-task-id="{{ task_id }}"
+    data-mode="{{ form_mode }}"
+    data-preset-project-id="{{ preset_project_id }}"
+    data-preset-status="{{ preset_status }}"
+  >
+    <div class="task-detail-toolbar">
+      <a class="task-detail-back" id="task-back-link" href="/tasks">← Kembali ke Tasks</a>
+      <div class="task-detail-toolbar-actions">
+        <button type="button" class="btn btn-ghost" id="btn-delete-task" hidden>Hapus</button>
+        <button type="submit" form="task-form" class="btn btn-primary" id="btn-save-task">Simpan Task</button>
+      </div>
+    </div>
+
+    <header class="task-detail-hero">
+      <div>
+        <p class="task-detail-eyebrow" id="task-hero-eyebrow">{% if form_mode == 'new' %}Task baru{% else %}Edit task{% endif %}</p>
+        <h1 id="task-hero-title">{% if form_mode == 'new' %}Buat Task{% else %}Memuat…{% endif %}</h1>
+        <p class="task-detail-sub" id="task-hero-sub">Isi detail di kiri. Catatan di kanan{% if form_mode == 'new' %} setelah task disimpan{% endif %}.</p>
+      </div>
+      <span class="task-detail-status-pill" id="task-hero-status">—</span>
+    </header>
+
+    <div class="task-detail-grid">
+      <section class="task-detail-card">
+        <h2>Detail</h2>
+        <form id="task-form" class="project-form task-detail-form" novalidate>
+          <input type="hidden" id="task-id" value="{{ task_id if task_id else '' }}" />
+
+          <label class="field">
+            <span>Title <em>*</em></span>
+            <input id="field-task-title" type="text" required maxlength="200" placeholder="e.g. Setup staging environment" />
+          </label>
+
+          <label class="field">
+            <span>Description</span>
+            <textarea id="field-task-description" rows="4" placeholder="Optional details"></textarea>
+          </label>
+
+          <div class="field-row">
+            <label class="field">
+              <span>Project <em>*</em></span>
+              <select id="field-task-project" required></select>
+            </label>
+            <label class="field">
+              <span>Status</span>
+              <select id="field-task-status">
+                <option value="todo">To Do</option>
+                <option value="in_progress">In Progress</option>
+                <option value="review">Review</option>
+                <option value="done">Done</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="field-row">
+            <label class="field" id="field-task-category-wrap">
+              <span>Jenis aktivitas</span>
+              <select id="field-task-category">
+                <option value="Analisis">Analisis</option>
+                <option value="Dokumen">Dokumen</option>
+                <option value="Review & Persetujuan">Review & Persetujuan</option>
+                <option value="Koordinasi">Koordinasi</option>
+                <option value="Implementasi" selected>Implementasi</option>
+                <option value="Testing & Validasi">Testing & Validasi</option>
+                <option value="Monitoring & Pelaporan">Monitoring & Pelaporan</option>
+                <option value="Remidiasi">Remidiasi</option>
+                <option value="Lainnya">Lainnya</option>
+              </select>
+            </label>
+            <label class="field" id="field-task-ti-stage-wrap" hidden>
+              <span>Tahapan TI</span>
+              <select id="field-task-ti-stage">
+                <option value="">— Tidak diisi —</option>
+                <option value="Backlog">Backlog</option>
+                <option value="Dev">Dev</option>
+                <option value="SIT">SIT</option>
+                <option value="UAT">UAT</option>
+                <option value="TO">TO</option>
+                <option value="Izin">Izin</option>
+                <option value="Release">Release</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Priority</span>
+              <select id="field-task-priority">
+                <option value="low">Low</option>
+                <option value="medium" selected>Medium</option>
+                <option value="high">High</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Sprint (opsional)</span>
+            <select id="field-task-sprint">
+              <option value="">— Tidak di sprint —</option>
+            </select>
+          </label>
+
+          <div class="field">
+            <span>Assignee</span>
+            <div class="assignee-tagbox" id="assignee-multiselect">
+              <div class="assignee-input-wrap" id="assignee-input-wrap">
+                <div class="assignee-chips" id="assignee-chips"></div>
+                <input
+                  type="text"
+                  id="assignee-search"
+                  class="assignee-search"
+                  placeholder="Ketik nama lalu pilih…"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="assignee-dropdown" id="assignee-dropdown" hidden>
+                <div class="assignee-options" id="assignee-options" role="listbox"></div>
+              </div>
+            </div>
+            <small class="field-hint">Bisa memilih lebih dari satu orang.</small>
+          </div>
+
+          <label class="field">
+            <span>Due Date</span>
+            <input id="field-task-due" type="date" />
+          </label>
+
+          <div class="field">
+            <span>Dokumen</span>
+            <div class="doc-dropzone" id="task-doc-dropzone" tabindex="0" role="button" aria-label="Upload dokumen task">
+              <input
+                type="file"
+                id="field-task-documents"
+                multiple
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.gif"
+                hidden
+              />
+              <div class="doc-dropzone-inner">
+                <strong>Drag & drop file di sini</strong>
+                <span>atau klik untuk memilih · PDF, Word, Excel, gambar</span>
+              </div>
+            </div>
+            <ul class="doc-file-list" id="task-doc-list"></ul>
+            <small class="field-hint" id="task-doc-hint">Maks. 20 file · 10 MB/file.</small>
+          </div>
+
+          <p class="form-error" id="task-form-error" hidden></p>
+        </form>
+      </section>
+
+      <section class="task-detail-card task-detail-notes-card">
+        <div class="task-detail-notes-head">
+          <h2>Catatan</h2>
+          <span class="task-notes-count" id="task-notes-count">0</span>
+        </div>
+        <p class="task-notes-locked" id="task-notes-locked" {% if form_mode != 'new' %}hidden{% endif %}>
+          Simpan task dulu untuk menambah catatan.
+        </p>
+        <section class="task-notes-panel" id="task-notes-panel" {% if form_mode == 'new' %}hidden{% endif %}>
+          <div class="task-notes-list" id="task-notes-list"></div>
+          <div class="task-notes-compose" id="task-notes-compose">
+            <div class="note-kind-toggle" role="group" aria-label="Jenis catatan">
+              <button type="button" class="note-kind-btn is-active" data-note-kind="problem">Problem</button>
+              <button type="button" class="note-kind-btn" data-note-kind="note">Catatan</button>
+            </div>
+            <div class="task-notes-compose-row">
+              <textarea id="task-note-input" rows="3" maxlength="4000" placeholder="Tulis problem atau catatan…"></textarea>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-add-note">Kirim</button>
+            </div>
+          </div>
+          <p class="form-error" id="task-notes-form-error" hidden></p>
+        </section>
+      </section>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="/static/js/task-detail.js?v=1" defer></script>
+{% endblock %}

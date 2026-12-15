@@ -1240,7 +1240,7 @@ def get_home_overview(db: Session, user: User | None = None) -> dict:
                     "action": "memperbarui task",
                     "target": t.title,
                     "created_at": t.created_at.isoformat() if t.created_at else None,
-                    "open_url": f"/tasks?task={t.id}",
+                    "open_url": f"/tasks/{t.id}",
                 }
             )
 

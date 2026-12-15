@@ -312,7 +312,7 @@
                 <div class="pw-doc-main">
                   <a href="${escapeHtml(d.download_url || "#")}" target="_blank" rel="noopener">${escapeHtml(d.original_name)}</a>
                   <small>${escapeHtml(formatDocSize(d.size_bytes))}${d.is_image ? " · gambar" : ""} · ${escapeHtml(d.task_category || "Task")}</small>
-                  <a class="pw-doc-task" href="/tasks?project_id=${project.id}&task_id=${d.task_id}" title="Buka task">${escapeHtml(d.task_title || `Task #${d.task_id}`)}</a>
+                  <a class="pw-doc-task" href="/tasks/${d.task_id}" title="Buka task">${escapeHtml(d.task_title || `Task #${d.task_id}`)}</a>
                 </div>
                 <span class="pw-doc-source is-task">Task</span>
               </li>`
@@ -748,7 +748,7 @@
                         (t) => `
                     <li>
                       <div>
-                        <strong>${escapeHtml(t.title)}</strong>
+                        <a href="/tasks/${t.id}"><strong>${escapeHtml(t.title)}</strong></a>
                         <small>${escapeHtml(
                           [t.category, normalizeTiStage(t.ti_stage)].filter(Boolean).join(" · ") || "—"
                         )}${t.due_date ? ` · due ${formatDate(t.due_date)}` : ""}${
@@ -776,7 +776,7 @@
                     <article class="pw-note kind-${escapeHtml(note.kind || "problem")}">
                       <div class="pw-note-meta">
                         <span class="pw-note-kind">${note.kind === "note" ? "Catatan" : "Problem"}</span>
-                        <a href="/tasks?project_id=${p.id}">${escapeHtml(note.task_title || `Task #${note.task_id}`)}</a>
+                        <a href="/tasks/${note.task_id}">${escapeHtml(note.task_title || `Task #${note.task_id}`)}</a>
                         <span>${escapeHtml(formatNoteTime(note.created_at))}</span>
                       </div>
                       <p>${escapeHtml(note.body)}</p>
