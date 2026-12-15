@@ -60,7 +60,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.8fr);
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .task-detail-card {
@@ -70,6 +70,14 @@
   padding: 18px 20px 22px;
   box-shadow: 0 10px 28px rgba(23, 48, 99, 0.05);
   min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.task-detail-notes-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .task-detail-card > h2 {
@@ -203,19 +211,26 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  min-height: 360px;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .task-detail-notes-card .task-notes-list {
   flex: 1 1 auto;
-  max-height: min(52vh, 460px);
-  min-height: 180px;
+  min-height: 160px;
   overflow: auto;
   padding-right: 2px;
 }
 
 .task-detail-notes-card .task-notes-compose {
+  flex: 0 0 auto;
   margin-top: auto;
+}
+
+.task-detail-notes-card .task-notes-locked {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
 }
 
 @media (max-width: 960px) {
