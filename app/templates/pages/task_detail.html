@@ -3,8 +3,9 @@
 {% block title %}{% if form_mode == 'new' %}Buat Task{% else %}Detail Task{% endif %} · {{ app_name }}{% endblock %}
 
 {% block head_extra %}
+  <link rel="stylesheet" href="/static/css/projects.css?v=37" />
   <link rel="stylesheet" href="/static/css/tasks.css?v=44" />
-  <link rel="stylesheet" href="/static/css/task-detail.css?v=1" />
+  <link rel="stylesheet" href="/static/css/task-detail.css?v=2" />
 {% endblock %}
 
 {% block content %}
@@ -103,12 +104,18 @@
             </label>
           </div>
 
-          <label class="field">
-            <span>Sprint (opsional)</span>
-            <select id="field-task-sprint">
-              <option value="">— Tidak di sprint —</option>
-            </select>
-          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>Sprint (opsional)</span>
+              <select id="field-task-sprint">
+                <option value="">— Tidak di sprint —</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Due Date</span>
+              <input id="field-task-due" type="date" />
+            </label>
+          </div>
 
           <div class="field">
             <span>Assignee</span>
@@ -129,11 +136,6 @@
             </div>
             <small class="field-hint">Bisa memilih lebih dari satu orang.</small>
           </div>
-
-          <label class="field">
-            <span>Due Date</span>
-            <input id="field-task-due" type="date" />
-          </label>
 
           <div class="field">
             <span>Dokumen</span>
@@ -186,5 +188,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/task-detail.js?v=1" defer></script>
+  <script src="/static/js/task-detail.js?v=2" defer></script>
 {% endblock %}
