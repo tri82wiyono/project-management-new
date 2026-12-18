@@ -9,6 +9,7 @@
     err: document.getElementById("api-settings-error"),
     ok: document.getElementById("api-settings-ok"),
     endpointsBody: document.getElementById("api-endpoints-body"),
+    statusNote: document.getElementById("api-status-note"),
     sessionsBody: document.getElementById("api-sessions-body"),
     sessionsCount: document.getElementById("api-sessions-count"),
     btnRefresh: document.getElementById("btn-refresh-sessions"),
@@ -116,6 +117,11 @@
     const data = await api("/api/api-management/overview");
     renderSettings(data.settings || {});
     renderEndpoints(data.endpoints || []);
+    if (els.statusNote) {
+      const note = (data.status_note || "").trim();
+      els.statusNote.hidden = !note;
+      els.statusNote.textContent = note;
+    }
     if (els.sessionsCount) {
       els.sessionsCount.textContent = `${data.stats?.active_sessions ?? 0} sesi aktif`;
     }

@@ -39,6 +39,7 @@ services:
       - "${APP_HOST_PORT:-8891}:8000"
     volumes:
       - ./app:/app/app
+      - ./docs:/app/docs
       - pm_uploads:/app/data/uploads
       # Avatars remain under static (public profile images)
       - pm_avatars:/app/app/static/uploads/avatars

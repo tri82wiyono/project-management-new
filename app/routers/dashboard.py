@@ -10,6 +10,7 @@ from app.schemas.schemas import (
     ClassificationOverview,
     DashboardKPI,
     DashboardSprintOverview,
+    DashboardStatsResponse,
     KanbanBoard,
     OverdueAlert,
     ProjectProgress,
@@ -39,6 +40,22 @@ def kpi(
     user: User = Depends(require_permission("dashboard.view")),
 ) -> DashboardKPI:
     return svc.get_kpi(db, user=user)
+
+
+@router.get("/stats", response_model=DashboardStatsResponse)
+def stats(
+    division_id: int | None = Query(default=None, ge=1),
+    bidang_id: int | None = Query(default=None, ge=1),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_permission("dashboard.view")),
+) -> DashboardStatsResponse:
+    """KPI dashboard sesuai kewenangan web: admin semua divisi, user lain divisi sendiri."""
+    return svc.get_dashboard_stats(
+        db,
+        user,
+        division_id=division_id,
+        bidang_id=bidang_id,
+    )
 
 
 @router.get("/progress", response_model=list[ProjectProgress])

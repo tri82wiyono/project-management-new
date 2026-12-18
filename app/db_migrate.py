@@ -602,6 +602,12 @@ def ensure_schema() -> None:
       ON projects(owner_type, owner_bidang_id);
     CREATE INDEX IF NOT EXISTS ix_projects_owner_type_division
       ON projects(owner_type, owner_division_id);
+    -- create_all may have created work_categories as json; GIN needs jsonb
+    ALTER TABLE projects
+      ALTER COLUMN work_categories TYPE JSONB
+      USING COALESCE(work_categories::jsonb, '[]'::jsonb);
+    ALTER TABLE projects
+      ALTER COLUMN work_categories SET DEFAULT '[]'::jsonb;
     CREATE INDEX IF NOT EXISTS ix_projects_work_categories_gin
       ON projects USING GIN (work_categories);
     CREATE INDEX IF NOT EXISTS ix_team_members_user_id ON team_members(user_id);

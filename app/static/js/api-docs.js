@@ -1,9 +1,5 @@
 (() => {
   const statusEl = document.getElementById("api-docs-copy-status");
-  const promptEl = document.getElementById("cursor-prompt-text");
-  const dashPromptEl = document.getElementById("cursor-dash-prompt-text");
-  const navPromptEl = document.getElementById("cursor-nav-prompt-text");
-  const workflowPromptEl = document.getElementById("cursor-workflow-prompt-text");
 
   function flash(message, ok = true) {
     if (!statusEl) return;
@@ -39,74 +35,14 @@
     const res = await fetch(url, { credentials: "same-origin" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     await copyText(await res.text());
-    flash(`${label} disalin. Tempel ke Cursor.`);
+    flash(`${label} disalin.`);
   }
 
   document.getElementById("btn-copy-spec")?.addEventListener("click", async (event) => {
     try {
-      await copySpecFromButton(event.currentTarget, "Spek Auth");
+      await copySpecFromButton(event.currentTarget, "API Reference");
     } catch (err) {
-      flash(err.message || "Gagal menyalin spek auth", false);
-    }
-  });
-
-  document.getElementById("btn-copy-dash-spec")?.addEventListener("click", async (event) => {
-    try {
-      await copySpecFromButton(event.currentTarget, "Spek Dashboard");
-    } catch (err) {
-      flash(err.message || "Gagal menyalin spek dashboard", false);
-    }
-  });
-
-  document.getElementById("btn-copy-nav-spec")?.addEventListener("click", async (event) => {
-    try {
-      await copySpecFromButton(event.currentTarget, "Spek Nav");
-    } catch (err) {
-      flash(err.message || "Gagal menyalin spek nav", false);
-    }
-  });
-
-  document.getElementById("btn-copy-prompt")?.addEventListener("click", async () => {
-    try {
-      await copyText((promptEl?.textContent || "").trim());
-      flash("Prompt Auth disalin.");
-    } catch (err) {
-      flash(err.message || "Gagal menyalin prompt", false);
-    }
-  });
-
-  document.getElementById("btn-copy-dash-prompt")?.addEventListener("click", async () => {
-    try {
-      await copyText((dashPromptEl?.textContent || "").trim());
-      flash("Prompt Dashboard disalin.");
-    } catch (err) {
-      flash(err.message || "Gagal menyalin prompt dashboard", false);
-    }
-  });
-
-  document.getElementById("btn-copy-nav-prompt")?.addEventListener("click", async () => {
-    try {
-      await copyText((navPromptEl?.textContent || "").trim());
-      flash("Prompt Nav disalin.");
-    } catch (err) {
-      flash(err.message || "Gagal menyalin prompt nav", false);
-    }
-  });
-
-  document.getElementById("btn-copy-workflow-spec")?.addEventListener("click", async (event) => {
-    try {
-      await copySpecFromButton(event.currentTarget, "Spek Workflow");
-    } catch (err) {
-      flash(err.message || "Gagal menyalin spek workflow", false);
-    }
-  });
-
-  document.getElementById("btn-copy-workflow-prompt")?.addEventListener("click", async () => {
-    try {
-      await copyText((workflowPromptEl?.textContent || "").trim());
-      flash("Prompt Workflow disalin.");
-    } catch (err) {
-      flash(err.message || "Gagal menyalin prompt workflow", false);
+      flash(err.message || "Gagal menyalin dokumentasi", false);
     }
   });
 })();

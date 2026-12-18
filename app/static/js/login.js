@@ -160,26 +160,11 @@
     );
   });
 
-  const rememberEl = document.getElementById("login-remember");
-  const btnForgot = document.getElementById("btn-forgot-password");
-
   try {
-    const remembered = localStorage.getItem("pm_login_email");
-    if (remembered && emailEl) {
-      emailEl.value = remembered;
-      if (rememberEl) rememberEl.checked = true;
-    }
+    localStorage.removeItem("pm_login_email");
   } catch {
     /* ignore */
   }
-
-  btnForgot?.addEventListener("click", () => {
-    setStatus(
-      statusEl,
-      "Reset password dikirim oleh admin melalui menu Users. Hubungi administrator jika lupa password.",
-      "err"
-    );
-  });
 
   // After first-login password setup from welcome email
   (() => {
@@ -205,12 +190,6 @@
 
     try {
       const email = emailEl.value.trim();
-      try {
-        if (rememberEl?.checked) localStorage.setItem("pm_login_email", email);
-        else localStorage.removeItem("pm_login_email");
-      } catch {
-        /* ignore */
-      }
       const res = await fetch("/api/auth/login", {
         method: "POST",
         credentials: "same-origin",

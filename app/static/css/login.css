@@ -462,31 +462,6 @@ body:not(.splash-active):not(.splash-done) .login-center {
 
 .captcha-field { margin: 0; }
 
-.login-opts {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.login-remember {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #475569;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  user-select: none;
-}
-
-.login-remember input {
-  width: 14px;
-  height: 14px;
-  accent-color: var(--blue);
-}
-
-.login-forgot,
 .link-btn {
   border: 0;
   background: transparent;
@@ -499,7 +474,6 @@ body:not(.splash-active):not(.splash-done) .login-center {
   text-decoration: none;
 }
 
-.login-forgot:hover,
 .link-btn:hover { text-decoration: underline; }
 
 .btn-login {

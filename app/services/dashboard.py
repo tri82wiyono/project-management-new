@@ -4,6 +4,7 @@ from calendar import monthrange
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 
+from fastapi import HTTPException
 from sqlalchemy import and_, cast, false, func, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, joinedload
@@ -34,6 +35,9 @@ from app.schemas.schemas import (
     ClassificationOverviewItem,
     ClassificationTaskBreakdown,
     DashboardKPI,
+    DashboardStatsResponse,
+    DashboardStatsScope,
+    DashboardStatsValues,
     DashboardSprintOverview,
     DashSprintDoneItem,
     DashSprintDueItem,
@@ -52,7 +56,11 @@ from app.schemas.schemas import (
 )
 from app.services import org_scope
 from app.services.roles import user_has_permission
-from app.services.workspace import workspace_division_id
+from app.services.workspace import (
+    list_workspace_divisions,
+    resolve_workspace_division_id,
+    workspace_division_id,
+)
 
 CONTRACT_NEAR_DAYS = 30
 # Early Warning menu/page is limited to this Bidang (name match, case-insensitive).
@@ -1526,3 +1534,166 @@ def get_team_overview(db: Session, limit: int = 5) -> TeamOverview:
         visible.append(item)
     extra = max(0, int(total) - len(visible))
     return TeamOverview(total=int(total), visible=visible, extra=extra)
+
+
+def _dashboard_stats_unrestricted(db: Session, user: User, ctx: org_scope.UserOrgContext) -> bool:
+    """Same authority as the web workspace switcher: Admin/Direksi or organization.view."""
+    return bool(
+        ctx.sees_all_org or user_has_permission(db, user, "organization.view")
+    )
+
+
+def _allowed_stats_division_ids(db: Session, user: User) -> set[int]:
+    return {int(item["id"]) for item in list_workspace_divisions(db, user)}
+
+
+def _resolve_dashboard_stats_filters(
+    db: Session,
+    user: User,
+    *,
+    division_id: int | None,
+    bidang_id: int | None,
+) -> tuple[org_scope.UserOrgContext, Division | None, Bidang | None]:
+    """Resolve dashboard scope like the web app.
+
+    - Admin / Direksi / organization.view: all divisions, or one requested division.
+    - Other users: locked to their own division.
+    """
+    ctx = org_scope.load_user_org_context(db, user)
+    unrestricted = _dashboard_stats_unrestricted(db, user, ctx)
+    allowed_divisions = _allowed_stats_division_ids(db, user)
+    division = None
+    bidang = None
+
+    if bidang_id is not None:
+        bidang = db.get(Bidang, int(bidang_id))
+        if bidang is None or not bool(bidang.is_active):
+            raise HTTPException(status_code=404, detail="Unit kerja tidak ditemukan")
+        if division_id is not None and int(division_id) != int(bidang.division_id):
+            raise HTTPException(
+                status_code=400,
+                detail="Unit kerja tidak berada pada divisi yang dipilih",
+            )
+        division_id = int(bidang.division_id)
+
+    if division_id is not None:
+        division = db.get(Division, int(division_id))
+        if division is None or not bool(division.is_active):
+            raise HTTPException(status_code=404, detail="Divisi tidak ditemukan")
+        if int(division.id) not in allowed_divisions:
+            raise HTTPException(status_code=403, detail="Tidak berwenang melihat divisi ini")
+        if bidang is not None and int(bidang.division_id) != int(division.id):
+            raise HTTPException(status_code=403, detail="Tidak berwenang melihat unit kerja ini")
+    elif not unrestricted:
+        resolved = resolve_workspace_division_id(db, user, None)
+        if resolved is not None:
+            division = db.get(Division, int(resolved))
+
+    return ctx, division, bidang
+
+
+def _dashboard_stats_project_scope(
+    db: Session,
+    user: User,
+    *,
+    division: Division | None,
+    bidang: Bidang | None,
+):
+    """Match web dashboard: division workspace shows every project in that division."""
+    if bidang is not None:
+        return Project.owner_bidang_id == int(bidang.id)
+    if division is not None:
+        return Project.owner_division_id == int(division.id)
+    return org_scope.project_visibility_filter(db, user)
+
+
+def _dashboard_stats_team_count(
+    db: Session,
+    *,
+    division: Division | None,
+    bidang: Bidang | None,
+) -> int:
+    stmt = select(func.count()).select_from(User).where(User.is_active.is_(True))
+    if bidang is not None:
+        stmt = stmt.where(User.primary_bidang_id == int(bidang.id))
+    elif division is not None:
+        stmt = stmt.where(
+            User.primary_bidang_id.in_(
+                select(Bidang.id).where(Bidang.division_id == int(division.id))
+            )
+        )
+    return int(db.scalar(stmt) or 0)
+
+
+def get_dashboard_stats(
+    db: Session,
+    user: User,
+    *,
+    division_id: int | None = None,
+    bidang_id: int | None = None,
+) -> DashboardStatsResponse:
+    """KPI dashboard mengikuti kewenangan workspace web: admin semua divisi, user lain divisinya."""
+    _ctx, division, bidang = _resolve_dashboard_stats_filters(
+        db, user, division_id=division_id, bidang_id=bidang_id
+    )
+    p_scope = _dashboard_stats_project_scope(db, user, division=division, bidang=bidang)
+
+    p_count_stmt = select(func.count()).select_from(Project)
+    if p_scope is not None:
+        p_count_stmt = p_count_stmt.where(p_scope)
+    total_projects = int(db.scalar(p_count_stmt) or 0)
+
+    active_sprint_stmt = (
+        select(func.count())
+        .select_from(Sprint)
+        .join(Project, Project.id == Sprint.project_id)
+        .where(Sprint.status == SprintStatus.active)
+    )
+    if p_scope is not None:
+        active_sprint_stmt = active_sprint_stmt.where(p_scope)
+    active_sprints = int(db.scalar(active_sprint_stmt) or 0)
+
+    task_stmt = select(func.count()).select_from(Task)
+    if p_scope is not None:
+        task_stmt = task_stmt.where(
+            Task.project_id.in_(select(Project.id).where(p_scope))
+        )
+    total_tasks = int(db.scalar(task_stmt) or 0)
+
+    open_ticket_stmt = (
+        select(func.count())
+        .select_from(Ticket)
+        .join(Project, Project.id == Ticket.project_id)
+        .where(Ticket.status.in_([TicketStatus.open, TicketStatus.in_progress]))
+    )
+    if p_scope is not None:
+        open_ticket_stmt = open_ticket_stmt.where(p_scope)
+    open_tickets = int(db.scalar(open_ticket_stmt) or 0)
+
+    avg_progress_stmt = select(func.avg(Project.progress)).select_from(Project).where(
+        Project.status != ProjectStatus.release
+    )
+    if p_scope is not None:
+        avg_progress_stmt = avg_progress_stmt.where(p_scope)
+    avg_progress = round(float(db.scalar(avg_progress_stmt) or 0.0), 0)
+
+    return DashboardStatsResponse(
+        scope=DashboardStatsScope(
+            user_id=int(user.id),
+            role=str(user.role or ""),
+            division_id=int(division.id) if division is not None else None,
+            division_name=(division.name if division is not None else None),
+            bidang_id=int(bidang.id) if bidang is not None else None,
+            bidang_name=(bidang.name if bidang is not None else None),
+        ),
+        stats=DashboardStatsValues(
+            total_projects=total_projects,
+            active_sprints=active_sprints,
+            total_tasks=total_tasks,
+            open_tickets=open_tickets,
+            avg_progress=avg_progress,
+            active_team=_dashboard_stats_team_count(
+                db, division=division, bidang=bidang
+            ),
+        ),
+    )

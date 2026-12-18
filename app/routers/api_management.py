@@ -81,6 +81,12 @@ def api_management_overview(
             {"method": "GET", "path": "/api/mobile/auth/me", "auth": True, "note": "Profil"},
             {
                 "method": "GET",
+                "path": "/api/dashboard/stats",
+                "auth": True,
+                "note": "KPI dashboard sesuai kewenangan user",
+            },
+            {
+                "method": "GET",
                 "path": "/api/mobile/dashboard/home",
                 "auth": True,
                 "note": "Home dashboard (JWT + dashboard.view)",
@@ -133,9 +139,13 @@ def api_management_overview(
                 "note": "Ubah password",
             },
         ],
+        "status_note": (
+            "API Project Management aktif. KPI dashboard: GET /api/dashboard/stats "
+            "sesuai kewenangan user. Lihat docs/API.md."
+        ),
         "usage": {
             "header": "Authorization: Bearer <access_token>",
-            "docs": "/docs (hanya development)",
+            "docs": "/api-management/docs",
         },
     }
 

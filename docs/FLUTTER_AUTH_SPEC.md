@@ -1,5 +1,10 @@
 # Spek Flutter Android — Autentikasi JWT (Bank Sumut PMS)
 
+> **Kontrak API resmi:** lihat **`docs/API.md`** (API Reference standar).
+> Dokumen ini adalah catatan implementasi klien Flutter, bukan sumber kontrak HTTP.
+>
+> **Status backend:** `/api/mobile/auth/*` aktif. Endpoint Project Management mobile juga terdaftar.
+>
 > **Tujuan dokumen:** prompt/spek untuk Cursor AI agar generate aplikasi Flutter (Android) yang **hanya mengerjakan autentikasi** dulu terhadap backend Project Management System (PMS) ini.
 >
 > **Scope fase 1:** Login, simpan token, refresh otomatis, profil `/me`, logout.

@@ -18,6 +18,7 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy import JSON
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -459,7 +460,7 @@ class Project(Base):
     budget: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     negotiation: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     work_type: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
-    work_categories: Mapped[list] = mapped_column(JSON, default=list)
+    work_categories: Mapped[list] = mapped_column(JSONB, default=list)
     rbb_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rbb_program_ref: Mapped[str | None] = mapped_column(String(120), nullable=True)
     # Phase 4 — organizational ownership (Division XOR Bidang; unassigned for legacy).

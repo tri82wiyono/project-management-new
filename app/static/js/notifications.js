@@ -90,13 +90,19 @@
     badge.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
   }
 
+  function unreadItems() {
+    return items.filter((item) => !item.is_read);
+  }
+
   function renderList() {
     if (!list) return;
-    if (!items.length) {
-      list.innerHTML = `<div class="notif-empty">No notifications yet.</div>`;
+    const visible = unreadItems();
+    if (markAllBtn) markAllBtn.hidden = visible.length === 0;
+    if (!visible.length) {
+      list.innerHTML = `<div class="notif-empty">Tidak ada notifikasi baru.</div>`;
       return;
     }
-    list.innerHTML = items
+    list.innerHTML = visible
       .map((item) => {
         const avatar = hasRealPhoto(item.actor_avatar_url)
           ? `<img src="${escapeHtml(item.actor_avatar_url)}" alt="" />`
@@ -111,7 +117,7 @@
               : `Mention di ${item.project_name}`);
         return `
           <a
-            class="notif-item ${meta.css}${!item.is_read ? " is-unread" : ""}"
+            class="notif-item ${meta.css} is-unread"
             href="${escapeHtml(item.open_url)}"
             data-notif-id="${item.id}"
             data-notif-link
@@ -157,8 +163,8 @@
     if (loading) return;
     loading = true;
     try {
-      const data = await api("/api/notifications?limit=30");
-      items = Array.isArray(data.items) ? data.items : [];
+      const data = await api("/api/notifications?limit=30&unread_only=true");
+      items = Array.isArray(data.items) ? data.items.filter((item) => !item.is_read) : [];
       setBadge(data.unread_count || 0);
       if (!silent || !panel?.hidden) renderList();
     } catch (_) {
@@ -178,7 +184,11 @@
       method: "POST",
       body: JSON.stringify(payload),
     });
-    items = Array.isArray(data.items) ? data.items : items;
+    items = Array.isArray(data.items)
+      ? data.items.filter((item) => !item.is_read)
+      : markAll
+        ? []
+        : items.filter((item) => item.id !== Number(notificationId));
     setBadge(data.unread_count || 0);
     renderList();
   }

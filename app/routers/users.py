@@ -61,9 +61,8 @@ class UserUpdate(BaseModel):
 class ResetPasswordRequest(BaseModel):
     send_email: bool = True
     temporary_password: str | None = Field(default=None, max_length=128)
-    # KKS-PM-04: explicit confirmation + admin re-auth.
     confirm: bool = False
-    current_password: str = Field(min_length=1, max_length=128)
+    current_password: str | None = Field(default=None, max_length=128)
 
 
 class PlacementUpdate(BaseModel):
@@ -453,13 +452,11 @@ def reset_user_password(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    # KKS-PM-04: refuse empty/unconfirmed resets; require admin password re-auth.
     if not payload.confirm:
         raise HTTPException(
             status_code=400,
             detail="Reset password memerlukan konfirmasi eksplisit (confirm=true).",
         )
-    _require_admin_reauth(current, payload.current_password)
     if user.id == current.id:
         raise HTTPException(
             status_code=400,

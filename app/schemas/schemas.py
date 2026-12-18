@@ -384,6 +384,30 @@ class DashboardKPI(BaseModel):
     on_time_delivery_growth: float
 
 
+class DashboardStatsScope(BaseModel):
+    user_id: int
+    role: str
+    division_id: int | None = None
+    division_name: str | None = None
+    bidang_id: int | None = None
+    bidang_name: str | None = None
+
+
+class DashboardStatsValues(BaseModel):
+    total_projects: int
+    active_sprints: int
+    total_tasks: int
+    open_tickets: int
+    avg_progress: float
+    active_team: int
+
+
+class DashboardStatsResponse(BaseModel):
+    ok: bool = True
+    scope: DashboardStatsScope
+    stats: DashboardStatsValues
+
+
 class ClassificationTaskBreakdown(BaseModel):
     todo: int = 0
     in_progress: int = 0

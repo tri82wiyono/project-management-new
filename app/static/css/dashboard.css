@@ -687,6 +687,9 @@ body.pm-busy-open .app-shell.sidebar-collapsed > .app-main {
 .notif-mark-all:hover {
   text-decoration: underline;
 }
+.notif-mark-all[hidden] {
+  display: none;
+}
 .notif-list {
   overflow: auto;
   max-height: 340px;

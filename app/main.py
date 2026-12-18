@@ -817,8 +817,8 @@ def api_docs_page(request: Request, db: Session = Depends(get_db)) -> HTMLRespon
         request,
         db,
         active_page="api_docs",
-        page_title="Dokumentasi API",
-        page_subtitle="Spek JWT Flutter: auth + dashboard mobile.",
+        page_title="API Reference",
+        page_subtitle="Dokumentasi REST standar untuk auth, health, dan KPI dashboard.",
     )
     return templates.TemplateResponse(request, "pages/api-docs.html", context)
 
@@ -841,9 +841,18 @@ def _docs_markdown_response(filename: str):
     )
 
 
+@app.get("/api-management/docs/api.md")
+def api_docs_api_reference(request: Request, db: Session = Depends(get_db)):
+    """Canonical REST API reference (markdown)."""
+    denied = _require_page_permission(request, db, "api.manage", "settings.manage")
+    if denied:
+        return denied
+    return _docs_markdown_response("API.md")
+
+
 @app.get("/api-management/docs/flutter-auth-spec.md")
 def api_docs_flutter_auth_spec(request: Request, db: Session = Depends(get_db)):
-    """Raw markdown spek auth — for copy/paste into Cursor AI."""
+    """Optional Flutter client notes for auth."""
     denied = _require_page_permission(request, db, "api.manage", "settings.manage")
     if denied:
         return denied
@@ -852,7 +861,6 @@ def api_docs_flutter_auth_spec(request: Request, db: Session = Depends(get_db)):
 
 @app.get("/api-management/docs/flutter-dashboard-spec.md")
 def api_docs_flutter_dashboard_spec(request: Request, db: Session = Depends(get_db)):
-    """Raw markdown spek dashboard mobile — for copy/paste into Cursor AI."""
     denied = _require_page_permission(request, db, "api.manage", "settings.manage")
     if denied:
         return denied
@@ -861,7 +869,6 @@ def api_docs_flutter_dashboard_spec(request: Request, db: Session = Depends(get_
 
 @app.get("/api-management/docs/flutter-nav-spec.md")
 def api_docs_flutter_nav_spec(request: Request, db: Session = Depends(get_db)):
-    """Raw markdown spek bottom nav mobile — for copy/paste into Cursor AI."""
     denied = _require_page_permission(request, db, "api.manage", "settings.manage")
     if denied:
         return denied
@@ -870,7 +877,6 @@ def api_docs_flutter_nav_spec(request: Request, db: Session = Depends(get_db)):
 
 @app.get("/api-management/docs/flutter-workflow-spec.md")
 def api_docs_flutter_workflow_spec(request: Request, db: Session = Depends(get_db)):
-    """Raw markdown spek alur project/task/sprint + notifikasi mobile."""
     denied = _require_page_permission(request, db, "api.manage", "settings.manage")
     if denied:
         return denied

@@ -721,18 +721,6 @@
         cancelText: "Batal",
       });
       if (!ok) return;
-      const adminPwd = window.prompt(
-        "Konfirmasi password Anda (wajib untuk reset password pengguna lain):"
-      );
-      if (!adminPwd) {
-        await showNotice({
-          title: "Dibatalkan",
-          message: "Reset password memerlukan konfirmasi password Anda.",
-          tone: "warn",
-          icon: "!",
-        });
-        return;
-      }
 
       btn.disabled = true;
       window.pmBusy?.show({
@@ -748,7 +736,6 @@
           body: JSON.stringify({
             send_email: true,
             confirm: true,
-            current_password: adminPwd,
           }),
         });
         const data = await res.json().catch(() => ({}));

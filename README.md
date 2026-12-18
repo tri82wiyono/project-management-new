@@ -122,16 +122,13 @@ docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml down
 ```
 
-## Endpoint utama
+## Dokumentasi API
 
-- `GET /api/health`
-- `GET /api/dashboard/kpi`
-- `GET /api/dashboard/progress`
-- `GET /api/dashboard/kanban`
-- `GET /api/dashboard/timeline`
-- `GET /api/dashboard/analytics`
-- `GET /api/dashboard/calendar`
-- `GET /api/dashboard/team`
-- `GET/POST/PATCH/DELETE /api/projects`
-- `GET/POST/PATCH/DELETE /api/tasks`
-- `GET /api/team` (directory picker; `POST`/`PATCH` legacy dinonaktifkan — gunakan `/api/users`)
+Referensi standar (endpoint, request/response, status code):
+
+- **[docs/API.md](docs/API.md)** — API Reference
+- In-app: `/api-management/docs`
+- OpenAPI UI (development): `/docs`
+
+Endpoint Project Management tetap aktif, termasuk `GET /api/dashboard/stats`
+untuk KPI dashboard sesuai kewenangan user.

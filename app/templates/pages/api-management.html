@@ -45,16 +45,17 @@
         <h2>Submenu terkait</h2>
         <ol class="api-mgmt-steps">
           <li><a href="/api-management/simulator">Simulator</a> — uji login &amp; request JWT seperti Android</li>
-          <li><a href="/api-management/docs">Dokumentasi</a> — spek Flutter auth (siap tempel ke Cursor)</li>
+          <li><a href="/api-management/docs">Dokumentasi</a> — API Reference standar (REST)</li>
         </ol>
       </section>
     </section>
 
     <section class="api-mgmt-card">
       <div class="api-mgmt-card-head">
-        <h2>Endpoint</h2>
+        <h2>Endpoint aktif</h2>
         <span class="muted" id="api-sessions-count"></span>
       </div>
+      <p class="muted" id="api-status-note" hidden></p>
       <div class="api-mgmt-table-wrap">
         <table class="api-mgmt-table">
           <thead>
@@ -101,5 +102,5 @@
 {% endblock %}
 
 {% block scripts %}
-  <script src="/static/js/api-management.js?v=4" defer></script>
+  <script src="/static/js/api-management.js?v=5" defer></script>
 {% endblock %}
