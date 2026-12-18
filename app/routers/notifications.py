@@ -21,7 +21,7 @@ def _list(
     db: Session,
     user: User,
     *,
-    unread_only: bool = False,
+    unread_only: bool = True,
     limit: int = 30,
 ) -> MentionNotificationListResponse:
     return notif_svc.list_notifications(
@@ -36,7 +36,7 @@ def _list(
 @router.get("/", response_model=MentionNotificationListResponse)
 @router.get("/mentions", response_model=MentionNotificationListResponse)
 def list_notifications(
-    unread_only: bool = Query(default=False),
+    unread_only: bool = Query(default=True),
     limit: int = Query(default=30, ge=1, le=100),
     db: Session = Depends(get_db),
     user: User = Depends(require_user),

@@ -483,7 +483,7 @@ def mark_read(
             row.read_at = now
         _sync_discussion_mention_read(db, user_id=user.id, mark_all=True, now=now)
         db.commit()
-        return list_notifications(db, user=user)
+        return list_notifications(db, user=user, unread_only=True)
 
     if notification_id:
         row = db.get(AppNotification, notification_id)
@@ -496,7 +496,7 @@ def mark_read(
                     db, user_id=user.id, message_id=int(row.entity_id), now=now
                 )
             db.commit()
-        return list_notifications(db, user=user)
+        return list_notifications(db, user=user, unread_only=True)
 
     if message_id:
         rows = list(
@@ -513,6 +513,6 @@ def mark_read(
             row.read_at = now
         _sync_discussion_mention_read(db, user_id=user.id, message_id=message_id, now=now)
         db.commit()
-        return list_notifications(db, user=user)
+        return list_notifications(db, user=user, unread_only=True)
 
     raise HTTPException(status_code=400, detail="Parameter mark-read tidak valid")
