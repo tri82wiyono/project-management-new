@@ -36,7 +36,7 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT || '22' }}
-          script_stop: true
+          # script_stop breaks multiline bash in appleboy/ssh-action; set -e stops on failure.
           script: |
             set -euo pipefail
 

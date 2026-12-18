@@ -23,8 +23,10 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT || '22' }}
-          # Never echo command strings that might include secret material
-          script_stop: true
+          # Never echo command strings that might include secret material.
+          # script_stop is intentionally omitted: appleboy/ssh-action splits the
+          # script by line and breaks multiline bash (for/if). set -euo pipefail
+          # already stops the deploy on the first failed command.
           script: |
             set -euo pipefail
 
@@ -81,11 +83,7 @@ jobs:
 
             # Compose prefers process env over --env-file; clear critical keys
             # so /etc/banksumut-pms/prod.env is authoritative.
-            for key in \
-              ORG_SCOPE_ENFORCEMENT SEED_DATA APP_ENV COOKIE_SECURE SECRET_KEY \
-              POSTGRES_PASSWORD POSTGRES_USER POSTGRES_DB APP_URL APP_HOST_PORT \
-              DEFAULT_ADMIN_EMAIL DEFAULT_ADMIN_PASSWORD DEFAULT_ADMIN_NAME DATABASE_URL
-            do
+            for key in ORG_SCOPE_ENFORCEMENT SEED_DATA APP_ENV COOKIE_SECURE SECRET_KEY POSTGRES_PASSWORD POSTGRES_USER POSTGRES_DB APP_URL APP_HOST_PORT DEFAULT_ADMIN_EMAIL DEFAULT_ADMIN_PASSWORD DEFAULT_ADMIN_NAME DATABASE_URL; do
               unset "${key}" 2>/dev/null || true
             done
 
